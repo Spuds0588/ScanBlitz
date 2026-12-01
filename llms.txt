@@ -17,7 +17,7 @@
 
 ## Pages
 
-- / — overview and the "Start Scanning Party" button
+- / — overview and the "Start a Scanning Party" button
 - /host.html — start and run a scanning party (desktop, Chrome or Edge)
 - /scan.html — the phone scanner, opened by scanning the host's QR code
 - /worker.html — optional spare laptop that shares the text-recognition load

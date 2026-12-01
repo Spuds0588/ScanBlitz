@@ -81,7 +81,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ## Landing page — "the scanning party"  (v2, 2026-12-01)
 
 - [x] Hero rewritten around the equation: laptop + friends with phones = a scanning party
-- [x] One CTA on the home page: **Start Scanning Party** (→ `host.html`)
+- [x] One CTA on the home page: **Start a Scanning Party** (→ `host.html`)
 - [x] Join-as-worker / join-with-phone option cards removed. `worker.html` is now only
       reachable from the FAQ answer "Do I need a second laptop?" so the page stays simple
 - [x] How it works: four steps — start a party → friends scan the QR → the host collects,

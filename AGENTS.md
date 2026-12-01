@@ -222,7 +222,7 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   named in the paragraph underneath, so the headline stays short. The headline fills the
   column (sized in container units, capped in rem) and is centred, with the lede and the
   single CTA centred under it — no eyebrow above it and no caption under the button.
-- **One front door.** The home page has exactly one call to action, *Start Scanning Party*,
+- **One front door.** The home page has exactly one call to action, *Start a Scanning Party*,
   pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
   from the FAQ, never as equal choices on the landing page. A visitor should never have to
   decide what role they are before they understand the idea.

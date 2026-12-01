@@ -7,6 +7,10 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ## 2026-12-01 (wrap-up) — script heading, gear illustrations, Amazon pointers
 
+The home page's one button now reads "Start a Scanning Party" — the verb reads as an
+invitation rather than a command. `AGENTS.md`, `TODO.md` and `llms.txt` were updated with
+it so the CTA is named the same everywhere.
+
 "How a scanning party works" is now "How it works" and set in Caveat — the second and
 last place handwriting is allowed: display headings only, deep green, `clamp(2.1rem,
 3.9vw, 3.1rem)`.
