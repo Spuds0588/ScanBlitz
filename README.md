@@ -41,6 +41,7 @@ text-recognition load.
 │   └── Doc-0001/
 │       └── p0003_<pageId>.jpg
 ├── archive.jsonl          one JSON record per page
+├── persons.json           people: id, name, when they were linked
 ├── archive-data.js        same records, loadable from file://
 ├── viewer.html            open it directly — no server, no network
 ├── Doc-dublin-core.csv    Internet Archive / Omeka mapping
@@ -60,6 +61,17 @@ the numbers (dates, amounts, case numbers) and on the long words, the gallery ma
 stays in the PDFs, the viewer and the CSV: a contract off the same template differs by three
 fields, and it must never disappear from the exports on its own. Photos carry no text, so two
 shots of the same photograph are not deduplicated.
+
+### People in photographs
+
+When the job is photographs, setup can switch on **Find faces in photographs** — off by
+default, a ~2 MB detector that runs on the host laptop. Faces are detected, not identified:
+each one is stored as a box on its page with no name. In the Host gallery, tap a face and say
+who it is (or add a new name), and that link is saved. `persons.json` keeps the people,
+`archive.jsonl` keeps the links, and the Dublin Core CSV puts the names in `subject`.
+
+Open `viewer.html` from the folder and click a face: it lists every photo of that person, and
+who else is pictured with them. The search box takes a name or any recognised text.
 
 ### Where else the pages go
 

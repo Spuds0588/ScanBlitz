@@ -11,6 +11,7 @@ import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
 } from './archive.js';
+import { detectFaces } from './faces.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
@@ -90,6 +91,8 @@ async function boot() {
     paintStats();
     paintGallery();
   }
+  paintFaceLine();
+  if (archive.collection.facesEnabled) pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
   updateStartState();
 
   runState = await archive.loadRunState();
@@ -123,6 +126,7 @@ function fillForm() {
   $('#col-prefix').value = c.prefix || 'Doc';
   $('#opt-pii').checked = c.piiEnabled !== false;
   $('#opt-ocr').checked = !!c.ocrEnabled;
+  if ($('#opt-faces')) $('#opt-faces').checked = !!c.facesEnabled;
   $('#col-next').value = c.nextEventUrl || '';
 }
 
@@ -134,6 +138,7 @@ function readForm() {
     prefix: (($('#col-prefix').value || 'Doc').trim().replace(/[^A-Za-z0-9_-]/g, '') || 'Doc'),
     piiEnabled: $('#opt-pii').checked,
     ocrEnabled: $('#opt-ocr').checked,
+    facesEnabled: $('#opt-faces') ? $('#opt-faces').checked : false,
     nextEventUrl: ($('#col-next').value || '').trim(),
   };
 }
@@ -169,11 +174,19 @@ function paintFolder(restore) {
 
 function wireSetup() {
   $('#col-title').addEventListener('input', updateStartState);
-  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#col-next']
-    .forEach((sel) => $(sel).addEventListener('change', () => {
-      archive.collection = readForm();
-      archive.saveSessionMeta();
-    }));
+  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces', '#col-next']
+    .forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        archive.collection = readForm();
+        archive.saveSessionMeta();
+        if (sel === '#opt-faces') {
+          paintFaceLine();
+          pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
+        }
+      });
+    });
 
   $('#pick-folder').addEventListener('click', async () => {
     try {
@@ -219,6 +232,7 @@ function wireSetup() {
   $('#export-jsonl').addEventListener('click', () => runExport('jsonl'));
   $('#share-btn').addEventListener('click', shareImpact);
   wireDestinations();
+  wirePeople();
 }
 
 /* ------------------------------------------------------------------ *
@@ -689,9 +703,11 @@ async function commitPage(conn, meta, buffer) {
     paintGallery();
     paintLeaderboard();
     if (archive.collection.ocrEnabled) enqueueOcr();
+    if (archive.collection.facesEnabled) pumpFaces().catch((err) => log.warn('face pump failed', err && err.message));
   } catch (e) {
     log.error('post-save UI failed', pageId, e);
     if (archive.collection.ocrEnabled) { try { enqueueOcr(); } catch { /* logged above */ } }
+    if (archive.collection.facesEnabled) { pumpFaces().catch(() => {}); }
   }
 }
 
@@ -711,6 +727,9 @@ function enqueueOcr() {
   log.debug('ocr sweep requested', pendingOcr().length, 'pending');
   paintOcrLine();
   pumpOcr();
+  if (archive.collection.facesEnabled) {
+    pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
+  }
 }
 
 let ocrWatchdog = null;
@@ -722,6 +741,135 @@ function scheduleOcrWatchdog() {
     ocrWatchdog = null;
     pumpOcr().catch((e) => log.warn('ocr watchdog pass failed', e && e.message));
   }, 15000);
+}
+
+/* ------------------------------------------------------------------ *
+ * faces — detection only, and only when the job asked for it
+ *
+ * Same shape as the OCR pump: work is derived from the archive (`faceStatus`), so a reload
+ * mid-sweep costs nothing and a side queue cannot lose a page. Runs after the ack, one page
+ * at a time, and only on pages that look like photographs — a typed document is not a
+ * portrait and running a detector on 40,000 words of deed is wasted heat.
+ * ------------------------------------------------------------------ */
+let facesRunning = false;
+let faceEngineState = 'off';
+
+function photoLike(p) {
+  if (p.ocrStatus !== 'done') return p.ocrStatus === 'off';  // no text read: try it
+  return (p.ocrText || '').split(/\s+/).filter(Boolean).length < 25;
+}
+
+function pendingFaces() {
+  if (!archive.collection.facesEnabled) return [];
+  return archive.pages.filter((p) => {
+    if (p.repeatOf) return false;
+    if (p.faceStatus === 'done' || p.faceStatus === 'skipped' || p.faceStatus === 'error') return false;
+    return photoLike(p);
+  });
+}
+
+function faceCount() {
+  return archive.pages.reduce((a, p) => a + (p.faces || []).length, 0);
+}
+
+function paintFaceLine() {
+  const el = $('#faces-line');
+  if (!el) return;
+  if (!archive.collection.facesEnabled) {
+    el.textContent = 'Face finding is off for this job.';
+    return;
+  }
+  const st = { off: 'ready when a photo arrives', loading: 'loading model…', ready: 'ready', error: 'model failed to load' }[faceEngineState] || 'ready';
+  const queued = pendingFaces().length;
+  el.textContent = `Faces: ${st} · ${faceCount()} found · ${archive.persons.length} person${archive.persons.length === 1 ? '' : 's'}`
+    + `${queued ? ` · ${queued} to check` : ''}`;
+}
+
+async function pumpFaces() {
+  if (facesRunning || !archive.collection.facesEnabled) return;
+  if (!archive.dir) return;                       // no folder yet: nothing to read, try later
+  if (!pendingFaces().length) { paintFaceLine(); return; }
+  facesRunning = true;
+  try {
+    for (;;) {
+      const rec = pendingFaces()[0];
+      if (!rec) break;
+      const blob = await pageBlob(archive, rec).catch(() => null);
+      if (!blob) {
+        if (!archive.dir) break;                   // folder lost mid-sweep: stop, do not guess
+        await archive.setFaces(rec.pageId, [], 'skipped');
+        continue;
+      }
+      try {
+        if (faceEngineState !== 'ready') { faceEngineState = 'loading'; paintFaceLine(); }
+        const res = await detectFaces(blob, { prefix: `${rec.pageId}-f` });
+        faceEngineState = 'ready';
+        await archive.setFaces(rec.pageId, res.faces, 'done');
+        if (res.faces.length) log.info('faces found', rec.pageId, res.faces.length);
+      } catch (e) {
+        faceEngineState = 'error';
+        log.warn('face detection failed', rec.pageId, e && e.message ? e.message : e);
+        await archive.setFaces(rec.pageId, [], 'error');
+      }
+      paintFaceLine();
+      paintGallery();
+      await new Promise((r) => setTimeout(r, 0));   // let the UI breathe between pages
+    }
+  } finally {
+    facesRunning = false;
+    paintFaceLine();
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * people — naming a detected face is the relationship being saved
+ * ------------------------------------------------------------------ */
+let pendingFace = null;
+
+function openPersonDialog(pageId, faceId) {
+  const page = archive.pages.find((p) => p.pageId === pageId);
+  const face = page && (page.faces || []).find((f) => f.faceId === faceId);
+  if (!face) return;
+  pendingFace = { pageId, faceId };
+  $('#person-hint').textContent = `On ${page.docId} page ${page.seq}. Pick someone already in this archive, or type a new name.`;
+  $('#person-list').innerHTML = archive.persons.length
+    ? archive.persons.map((x) => `<button type="button" class="btn" data-pick="${escapeHtml(x.personId)}">`
+        + `${escapeHtml(x.name)} <span class="small dimmer">${archive.pagesWithPerson(x.personId).length} photo${archive.pagesWithPerson(x.personId).length === 1 ? '' : 's'}</span></button>`).join('')
+    : '<p class="small dimmer">Nobody yet — type a name below and this face starts the record.</p>';
+  $('#person-name').value = '';
+  $('#person-dialog').showModal();
+  setTimeout(() => $('#person-name').focus(), 30);
+}
+
+async function applyPerson(personId) {
+  if (!pendingFace) return;
+  const target = pendingFace;
+  await archive.linkFace(target.pageId, target.faceId, personId);
+  log.info('face linked', target.faceId, 'to', personId);
+  pendingFace = null;
+  const dlg = $('#person-dialog');
+  if (dlg && dlg.open) dlg.close();
+  paintGallery();
+  paintFaceLine();
+}
+
+function wirePeople() {
+  const dlg = $('#person-dialog');
+  if (!dlg) return;
+  $('#person-cancel').addEventListener('click', () => { pendingFace = null; dlg.close(); });
+  $('#person-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick]');
+    if (btn) applyPerson(btn.dataset.pick).catch((err) => log.warn('link failed', err));
+  });
+  $('#person-save').addEventListener('click', async () => {
+    const name = ($('#person-name').value || '').trim();
+    if (!name) { $('#person-name').focus(); return; }
+    const person = await archive.addPerson(name);
+    await applyPerson(person.personId);
+  });
+  $('#person-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#person-save').click(); }
+  });
 }
 
 function liveWorker() {
@@ -928,6 +1076,8 @@ function paintLeaderboard() {
 }
 
 async function onGalleryClick(e) {
+  const faceBtn = e.target.closest('[data-face]');
+  if (faceBtn) { openPersonDialog(faceBtn.dataset.page, faceBtn.dataset.face); return; }
   const confirmBtn = e.target.closest('[data-dup-confirm]');
   const keepBtn = e.target.closest('[data-dup-keep]');
   if (!confirmBtn && !keepBtn) return;
@@ -1020,6 +1170,10 @@ function paintGallery() {
         ${badge}
         ${img}
         <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
+        ${(p.faces || []).length ? `<div class="thumb__faces">${(p.faces || []).map((f) => {
+          const name = f.personId ? archive.personName(f.personId) : '';
+          return `<button type="button" class="facechip${name ? ' facechip--named' : ''}" data-page="${escapeHtml(p.pageId)}" data-face="${escapeHtml(f.faceId)}">${escapeHtml(name || 'Who is this?')}</button>`;
+        }).join('')}</div>` : ''}
         ${acts}
       </figure>`;
     }).join('');
@@ -1207,5 +1361,5 @@ async function runExport(kind) {
 /* expose a couple of handles for the headed test harness */
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
-  paintGallery, paintStats, paintLeaderboard, logs: allLogs,
+  paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, logs: allLogs,
 };

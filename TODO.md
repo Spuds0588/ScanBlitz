@@ -49,6 +49,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Repeat candidates need a human: "Same page" / "Keep both" in the gallery; nothing leaves the exports until clicked
 - [x] Boilerplate guard: number tokens (dates, amounts, case numbers) must match, so two contracts off one template are not flagged
 - [ ] Thresholds checked against real volunteer captures — they come from drawn fixtures and synthetic OCR noise
+- [x] Find faces in photographs (MediaPipe BlazeFace, off by default) — detection only; names come from a person
+- [x] Person records + face links persisted: `persons.json`, `archive.jsonl`, `archive-data.js`, CSV `subject`
+- [x] Viewer: click a face → every photo of that person, who they are pictured with, search by name or text
+- [ ] Automatic same-person linking (face embeddings + clustering) — needs a licence and consent decision first (§13)
+- [ ] Rename a person, merge two people, undo a wrong link
+- [ ] Face crops in the "Who is this?" dialog instead of a list of names
+- [ ] Face detection accuracy on real historical photographs — only a generated portrait has been tested
 - [ ] Deduplicate photos with no text — needs feature matching (ORB/AKAZE), not a coarse hash
 - [ ] Let the organizer bulk-confirm candidates ("all same page" / "all keep") once there are enough to be tedious
 

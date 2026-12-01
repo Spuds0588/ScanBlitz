@@ -5,6 +5,42 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (next) — faces become relationships
+
+**The relationship outlives the app.** A face is a box on a page record pointing at an
+archive-level person: `page.faces[] = {faceId, x, y, w, h, score, personId}` with coordinates
+normalized to the stored image, and `persons[] = {personId, name, createdAt}`. Everything a
+reader wants is derived from those two facts — the photos of a person, and who is pictured
+with whom — so there is no second index to drift, and the folder alone reconstructs it:
+`persons.json` beside `archive.jsonl`, `persons` inside `archive-data.js`, and names appended
+to the CSV `subject`.
+
+**Detection, not recognition.** `assets/faces.js` runs MediaPipe's BlazeFace short-range
+detector (Apache-2.0, ~2 MB, CDN, lazy) on the host and returns boxes only. It never assigns
+a name. The gallery shows a chip per face — "Who is this?" — and the dialog offers people
+already in the archive or a new name. Off by default; the model loads only when the switch is
+on; only pages with fewer than 25 recognised words count as photographs, so a typed deed is
+never fed to a face detector.
+
+**Verified on a real two-person photograph** (generated portrait, 880×1184): the detector
+found both faces at 0.84 and 0.72 with normalized boxes where the faces actually are. In the
+host, two pages were detected; Ruth Okonkwo was linked on both (once picked from the existing
+list, once typing a new name), Joel Hartman created on the second. `persons.json` landed on
+disk, `archive.jsonl` carried the links, the CSV `subject` read
+`Family photographs; Ruth Okonkwo; Joel Hartman`, and the gallery line said `4 found · 2 persons`.
+The generated viewer rendered `2 persons linked` and a People row (`Ruth Okonkwo 2`,
+`Joel Hartman 1`); clicking Ruth's face opened
+`Ruth Okonkwo · 2 photos in this archive · also pictured with Joel Hartman` with both
+thumbnails; search for `ruth` matched 2 pages, `garden` matched 1 by its text.
+
+**Not done:** same-person linking is the human's, not the system's — automatic clustering
+needs face embeddings, which is biometric processing with its own licence and consent
+questions (§13). Also unbuilt: renaming or merging people, and face crops in the dialog. The
+host tab in the test browser crashed once when a viewer iframe was injected into it; the same
+viewer rendered fine in a clean tab, but that crash is unexplained and worth watching.
+
+---
+
 ## 2026-12-01 (final) — a proposal, not a verdict
 
 **The owner caught a false positive before a volunteer did.** Two contracts off the same

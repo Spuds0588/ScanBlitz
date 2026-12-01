@@ -50,6 +50,13 @@
     background: var(--warn-bg); color: var(--warn);
   }
   .thumb__flag--repeat { background: var(--surface-2); color: var(--ink-2); }
+  .thumb__faces { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .facechip {
+    min-height: 30px; padding: 3px 9px; font-size: 0.72rem; font-weight: 650;
+    border: 1px dashed var(--line); border-radius: 999px; background: var(--surface);
+    color: var(--ink-2); cursor: pointer;
+  }
+  .facechip--named { border-style: solid; border-color: var(--accent); color: var(--ink); }
   .thumb__acts { display: flex; gap: 6px; margin-top: 6px; }
   .thumb__acts button {
     flex: 1 1 0; min-height: 40px; padding: 4px 8px; font-size: 0.74rem; font-weight: 650;
@@ -151,6 +158,15 @@
             <span class="switch__track" aria-hidden="true"></span>
           </label>
 
+          <label class="switch">
+            <span class="switch__text">
+              <span><strong>Find faces in photographs</strong></span>
+              <span class="small muted">Off by default. Downloads a ~2&nbsp;MB face detector; faces are found on this laptop and named by you. Photos are never uploaded, and no name is applied automatically.</span>
+            </span>
+            <input type="checkbox" id="opt-faces">
+            <span class="switch__track" aria-hidden="true"></span>
+          </label>
+
           <div class="field">
             <label for="col-next">Next event / sign-up link <span class="dimmer">(optional, shown to volunteers at the end)</span></label>
             <input id="col-next" type="url" autocomplete="off" placeholder="https://example.org/next-scan-day">
@@ -228,6 +244,7 @@
             <div class="stat"><span class="stat__v num" id="stat-flagged">0</span><span class="stat__l">To review</span></div>
           </div>
           <p class="small dimmer" id="ocr-line" style="margin-top:12px"></p>
+          <p class="small dimmer" id="faces-line" style="margin-top:6px"></p>
         </div>
 
         <div class="card">
@@ -271,6 +288,23 @@
     <div class="row row--end" style="margin-top:20px">
       <button class="btn btn--quiet" id="confirm-no" type="button">Cancel</button>
       <button class="btn btn--primary" id="confirm-yes" type="button">Continue</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- person dialog -->
+<dialog id="person-dialog">
+  <div class="card">
+    <h2>Who is this?</h2>
+    <p class="small dimmer" id="person-hint" style="margin-top:6px"></p>
+    <div class="stack-s" id="person-list" style="margin-top:12px"></div>
+    <div class="field" style="margin-top:14px">
+      <label for="person-name">Or a new name</label>
+      <input id="person-name" type="text" maxlength="80" autocomplete="off" placeholder="Name">
+    </div>
+    <div class="row row--end" style="margin-top:16px">
+      <button class="btn btn--quiet" id="person-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="person-save" type="button">Save</button>
     </div>
   </div>
 </dialog>

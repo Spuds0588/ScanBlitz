@@ -378,3 +378,41 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
 - **It is a public beta, and says so.** A `Beta` chip (`.beta` in `theme.css`, accent-soft fill, deep green or mint text) sits beside the wordmark in the landing header and the host top bar. It is a word, not a colour code, and it is never hidden behind a tooltip alone — the tooltip only adds the longer sentence. Remove it when the owner calls the release stable, in the same change that drops the line from `llms.txt`.
 - **Do not regenerate the share card from an image model.** It is rendered from a real
   HTML file with headless Chrome so the text is exact; a generated image cannot spell.
+
+---
+
+## 13. People, faces, and the line we do not cross
+
+Photographs of people are the one part of this product that can hurt someone. The rules
+below are not caution for its own sake; they are what makes the feature shippable at all.
+
+- **Detection is not identification.** `assets/faces.js` answers only "where are the faces
+  and how sure is the model". It never decides who anybody is. A detected face is stored with
+  `personId: null` and stays that way until a person on the host types a name. Do not add an
+  embedding or clustering model without an explicit product decision, a licence check
+  (InsightFace's pretrained weights are non-commercial) and a look at §13's legal note.
+- **The relationship is the data, and it lives in the archive.** A face is a box on a page
+  that points at a person: `page.faces[] = {faceId, x, y, w, h, score, personId}` with
+  coordinates normalized to the stored image. People are archive-level
+  `{personId, name, createdAt}`. Everything else is derived — "photos of Ruth" is pages whose
+  `faces[]` names her, and "pictured with" is the other `personId`s on those same pages. No
+  second index, no hidden table, nothing that a reader of the folder cannot reconstruct.
+- **It leaves the app in the folder.** `persons.json` is written beside `archive.jsonl`,
+  `persons` rides in `archive-data.js`, and the Dublin Core CSV puts names in `subject`
+  after the collection title. The viewer in that folder is the exploration surface: click a
+  face, get every photo of that person.
+- **Off by default, and never on the phone.** `collection.facesEnabled` starts false; the
+  detector (~2 MB, MediaPipe over CDN) downloads only when the organizer switches it on
+  (§4). Detection runs on the host laptop against the page already on disk. Nothing about
+  photography touches `scan.html`.
+- **Photographs only.** `photoLike()` skips pages with 25+ recognised words: running a face
+  detector over a typed deed is wasted heat and produces nothing. The pump is archive-driven
+  on `faceStatus`, exactly like OCR (§2.7), so a reload mid-sweep costs nothing.
+- **The legal note, in one paragraph.** A photograph becomes *biometric data* only when it is
+  processed to uniquely identify someone — which is precisely what clustering would do. That
+  puts it under GDPR Art. 9 (explicit consent or another special-category condition; the
+  Council of Europe's guidelines say a public image is not a lawful basis), and in the US
+  under BIPA (written notice, stated purpose and retention, written release, private right of
+  action) and Texas CUBI. Naming a face from a human who knows the collection is curation;
+  a model deciding "this is the same person" is biometric processing. Keep the first, and do
+  not ship the second without consent handling and a retention story.

@@ -21,6 +21,7 @@ export const DEFAULT_COLLECTION = {
   prefix: 'Doc',
   piiEnabled: true,
   ocrEnabled: true,
+  facesEnabled: false,   // detection only, off by default (§4: no model for a disabled feature)
   nextEventUrl: '',
 };
 
@@ -261,6 +262,8 @@ export class Archive {
     this._db = null;
     this._viewerDirty = false;
     this._viewerTimer = null;
+    /* People are archive-level, not per page: a face on a page points at one of these. */
+    this.persons = [];
     /* Set by the host: lets extra destinations copy the generated manifests too. */
     this.onManifestWritten = null;
   }
@@ -296,6 +299,8 @@ export class Archive {
       const v = await idbGet(db, 'kv', 'session');
       if (v && v.collection) this.collection = { ...DEFAULT_COLLECTION, ...v.collection };
       if (v && typeof v.jsonlOffset === 'number') this._jsonlOffset = v.jsonlOffset;
+      const people = await idbGet(db, 'kv', 'persons');
+      this.persons = Array.isArray(people) ? people : [];
       this.pages = await idbAll(db, 'pages');
       this.pages.sort((a, b) => (a.capturedAt || '').localeCompare(b.capturedAt || ''));
       this.log.info('restored index from indexeddb', this.pages.length, 'pages');
@@ -425,6 +430,80 @@ export class Archive {
     return this.pages.filter((p) => p.docId === docId);
   }
 
+  /* -- people ------------------------------------------------------ *
+   * A person is an archive-level record. A face is a box on one page that points at one.
+   * The relationship *is* the data: every photo of a person is a page whose `faces[]` names
+   * them, so "everything with Ruth" is a filter, and co-occurrence (who is pictured with
+   * whom) falls out of the same records without a second index.
+   *
+   * Nothing here guesses an identity. `personId` is filled in by a person on the host, and
+   * every name is typed by a human who knows the collection.
+   */
+  nextPersonId() {
+    let max = 0;
+    for (const p of this.persons) {
+      const m = /^P-(\d+)$/.exec(p.personId || '');
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `P-${String(max + 1).padStart(4, '0')}`;
+  }
+
+  personName(personId) {
+    const p = this.persons.find((x) => x.personId === personId);
+    return p ? p.name : '';
+  }
+
+  /** New person, or the existing one with that name — never a duplicate record. */
+  async addPerson(name) {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (clean) {
+      const existing = this.persons.find((p) => p.name.toLowerCase() === clean.toLowerCase());
+      if (existing) return existing;
+    }
+    const person = {
+      personId: this.nextPersonId(),
+      name: clean || this.nextPersonId(),
+      createdAt: new Date().toISOString(),
+    };
+    this.persons.push(person);
+    await this.savePersons();
+    this.log.info('person added', person.personId, person.name);
+    return person;
+  }
+
+  async renamePerson(personId, name) {
+    const p = this.persons.find((x) => x.personId === personId);
+    if (!p) return null;
+    p.name = String(name || '').trim().slice(0, 80) || p.personId;
+    await this.savePersons();
+    return p;
+  }
+
+  async savePersons() {
+    try {
+      const db = await this.db();
+      await idbPut(db, 'kv', this.persons, 'persons');
+    } catch (e) { this.log.warn('persons persist failed', e); }
+    this._scheduleViewer();
+  }
+
+  /** Attach (or detach, with personId null) one detected face to a person. */
+  async linkFace(pageId, faceId, personId) {
+    const page = this.pages.find((p) => p.pageId === pageId);
+    if (!page) return null;
+    const faces = (page.faces || []).map((f) => (f.faceId === faceId ? { ...f, personId: personId || null } : f));
+    return this.updatePage(pageId, { faces });
+  }
+
+  async setFaces(pageId, faces, status = 'done') {
+    return this.updatePage(pageId, { faces, faceStatus: status });
+  }
+
+  /** How many pages this person appears on (promoting a face is what creates the link). */
+  pagesWithPerson(personId) {
+    return this.pages.filter((p) => !p.repeatOf && (p.faces || []).some((f) => f.personId === personId));
+  }
+
   /* -- write ------------------------------------------------------- */
   /**
    * @param {{pageId:string, docId:string, seq:number, blob:Blob, thumb:Blob|null,
@@ -456,6 +535,8 @@ export class Archive {
       ocrText: '',
       piiFlags: [],
       reviewCleared: true,
+      faces: [],
+      faceStatus: this.collection.facesEnabled ? 'pending' : 'off',
     };
 
     await this._serial(async () => {
@@ -560,8 +641,10 @@ export class Archive {
     const data = `window.__SB_ARCHIVE = ${JSON.stringify({
       generatedAt: new Date().toISOString(),
       collection: this.collection,
+      persons: this.persons,
       pages: this.pages,
     })};`;
+    const people = JSON.stringify({ generatedAt: new Date().toISOString(), persons: this.persons }, null, 2);
     const viewer = buildViewerHtml();
 
     await this._serial(async () => {
@@ -580,6 +663,12 @@ export class Archive {
       const vw = await vh.createWritable();
       await vw.write(viewer);
       await vw.close();
+
+      /* People travel with the archive: a reader who only has the folder needs the names. */
+      const ph = await this.dir.getFileHandle('persons.json', { create: true });
+      const pw = await ph.createWritable();
+      await pw.write(people);
+      await pw.close();
     });
     this.log.debug('manifest + viewer written', this.pages.length);
 
@@ -625,11 +714,29 @@ figure img{width:100%;display:block}
 figcaption{padding:4px 6px;font-size:.7rem;color:var(--mut);font-family:ui-monospace,Menlo,monospace}
 .flag{color:#8a5a00}
 @media (prefers-color-scheme:dark){.flag{color:#f0c267}}
+.shot{position:relative;display:block}
+.face{position:absolute;margin:0;padding:0;border:2px solid #4ddba5;border-radius:6px;background:rgba(77,219,165,.14);cursor:pointer;overflow:hidden}
+.face.known{border-color:#f2b53c;background:rgba(242,181,60,.16)}
+.face span{position:absolute;left:2px;bottom:2px;font:600 10px/1.2 ui-monospace,Menlo,monospace;background:#0e6650;color:#fff;padding:1px 4px;border-radius:4px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.q{width:100%;max-width:420px;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.person{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--sf);cursor:pointer;font-weight:600;color:inherit}
+.person small{color:var(--mut);font-weight:400}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.18);padding:16px;display:none;z-index:9}
+#sheet.open{display:block}
+#sheet h3{margin:0 0 4px;font-size:1.05rem}
+#sheet .close{position:absolute;right:14px;top:10px;border:1px solid var(--line);background:var(--sf);border-radius:8px;padding:6px 10px;font-size:.85rem;cursor:pointer;color:inherit}
 a{color:inherit}
 </style></head><body><div class="wrap">
 <h1 id="t">ScanBlitz archive</h1>
 <div class="mut" id="m">Loading…</div>
+<div id="find" style="margin:14px 0 4px;display:none">
+  <input class="q" id="q" type="search" placeholder="Search text or a name" aria-label="Search text or a name">
+  <div class="mut" id="qhits" style="margin-top:6px"></div>
+</div>
+<div id="people"></div>
 <div id="out"></div>
+<div id="sheet"></div>
 <p class="mut" style="margin-top:40px">Generated by ScanBlitz. No server required.</p>
 </div>
 <script src="archive-data.js">\x3C/script>
@@ -645,17 +752,43 @@ a{color:inherit}
   var ids = Object.keys(docs).sort();
   var total = (A.pages||[]).filter(function(p){ return !p.repeatOf; }).length;
   var repeats = (A.pages||[]).length - total;
+  var persons = A.persons || [];
+  var pName = {};
+  persons.forEach(function(p){ pName[p.personId] = p.name; });
+  var byPerson = {};
+  (A.pages||[]).forEach(function(p){
+    if (p.repeatOf) return;
+    var seen = {};
+    (p.faces||[]).forEach(function(f){
+      if (!f.personId || seen[f.personId]) return;
+      seen[f.personId] = 1;
+      (byPerson[f.personId] = byPerson[f.personId] || []).push(p);
+    });
+  });
+  var personsNamed = Object.keys(byPerson).length;
+  var shortName = function(s){
+    return String(s||'').split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('') || '?';
+  };
   document.getElementById('m').textContent = ids.length + ' document' + (ids.length===1?'':'s') + ' · ' + total + ' page' + (total===1?'':'s')
     + (A.collection && A.collection.source ? ' · ' + A.collection.source : '')
     + (A.collection && A.collection.rights ? ' · ' + A.collection.rights : '')
-    + (repeats ? ' · ' + repeats + ' repeat page' + (repeats === 1 ? '' : 's') + ' left out' : '');
+    + (repeats ? ' · ' + repeats + ' repeat page' + (repeats === 1 ? '' : 's') + ' left out' : '')
+    + (personsNamed ? ' · ' + personsNamed + ' person' + (personsNamed === 1 ? '' : 's') + ' linked' : '');
   var out = document.getElementById('out');
   if (!ids.length) { out.innerHTML = '<p class="mut">No pages yet.</p>'; return; }
   var html = ids.map(function(id){
     var pages = docs[id].slice().sort(function(a,b){return a.seq-b.seq;});
     var imgs = pages.map(function(p){
       var flag = (p.piiFlags && p.piiFlags.length) ? ' <span class="flag">⚑ needs review</span>' : '';
-      return '<figure><img loading="lazy" src="' + esc(p.relativePath) + '" alt="' + esc(p.docId + ' page ' + p.seq) + '">'
+      var faces = (p.faces || []).map(function(f){
+        var who = f.personId ? (pName[f.personId] || f.personId) : 'Unidentified face';
+        return '<button class="face' + (f.personId ? ' known' : '') + '"'
+          + ' style="left:' + (f.x * 100) + '%;top:' + (f.y * 100) + '%;width:' + (f.w * 100) + '%;height:' + (f.h * 100) + '%"'
+          + ' data-page="' + esc(p.pageId) + '" data-face="' + esc(f.faceId) + '"'
+          + ' aria-label="' + esc(who) + '" title="' + esc(who) + '">'
+          + '<span>' + esc(f.personId ? shortName(who) : '?') + '</span></button>';
+      }).join('');
+      return '<figure id="pg-' + esc(p.pageId) + '"><div class="shot"><img loading="lazy" src="' + esc(p.relativePath) + '" alt="' + esc(p.docId + ' page ' + p.seq) + '">' + faces + '</div>'
         + '<figcaption>p' + String(p.seq).padStart(4,'0') + flag + '</figcaption></figure>';
     }).join('');
     return '<div class="doc"><strong>' + esc(id) + '</strong>'
@@ -663,6 +796,91 @@ a{color:inherit}
       + '<div class="pages">' + imgs + '</div></div>';
   }).join('');
   out.innerHTML = html;
+
+  /* ---- people: the relationship view ---------------------------------- */
+  var peopleBox = document.getElementById('people');
+  var linked = Object.keys(byPerson).filter(function(k){ return byPerson[k].length; });
+  if (linked.length) {
+    peopleBox.innerHTML = '<h2>People</h2><div class="people">' + linked.map(function(k){
+      return '<button class="person" data-person="' + esc(k) + '">' + esc(pName[k] || k)
+        + ' <small>' + byPerson[k].length + '</small></button>';
+    }).join('') + '</div>';
+  }
+
+  var sheet = document.getElementById('sheet');
+  var pageById = function(id){
+    var all = A.pages || [];
+    for (var i = 0; i < all.length; i++) if (all[i].pageId === id) return all[i];
+    return null;
+  };
+  var closeSheet = function(){ sheet.className = ''; sheet.innerHTML = ''; };
+  var grid = function(pages){
+    return '<div class="pages">' + pages.map(function(p){
+      return '<figure><a href="#pg-' + esc(p.pageId) + '"><img loading="lazy" src="' + esc(p.relativePath) + '" alt=""></a>'
+        + '<figcaption>' + esc(p.docId) + ' p' + String(p.seq).padStart(4,'0') + '</figcaption></figure>';
+    }).join('') + '</div>';
+  };
+  var showPerson = function(pid){
+    var pages = byPerson[pid] || [];
+    var together = {};
+    pages.forEach(function(p){
+      (p.faces||[]).forEach(function(f){ if (f.personId && f.personId !== pid) together[f.personId] = 1; });
+    });
+    var mates = Object.keys(together).map(function(k){ return pName[k] || k; });
+    sheet.innerHTML = '<button class="close" type="button">Close</button>'
+      + '<h3>' + esc(pName[pid] || pid) + '</h3>'
+      + '<div class="mut">' + pages.length + ' photo' + (pages.length === 1 ? '' : 's') + ' in this archive'
+      + (mates.length ? ' · also pictured with ' + esc(mates.join(', ')) : '') + '</div>'
+      + grid(pages);
+    sheet.className = 'open';
+  };
+  var showFace = function(pageId, faceId){
+    var p = pageById(pageId);
+    if (!p) return;
+    var f = (p.faces || []).filter(function(x){ return x.faceId === faceId; })[0];
+    if (!f) return;
+    if (f.personId) { showPerson(f.personId); return; }
+    var others = (p.faces || []).filter(function(x){ return x.personId; })
+      .map(function(x){ return pName[x.personId] || x.personId; });
+    sheet.innerHTML = '<button class="close" type="button">Close</button>'
+      + '<h3>Unidentified face</h3>'
+      + '<div class="mut">On ' + esc(p.docId) + ' page ' + p.seq
+      + (others.length ? ' · other people here: ' + esc(others.join(', ')) : '')
+      + '. Give it a name on the Host and it joins the set.</div>'
+      + grid([p]);
+    sheet.className = 'open';
+  };
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    var face = t && t.closest ? t.closest('.face') : null;
+    if (face) { showFace(face.getAttribute('data-page'), face.getAttribute('data-face')); return; }
+    var person = t && t.closest ? t.closest('.person') : null;
+    if (person) { showPerson(person.getAttribute('data-person')); return; }
+    if (t && t.classList && t.classList.contains('close')) closeSheet();
+  });
+
+  /* ---- search: document text and people in one box -------------------- */
+  var find = document.getElementById('find');
+  if ((A.pages||[]).length) find.style.display = 'block';
+  var q = document.getElementById('q');
+  var hits = document.getElementById('qhits');
+  q.addEventListener('input', function(){
+    var needle = q.value.trim().toLowerCase();
+    var shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#out figure'), function(fig){
+      var p = pageById(fig.id.replace(/^pg-/, ''));
+      var names = p && p.faces ? p.faces.map(function(f){ return pName[f.personId] || ''; }).join(' ') : '';
+      var hay = ((p && p.ocrText) || '') + ' ' + names;
+      var hit = !needle || hay.toLowerCase().indexOf(needle) >= 0;
+      fig.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#out .doc'), function(d){
+      var anyVisible = d.querySelector('figure:not([style*="display: none"])');
+      d.style.display = (!needle || anyVisible) ? '' : 'none';
+    });
+    hits.textContent = needle ? shown + ' page' + (shown === 1 ? '' : 's') : '';
+  });
 })();
 \x3C/script>
 </body></html>`;
@@ -778,14 +996,21 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
     .slice()
     .sort((a, b) => (a.docId + String(a.seq).padStart(6, '0')).localeCompare(b.docId + String(b.seq).padStart(6, '0')));
 
+  const nameOf = (id) => (archive.persons || []).find((x) => x.personId === id)?.name || id;
+  const peopleOf = (p) => {
+    const ids = [...new Set((p.faces || []).map((f) => f.personId).filter(Boolean))];
+    return ids.map(nameOf);
+  };
+
   for (const p of pages) {
+    const people = peopleOf(p);
     rows.push([
       p.pageId,
       `${p.docId} page ${p.seq}`,
       p.volunteerName || '',
       (p.capturedAt || '').slice(0, 10),
       (p.ocrText || '').slice(0, 1200).replace(/\s+/g, ' '),
-      archive.collection.title || '',
+      [archive.collection.title || '', ...people].filter(Boolean).join('; '),
       p.docId,
       archive.collection.rights || '',
       'Text',
