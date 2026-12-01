@@ -39,7 +39,6 @@ const pendingJobs = new Map();
 const thumbUrls = new Map();
 
 /* ocr */
-const ocrQueue = new Set();
 let ocrRunning = false;
 let ocrEngineState = 'off';   // off | loading | ready | error
 
@@ -587,7 +586,7 @@ async function commitPage(conn, meta, buffer) {
     paintGallery();
     paintLeaderboard();
 
-    if (archive.collection.ocrEnabled) enqueueOcr(rec.pageId);
+    if (archive.collection.ocrEnabled) enqueueOcr();
   } catch (e) {
     log.error('page write failed', pageId, e);
     try {
@@ -600,10 +599,30 @@ async function commitPage(conn, meta, buffer) {
 /* ------------------------------------------------------------------ *
  * ocr
  * ------------------------------------------------------------------ */
-function enqueueOcr(pageId) {
-  ocrQueue.add(pageId);
+/* The archive record's `ocrStatus` is the single source of truth for what still needs
+   reading. A side queue can lose a page — it did, twice, on 2026-12-01: the page stayed
+   `pending` while the queue looked empty and the engine sat idle. Re-deriving the work from
+   the archive makes that impossible, and a slow watchdog catches anything that slips
+   through anyway. */
+function pendingOcr() {
+  return archive.pages.filter((p) => p.ocrStatus === 'pending');
+}
+
+function enqueueOcr() {
+  log.debug('ocr sweep requested', pendingOcr().length, 'pending');
   paintOcrLine();
   pumpOcr();
+}
+
+let ocrWatchdog = null;
+function scheduleOcrWatchdog() {
+  clearTimeout(ocrWatchdog);
+  ocrWatchdog = null;
+  if (!archive.collection.ocrEnabled || !pendingOcr().length) return;
+  ocrWatchdog = setTimeout(() => {
+    ocrWatchdog = null;
+    pumpOcr().catch((e) => log.warn('ocr watchdog pass failed', e && e.message));
+  }, 15000);
 }
 
 function liveWorker() {
@@ -622,44 +641,55 @@ function paintOcrLine() {
   }
   const st = { off: 'off', loading: 'loading engine…', ready: 'ready', error: 'engine failed to load' }[ocrEngineState];
   const worker = liveWorker();
-  const pending = ocrQueue.size + (ocrRunning ? 1 : 0);
+  const pending = pendingOcr().length;
   el.textContent = `Text recognition: ${st} · ${pending} queued${worker ? ` · 1 extra laptop (${worker.name})` : ''}`;
 }
 
 async function pumpOcr() {
-  if (ocrRunning || !ocrQueue.size || !archive.collection.ocrEnabled) return;
+  if (ocrRunning || !archive.collection.ocrEnabled) return;
+  if (!pendingOcr().length) { paintOcrLine(); scheduleOcrWatchdog(); return; }
+
   ocrRunning = true;
   paintOcrLine();
+  /* One pass may not clear everything (a page can arrive mid-pass), and a page whose write
+     never lands must not spin the loop: each page is attempted at most once per pass. */
+  const attempted = new Set();
 
-  while (ocrQueue.size) {
-    const pageId = ocrQueue.values().next().value;
-    ocrQueue.delete(pageId);
-    const rec = archive.pages.find((p) => p.pageId === pageId);
-    if (!rec) { log.warn('ocr job for an unknown page', pageId); continue; }
-    log.debug('ocr job start', pageId);
+  try {
+    for (;;) {
+      const rec = pendingOcr().find((p) => !attempted.has(p.pageId));
+      if (!rec) break;
+      attempted.add(rec.pageId);
+      log.debug('ocr job start', rec.pageId, 'of', pendingOcr().length);
 
-    let res = null;
-    try {
-      const worker = liveWorker();
-      if (worker) {
-        try {
-          res = await runOnWorker(worker, rec);
-        } catch (e) {
-          log.warn('worker job failed, falling back to host', e && e.message);
+      let res = null;
+      try {
+        const worker = liveWorker();
+        if (worker) {
+          try {
+            res = await runOnWorker(worker, rec);
+          } catch (e) {
+            log.warn('worker job failed, falling back to host', e && e.message);
+            res = await runLocally(rec);
+          }
+        } else {
           res = await runLocally(rec);
         }
-      } else {
-        res = await runLocally(rec);
+      } catch (e) {
+        log.warn('ocr failed', rec.pageId, e && e.message ? e.message : e);
+        await archive.updatePage(rec.pageId, { ocrStatus: 'error' });
+        paintOcrLine();
+        continue;
       }
-    } catch (e) {
-      log.warn('ocr failed', pageId, e && e.message ? e.message : e);
-      await archive.updatePage(pageId, { ocrStatus: 'error' });
-      res = null;
-    }
 
-    if (res) {
+      if (!res) {
+        await archive.updatePage(rec.pageId, { ocrStatus: 'error' });
+        paintOcrLine();
+        continue;
+      }
+
       const flags = archive.collection.piiEnabled ? ocr.findPII(res.text) : [];
-      await archive.updatePage(pageId, {
+      await archive.updatePage(rec.pageId, {
         ocrText: res.text,
         ocrStatus: 'done',
         piiFlags: flags,
@@ -667,17 +697,15 @@ async function pumpOcr() {
       });
       paintStats();
       paintGallery();
-      if (flags.length) log.info('page flagged for review', pageId, flags.map((f) => f.id).join(','));
+      if (flags.length) log.info('page flagged for review', rec.pageId, flags.map((f) => f.id).join(','));
+      paintOcrLine();
+      await sleep(40);
     }
+  } finally {
+    ocrRunning = false;
     paintOcrLine();
-    await sleep(40);
+    scheduleOcrWatchdog();
   }
-
-  ocrRunning = false;
-  paintOcrLine();
-  // A page queued while the last iteration was finishing would otherwise sit in the set
-  // with no runner and never leave `pending` (seen on 2026-12-01, page 4 of 4).
-  if (ocrQueue.size) setTimeout(() => pumpOcr(), 0);
 }
 
 async function runLocally(rec) {

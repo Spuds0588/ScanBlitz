@@ -39,6 +39,10 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
    disk write fails, the Host sends `nack` and the phone keeps the page in its queue.
 6. **No secrets, no accounts, no cloud.** Phase 1 has no OAuth, no tokens, no server. If you
    find yourself adding a backend, you have misread the phase.
+7. **The archive is the work queue.** OCR work is derived from `ocrStatus` on the archive
+   records, never from a side queue: anything still `pending` gets read, in capture order.
+   A side queue can lose a page (it did, twice, on 2026-12-01) and a page nobody reads is
+   invisible to the organizer.
 
 ---
 
