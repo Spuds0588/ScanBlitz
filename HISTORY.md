@@ -5,6 +5,19 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — "Laptop + friends", and the logo joins the button
+
+Headline drops "with phones": the phones are named in the paragraph directly under it, and
+the shorter equation lands faster. `og:title`, `twitter:title` and `assets/og.png` all carry
+that line, so all three were regenerated together — a stale share card is the classic way
+this drifts.
+
+The primary button now carries the mark at 26 px. No extra backing plate was needed: in
+light mode the badge's green is the button's green, so only the hat and streamers read; in
+dark mode the badge shows as a small dark chip on the mint button. Checked in both schemes.
+
+---
+
 ## 2026-12-01 (wrap-up) — how it works is a row of squares with arrows
 
 The four steps were a vertical list, which read as four separate facts. They are now four

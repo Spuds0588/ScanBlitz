@@ -14,7 +14,7 @@
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ScanBlitz">
-<meta property="og:title" content="Laptop + friends with phones = a scanning party">
+<meta property="og:title" content="Laptop + friends = a scanning party">
 <meta property="og:description" content="Easily digitize documents in bulk with what you already own. Pages land on the host laptop, and you leave with archive-ready, searchable files. Free, no accounts, no cloud.">
 <meta property="og:url" content="https://spuds0588.github.io/ScanBlitz/">
 <meta property="og:image" content="https://spuds0588.github.io/ScanBlitz/assets/og.png">
@@ -24,7 +24,7 @@
 <meta property="og:locale" content="en_US">
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Laptop + friends with phones = a scanning party">
+<meta name="twitter:title" content="Laptop + friends = a scanning party">
 <meta name="twitter:description" content="Digitize documents in bulk using the phones already in the room. Archive-ready, searchable files. Free, no accounts, no cloud.">
 <meta name="twitter:image" content="https://spuds0588.github.io/ScanBlitz/assets/og.png">
 <meta name="twitter:image:alt" content="ScanBlitz: an amber party hat badge trailing mint streamers.">
@@ -251,11 +251,14 @@
     font-size: clamp(2rem, 6.2vw, 3.3rem);
     line-height: 1.04;
     letter-spacing: -0.028em;
-    max-width: 21ch;
+    max-width: 24ch;
   }
   .lede { margin-top: 16px; max-width: 56ch; font-size: 1.06rem; color: var(--ink-2); }
   .hero__cta { margin-top: 26px; display: grid; gap: 12px; justify-items: start; }
   .hero__cta .btn--xl { max-width: 440px; }
+  /* The badge's own green is the light-mode button green, so only the hat shows;
+     in dark mode it reads as a small dark chip on the mint button. */
+  .btn__mark { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px; }
   .hero__note { font-size: 0.86rem; line-height: 1.45; color: var(--ink-3); }
 
   .section { margin-top: 46px; }
@@ -363,14 +366,17 @@
 
   <section class="hero" aria-labelledby="hero-h">
     <p class="eyebrow">Scanning party</p>
-    <h1 id="hero-h">Laptop + friends with phones = a scanning party.</h1>
+    <h1 id="hero-h">Laptop + friends<br>= a scanning party.</h1>
     <p class="lede">
       Easily digitize documents in bulk using the cameras already in the room. Pages land on the
       host laptop as they are shot, and you leave with archive-ready, searchable files — no
       accounts, no cloud, nothing to install.
     </p>
     <div class="hero__cta">
-      <a class="btn btn--primary btn--xl" href="host.html">Start Scanning Party</a>
+      <a class="btn btn--primary btn--xl" href="host.html">
+        <img class="btn__mark" src="assets/icon.svg" width="26" height="26" alt="">
+        Start Scanning Party
+      </a>
       <p class="hero__note">Host on a laptop in Chrome or Edge. Volunteers just point a phone at the QR code on your screen.</p>
     </div>
   </section>
