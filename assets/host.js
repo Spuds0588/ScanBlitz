@@ -548,13 +548,19 @@ function mintDocId(resume) {
  * ------------------------------------------------------------------ */
 async function commitPage(conn, meta, buffer) {
   const st = stationsByPeer.get(conn.peer) || stationFor(conn);
+  /* A page can arrive before the phone's `hello` frame; without a name the leaderboard
+     sort used to throw on null and take the whole commit down with it. */
+  if (!st.name) st.name = assignedName(st);
+
   const pageId = meta.id;
   const blob = new Blob([buffer], { type: 'image/jpeg' });
+  let thumb = null;
+  let rec = null;
 
   try {
-    const thumb = await makeThumb(blob).catch(() => null);
+    thumb = await makeThumb(blob).catch(() => null);
     const seq = typeof meta.seq === 'number' ? meta.seq : st.seq + 1;
-    const rec = await archive.addPage({
+    rec = await archive.addPage({
       pageId,
       docId: meta.docId || st.docId || archive.nextDocId(),
       seq,
@@ -577,7 +583,18 @@ async function commitPage(conn, meta, buffer) {
 
     /* The ack means "safely on disk". The phone keeps its copy until it sees this. */
     conn.send({ t: 'ack', pageId, docId: rec.docId, seq: rec.seq, path: rec.relativePath });
+  } catch (e) {
+    log.error('page write failed', pageId, e);
+    try {
+      conn.send({ t: 'nack', pageId, reason: String((e && e.message) || e) });
+    } catch { /* peer gone; phone keeps its IndexedDB copy */ }
+    toast('A page failed to save. It stays queued on the phone.');
+    return;
+  }
 
+  /* Presentation only from here. A UI error must never turn a saved page into a nack,
+     because that makes the phone re-upload a page that is already on disk. */
+  try {
     if (thumb) {
       rec._thumb = thumb;
       thumbUrls.set(rec.pageId, URL.createObjectURL(thumb));
@@ -585,14 +602,10 @@ async function commitPage(conn, meta, buffer) {
     paintStats();
     paintGallery();
     paintLeaderboard();
-
     if (archive.collection.ocrEnabled) enqueueOcr();
   } catch (e) {
-    log.error('page write failed', pageId, e);
-    try {
-      conn.send({ t: 'nack', pageId, reason: String((e && e.message) || e) });
-    } catch { /* peer gone; phone keeps its IndexedDB copy */ }
-    toast('A page failed to save. It stays queued on the phone.');
+    log.error('post-save UI failed', pageId, e);
+    if (archive.collection.ocrEnabled) { try { enqueueOcr(); } catch { /* logged above */ } }
   }
 }
 
@@ -768,7 +781,7 @@ function paintLeaderboard() {
   if (!box) return;
   const rows = [...stationsByPeer.values()]
     .filter((s) => s.role === 'phone')
-    .sort((a, b) => b.pages - a.pages || a.name.localeCompare(b.name));
+    .sort((a, b) => b.pages - a.pages || String(a.name || '').localeCompare(String(b.name || '')));
 
   if (!rows.length) {
     box.innerHTML = '<p class="small dimmer">No volunteers yet. Share the code.</p>';
