@@ -5,6 +5,29 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (one more) — the print with no caption
+
+**Almost every graphic carries its own citation.** An engraving has a plate line, a map a
+legend, a blueprint its dimensions. That text is the citation, so the material never gates OCR:
+it runs on every page and `ocrConf` says how well it read. What was missing was the honest
+handling of the rare sheet with none — it used to look exactly like a blank or an empty letter.
+
+`needsCitation` is now set after OCR when the sheet is `graphic` and yielded fewer than five
+words, and only then (with OCR off, nobody knows, so nothing is flagged). It shows as
+`no text · cite` in the gallery, in the header count, in the viewer caption, and as a
+`needsCitation` column of `yes` in the CSV.
+
+**Verified in the host** with OCR on and two prints of the same engraving: the one with a
+three-line caption produced 26 words at confidence 91 and became `text` with no flag; the one
+with no caption became `graphic`, 0 words, flagged. Gallery read `7 saved · 1 needs a citation`,
+the badge read `no text · cite`, and the CSV column carried `yes` for it and an empty cell for
+the captioned print.
+
+**Not done:** there is no field to type the citation in, and no way to clear the flag from the
+gallery, so the count only grows. Both are in `TODO.md`.
+
+---
+
 ## 2026-12-01 (after that) — the sheet that is not a letter
 
 **Every page used to be exported as `type: Text`.** An art print, a map or a blueprint is

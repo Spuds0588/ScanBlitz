@@ -58,6 +58,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Face detection accuracy on real historical photographs — only a generated portrait has been tested
 - [x] Classify what a sheet is (text / graphic / blank) from ink, colour, spread and row gaps; CSV `type` follows
 - [x] Maps and blueprints keep their labels without being turned into documents (colour/ink wins over word count)
+- [x] Flag a graphic sheet with no readable text: `needsCitation`, gallery badge, header count, CSV column
+- [ ] A citation/caption field per page so the flag can be satisfied inside the app
+- [ ] Clear `needsCitation` from the gallery once a citation is written elsewhere
 - [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
 - [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings
 - [ ] Detect map vs art print vs diagram (needs a model or a stronger layout test; today both are `graphic`)

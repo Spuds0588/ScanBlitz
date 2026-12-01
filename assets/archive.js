@@ -645,6 +645,9 @@ export class Archive {
       faceStatus: this.collection.facesEnabled ? 'pending' : 'off',
       /* What the sheet looks like, so an art print is not filed as an empty letter. */
       material: capture.material || 'mixed',
+      /* Set after OCR: a graphic sheet with no readable text at all is the rare case that
+         needs a person to write the citation. */
+      needsCitation: false,
       inkCoverage: capture.inkCoverage || 0,
       colourfulness: capture.colourfulness || 0,
       spread: capture.spread || 0,
@@ -881,6 +884,7 @@ a{color:inherit}
   });
   var personsNamed = Object.keys(byPerson).length;
   var graphicCount = (A.pages||[]).filter(function(p){ return !p.repeatOf && p.material === 'graphic'; }).length;
+  var citeCount = (A.pages||[]).filter(function(p){ return !p.repeatOf && p.needsCitation; }).length;
   var shortName = function(s){
     return String(s||'').split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('') || '?';
   };
@@ -889,7 +893,8 @@ a{color:inherit}
     + (A.collection && A.collection.rights ? ' · ' + A.collection.rights : '')
     + (repeats ? ' · ' + repeats + ' repeat page' + (repeats === 1 ? '' : 's') + ' left out' : '')
     + (personsNamed ? ' · ' + personsNamed + ' person' + (personsNamed === 1 ? '' : 's') + ' linked' : '')
-    + (graphicCount ? ' · ' + graphicCount + ' image page' + (graphicCount === 1 ? '' : 's') : '');
+    + (graphicCount ? ' · ' + graphicCount + ' image page' + (graphicCount === 1 ? '' : 's') : '')
+    + (citeCount ? ' · ' + citeCount + ' need' + (citeCount === 1 ? 's' : '') + ' a citation' : '');
   var out = document.getElementById('out');
   if (!ids.length) { out.innerHTML = '<p class="mut">No pages yet.</p>'; return; }
   var html = ids.map(function(id){
@@ -907,6 +912,7 @@ a{color:inherit}
       return '<figure id="pg-' + esc(p.pageId) + '"><div class="shot"><img loading="lazy" src="' + esc(p.relativePath) + '" alt="' + esc(p.docId + ' page ' + p.seq) + '">' + faces + '</div>'
         + '<figcaption>p' + String(p.seq).padStart(4,'0')
         + (p.material === 'graphic' ? ' · image' : '')
+        + (p.needsCitation ? ' <span class="flag">no text</span>' : '')
         + flag + '</figcaption></figure>';
     }).join('');
     return '<div class="doc"><strong>' + esc(id) + '</strong>'
@@ -1100,7 +1106,7 @@ export async function exportPdfs(archive, log, onProgress = null) {
 /** Dublin Core CSV, the shape Internet Archive and Omeka both accept. */
 export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
   const cols = ['identifier', 'title', 'creator', 'date', 'description', 'subject',
-    'coverage', 'rights', 'type', 'format', 'source', 'language', 'relation'];
+    'coverage', 'rights', 'type', 'format', 'source', 'language', 'relation', 'needsCitation'];
 
   const q = (v) => {
     const s = v == null ? '' : String(v);
@@ -1136,6 +1142,7 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
       archive.collection.source || '',
       'en',
       p.relativePath,
+      p.needsCitation ? 'yes' : '',
     ].map(q).join(','));
   }
   return rows.join('\r\n') + '\r\n';

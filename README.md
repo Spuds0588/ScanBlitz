@@ -82,11 +82,15 @@ the sheet carries a mark, how many scanlines are empty) and recorded as `text`, 
 `blank`, with those numbers kept next to it. The Dublin Core CSV then says `Still Image`
 rather than mislabelling a lithograph `Text`, and the gallery marks it `· image`.
 
-Text is still read wherever there is any: OCR runs on every page, so the street names on a
-map and the dimensions on a blueprint end up in the record and in search — but forty labels
-never turn a map into a document, because a colour-heavy or ink-heavy sheet stays `graphic`
-however many words the reader found on it. Open `viewer.html` and search `graphic` to find
-the pages with no text at all.
+Text is still read wherever there is any: OCR runs on every page, so a caption under an
+engraving, the legend of a map and the dimensions on a blueprint end up in the record and in
+search. Forty labels never turn a map into a document, though: a colour-heavy or ink-heavy
+sheet stays `graphic` however many words the reader found on it.
+
+A sheet with no readable text at all is rare, and it is flagged rather than guessed at:
+`needsCitation` is set for it, the gallery says `no text · cite`, the header counts how many
+need a citation, and the CSV has a `needsCitation` column. Open `viewer.html` and search
+`graphic` to find the pages at all.
 
 These are access images: a 2400 px long edge reads a map, it does not hold the hairlines on a
 large blueprint.

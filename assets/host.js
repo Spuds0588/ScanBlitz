@@ -943,19 +943,27 @@ async function pumpOcr() {
 
       const flags = archive.collection.piiEnabled ? ocr.findPII(res.text) : [];
       const words = (res.text || '').split(/\s+/).filter(Boolean).length;
+      /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
+         document, and a line drawing with no words is not a typed page. */
+      const material = refineMaterial(rec.material, {
+        words,
+        conf: res.confidence || 0,
+        spread: rec.spread,
+        rowGap: rec.rowGap,
+        inkCoverage: rec.inkCoverage,
+        colourfulness: rec.colourfulness,
+      });
       await archive.updatePage(rec.pageId, {
         ocrText: res.text,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,
         reviewCleared: flags.length === 0,
-        /* OCR gets the last word on what the sheet is: labels on a map must not turn it
-           into a document, and a line drawing with no words is not a typed page. */
-        material: refineMaterial(rec.material, {
-          words,
-          inkCoverage: rec.inkCoverage,
-          colourfulness: rec.colourfulness,
-        }),
+        material,
+        /* Almost every print, map and blueprint carries a caption, legend or plate number,
+           and that text is the citation. A graphic with none at all is rare, and the only
+           honest response is to ask a person for one. */
+        needsCitation: material === 'graphic' && words < 5,
       });
 
       /* Now the text can answer the question the pixels could not: is this the same page
@@ -1051,6 +1059,11 @@ function exactDupCount() {
   return archive.pages.reduce((a, p) => a + (p.duplicates || []).length, 0);
 }
 
+/** Graphics with no readable text at all — the rare sheet that needs a written citation. */
+function citationCount() {
+  return archive.pages.filter((p) => p.needsCitation && !p.repeatOf).length;
+}
+
 function paintStats() {
   if ($('#stat-pages')) {
     $('#stat-pages').textContent = archive.pages.length;
@@ -1143,10 +1156,12 @@ function paintGallery() {
   if (count) {
     const dups = dupCount();
     const cands = candidateCount();
+    const cites = citationCount();
     const size = fmtBytes(archive.pages.reduce((a, p) => a + (p.bytes || 0), 0));
     count.textContent = `${archive.pages.length} saved`
       + `${dups ? ` · ${dups} repeat${dups === 1 ? '' : 's'} set aside` : ''}`
       + `${cands ? ` · ${cands} possible repeat${cands === 1 ? '' : 's'} to check` : ''}`
+      + `${cites ? ` · ${cites} need${cites === 1 ? 's' : ''} a citation` : ''}`
       + ` · ${size}`;
   }
 
@@ -1165,16 +1180,19 @@ function paintGallery() {
       const flagged = (p.piiFlags || []).length > 0 && !p.reviewCleared;
       const repeat = !!p.repeatOf;
       const candidate = !!p.repeatCandidateOf && !repeat;
+      const cite = !!p.needsCitation && !repeat;
       const img = url
         ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
         : '<div style="height:100%;display:grid;place-items:center;color:var(--ink-3);font-size:.75rem">saved</div>';
       const badge = flagged
         ? '<span class="thumb__flag">review</span>'
-        : repeat
-          ? `<span class="thumb__flag thumb__flag--repeat" title="Same page as ${escapeHtml(p.repeatOf)}">repeat</span>`
-          : candidate
-            ? `<span class="thumb__flag" title="${Math.round((p.repeatScore || 0) * 100)}% of the words match ${escapeHtml(p.repeatCandidateOf)}">possible repeat</span>`
-            : '';
+        : cite
+          ? '<span class="thumb__flag" title="A graphic sheet with no readable text on it — it needs a citation written by hand">no text · cite</span>'
+          : repeat
+            ? `<span class="thumb__flag thumb__flag--repeat" title="Same page as ${escapeHtml(p.repeatOf)}">repeat</span>`
+            : candidate
+              ? `<span class="thumb__flag" title="${Math.round((p.repeatScore || 0) * 100)}% of the words match ${escapeHtml(p.repeatCandidateOf)}">possible repeat</span>`
+              : '';
       const acts = candidate
         ? `<div class="thumb__acts">
              <button type="button" data-dup-confirm="${escapeHtml(p.pageId)}">Same page</button>
@@ -1301,6 +1319,10 @@ function showSummary() {
     ${candidateCount() ? `<p class="small" style="margin-top:8px">
       ${candidateCount()} page${candidateCount() === 1 ? '' : 's'} may repeat another and ${candidateCount() === 1 ? 'is' : 'are'}
       <strong>still in the exports</strong> — decide in the gallery.
+    </p>` : ''}
+    ${citationCount() ? `<p class="small" style="margin-top:8px">
+      ${citationCount()} graphic sheet${citationCount() === 1 ? ' has' : 's have'} no readable text to cite from —
+      they are marked <code>needsCitation</code> in the CSV.
     </p>` : ''}
     ${destinations.targets.map((t) => `<div class="row row--between small" style="padding:4px 0;border-top:1px solid var(--line-soft)">
       <span>${escapeHtml(t.label)}</span>

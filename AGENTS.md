@@ -444,6 +444,14 @@ white page with lines of type — so the failures to avoid are all downstream.
 - **Say what it is not.** This is access digitization: 2400 px on the long edge reads a map,
   it does not hold the hairlines on an A0 blueprint. Never describe the output as
   preservation-grade.
+- **Most graphics do carry text, so take it.** A print has a caption, a plate number, an
+  engraver's line; a map has a legend and street names; a blueprint has dimensions. That text
+  is the citation, so OCR runs on every page regardless of material, `ocrConf` is stored, and it
+  is what makes the page findable and describable. `needsCitation` is only ever set for the rare
+  sheet that is `graphic` with fewer than 5 words — it is a flag for a person to write one, the
+  gallery shows `no text · cite`, the count line says how many, and the CSV carries a
+  `needsCitation` column of `yes`. Never invent a caption for a sheet; never set the flag when
+  OCR was off, because then nobody knows.
 - **Text dedupe cannot see graphics.** Two shots of the same print have no words to compare
   and are not deduplicated; that needs the feature-matching item in `TODO.md`, not a looser
   threshold here.
