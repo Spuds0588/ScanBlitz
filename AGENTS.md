@@ -194,3 +194,29 @@ Never `pkill -f chrome` — that kills the user's real browser. Always match the
 - If a check fails, fix the cause. Never weaken an assertion, skip a test, or add a lint
   suppression to make a run go green.
 - Report honestly: say what you actually ran, and say plainly what you did not test.
+
+---
+
+## 10. Landing page voice and the brand mark
+
+The product name in copy is **ScanBlitz**; the thing a user runs is a **scanning party**.
+That phrase is deliberate — it tells a volunteer this is social and quick, not a chore.
+
+- **Lead with the equation.** "Laptop + friends with phones = a scanning party." It says
+  what the product needs (hardware they already own) before it says what it does.
+- **One front door.** The home page has exactly one call to action, *Start Scanning Party*,
+  pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
+  from the FAQ, never as equal choices on the landing page. A visitor should never have to
+  decide what role they are before they understand the idea.
+- **The mark is the idea.** A document page, four scanner brackets, an amber scan beam, and
+  a party hat. The same SVG is the favicon, the header mark, and part of `assets/og.png`.
+  Keep the shapes bold enough to read at 16 px; no fine detail, no text in the glyph.
+- **Copy is short, literal, and specific.** No growth-hype vocabulary, no exclamation
+  marks, no "revolutionize". Say what lands on disk.
+- **Gear links are honest.** They are plain Amazon *search* links until real referral
+  links arrive; when tags are added, add the Associate disclosure at the same time.
+- **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer
+  engines), `sitemap.xml`, and JSON-LD on `index.html`. Keep FAQ answers on the page and
+  in the JSON-LD identical — never let them drift.
+- **Do not regenerate the share card from an image model.** It is rendered from a real
+  HTML file with headless Chrome so the text is exact; a generated image cannot spell.

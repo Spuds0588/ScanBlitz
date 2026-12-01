@@ -78,6 +78,28 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ---
 
+## Landing page — "the scanning party"  (v2, 2026-12-01)
+
+- [x] Hero rewritten around the equation: laptop + friends with phones = a scanning party
+- [x] One CTA on the home page: **Start Scanning Party** (→ `host.html`)
+- [x] Join-as-worker / join-with-phone option cards removed. `worker.html` is now only
+      reachable from the FAQ answer "Do I need a second laptop?" so the page stays simple
+- [x] How it works: four steps — start a party → friends scan the QR → the host collects,
+      reads and saves where you choose → export into any archive or digital format
+- [x] Gear section: phone holder arm, multi-port USB charger, long USB-C/Lightning cables
+- [x] FAQ section on the page, mirrored 1:1 as `FAQPage` structured data
+- [x] Brand mark + favicon: document page, scanner brackets, amber scan beam, party hat
+      (readable as a favicon; the hat is what makes it a *scanning party*)
+- [x] SEO/AEO: canonical, OG/Twitter cards, 1200×630 `assets/og.png`, `llms.txt`,
+      `sitemap.xml`, JSON-LD (`WebApplication` + `HowTo` + `FAQPage`)
+- [ ] Real affiliate/referral tags on the three gear links, plus the "As an Amazon
+      Associate" disclosure line (placeholder search URLs today)
+- [ ] Animated setup walkthrough on the landing page — deferred on purpose: the battery
+      budget in `AGENTS.md` §4 bans decorative animation, so this needs its own design pass
+- [ ] Submit `sitemap.xml` in Google Search Console and re-check rich results / sitelinks
+
+---
+
 ## Product follow-ups (not scheduled)
 - [ ] Host-side "Split document here" / "Merge documents" correction UI
 - [ ] `?mode=` deep links for reproducible demo sessions

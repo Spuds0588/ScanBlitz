@@ -1,0 +1,39 @@
+# ScanBlitz
+
+> ScanBlitz turns one laptop and a room of volunteer phones into a "scanning party": a peer-to-peer pipeline that digitizes documents in bulk and writes every page straight to local disk.
+
+- Canonical URL: https://spuds0588.github.io/ScanBlitz/
+- Source: https://github.com/Spuds0588/ScanBlitz
+- Cost: free. No accounts, no sign-in, no cloud, no installs.
+- Requirements: a laptop running Chrome or Edge (the host) and one or more phones with cameras. No app or account on the phones.
+
+## What it does
+
+1. The host laptop opens a session, names the collection, and picks a save folder.
+2. Volunteers open the host's QR code on a phone and point it at a page. A sharpness and glare gate fires the shutter automatically.
+3. Each page travels phone to laptop over WebRTC (STUN only, no relay server).
+4. The host saves a folder of JPEGs, an archive.jsonl manifest, a Dublin Core CSV, multi-page PDFs per document, a master PDF, and an offline viewer.html.
+
+## Pages
+
+- / — overview and the "Start Scanning Party" button
+- /host.html — start and run a scanning party (desktop, Chrome or Edge)
+- /scan.html — the phone scanner, opened by scanning the host's QR code
+- /worker.html — optional spare laptop that shares the text-recognition load
+
+## FAQ
+
+Q: Where do the scans go?
+A: Straight from each phone to the host laptop over WebRTC. Nothing is uploaded to a server.
+
+Q: Do I need special hardware?
+A: No. Any laptop with Chrome or Edge and any phone camera works. A phone holder arm, a multi-port USB charger, and long cables make long sessions easier, but nothing is required.
+
+Q: What do I end up with?
+A: A folder of JPEGs, archive.jsonl, a Dublin Core CSV, PDFs per document, a master PDF, and a viewer.html that opens from local disk without a server.
+
+Q: How many phones can join one session?
+A: A room's worth. Every phone is a station on the host's leaderboard, ranked by accepted pages.
+
+Q: Does ScanBlitz record video or audio?
+A: No. Camera frames stay on the phone; only the single JPEG the host requests is sent.
