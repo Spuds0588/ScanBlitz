@@ -5,6 +5,21 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — how it works is a row of squares with arrows
+
+The four steps were a vertical list, which read as four separate facts. They are now four
+squares with arrow glyphs between them, in **one row at every viewport**: the row is the
+explanation, so nothing is allowed to wrap. `grid-template-columns: 1fr auto 1fr auto 1fr
+auto 1fr` with `aspect-ratio: 1` on the cards; type, icon and padding scale with `clamp()`
+rather than reflowing.
+
+Consequence: at 390 px each square is ~72 px, so the body copy is hidden below 620 px and the
+square carries number + icon + short title ("Start the party", "Friends scan", "Host
+collects", "Export anywhere"). Measured at 391×816: four cards 72×72, one row, zero
+horizontal overflow. At 768 px descriptions fit; at 1280 px the cards are 240 px squares.
+
+---
+
 ## 2026-12-01 (final) — confetti must move
 
 Owner: *"confetti is in the background but not animated / falling and twirling slowly. Check
