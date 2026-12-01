@@ -218,6 +218,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .btn--primary:hover { border-color: var(--accent-bg); filter: brightness(1.06); }
 
 .btn--quiet { background: transparent; border-color: var(--line); }
+
+/* colour-scheme control: icon only, no box, still a 56px target */
+.theme-toggle { background: transparent; border-color: transparent; color: var(--ink-3); padding: 0; }
+.theme-toggle:hover, .theme-toggle:focus-visible { color: var(--ink); border-color: transparent; }
+.theme-toggle svg { width: 20px; height: 20px; display: block; }
 .btn--danger { color: var(--err); border-color: var(--err); background: transparent; }
 
 .btn--xl {

@@ -4,6 +4,7 @@
 
 - Canonical URL: https://spuds0588.github.io/ScanBlitz/
 - Source: https://github.com/Spuds0588/ScanBlitz
+- Creator: Corey Burns — https://github.com/Spuds0588 · https://www.linkedin.com/in/coreytburns/
 - Cost: free. No accounts, no sign-in, no cloud, no installs.
 - Requirements: a laptop running Chrome or Edge (the host) and one or more phones with cameras. No app or account on the phones.
 

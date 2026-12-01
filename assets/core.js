@@ -69,6 +69,26 @@ export function applyStoredTheme() {
 }
 
 /** Cycles auto -> light -> dark -> auto. Returns the new mode label. */
+/* The control is a quiet icon in the header corner: sun, moon, or a half-filled
+   circle for "follow the system". The 56px hit area from .btn stays, so it is
+   still easy to tap; only the paint is subtle. */
+const THEME_ICON = {
+  auto: '<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor" stroke="none"/>',
+  light: '<circle cx="12" cy="12" r="4.1"/><path d="M12 2.7v2.1M12 19.2v2.1M4.7 4.7l1.5 1.5M17.8 17.8l1.5 1.5M2.7 12h2.1M19.2 12h2.1M4.7 19.3l1.5-1.5M17.8 6.2l1.5-1.5"/>',
+  dark: '<path d="M20 14.5A8.6 8.6 0 0 1 9.5 4a8.6 8.6 0 1 0 10.5 10.5z"/>',
+};
+const THEME_LABEL = { auto: 'automatic', light: 'light', dark: 'dark' };
+
+function paintThemeButton(btn, mode) {
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"'
+    + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+    + THEME_ICON[mode] + '</svg>';
+  const label = `Colour scheme: ${THEME_LABEL[mode]}. Tap to change.`;
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+  btn.dataset.mode = mode;
+}
+
 export function cycleTheme(btn) {
   let cur = 'auto';
   try { cur = localStorage.getItem(THEME_KEY) || 'auto'; } catch { /* ignore */ }
@@ -79,10 +99,7 @@ export function cycleTheme(btn) {
   } catch { /* ignore */ }
   if (next === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;
-  if (btn) {
-    btn.textContent = next === 'auto' ? 'Auto' : next === 'light' ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', `Colour scheme: ${next}. Tap to change.`);
-  }
+  if (btn) paintThemeButton(btn, next);
   return next;
 }
 
@@ -90,8 +107,7 @@ export function initThemeButton(btn) {
   if (!btn) return;
   let cur = 'auto';
   try { cur = localStorage.getItem(THEME_KEY) || 'auto'; } catch { /* ignore */ }
-  btn.textContent = cur === 'auto' ? 'Auto' : cur === 'light' ? 'Light' : 'Dark';
-  btn.setAttribute('aria-label', `Colour scheme: ${cur}. Tap to change.`);
+  paintThemeButton(btn, cur);
   btn.addEventListener('click', () => cycleTheme(btn));
 }
 

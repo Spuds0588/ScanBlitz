@@ -5,6 +5,21 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — icon theme toggle, and the creator in the metadata
+
+The "Auto" text button became a 20 px sun / moon / half-circle icon in the header corner:
+no border, no fill, `--ink-3` until hover. The 56 px `.btn` hit area is untouched, and the
+label moved to `aria-label` plus `title` ("Colour scheme: light. Tap to change."), so the
+control stayed tappable and announced. Painting happens in `initThemeButton` / `cycleTheme`
+in `core.js`, which all three pages already call, so host and worker got the same control.
+
+SEO/AEO now names the creator: `author` meta, `rel="author"` and two `rel="me"` links, a
+`Person` node in the JSON-LD graph referenced by `author`, `creator` and `copyrightHolder` on
+the app, `llms.txt`, and a credit line in the footer. GitHub is
+`https://github.com/Spuds0588`; LinkedIn is `https://www.linkedin.com/in/coreytburns/`.
+
+---
+
 ## 2026-12-01 (wrap-up) — handwritten hero, palette pulled from the icon
 
 Hero headline is now **Caveat** in deep green (mint on dark). Self-hosted at
