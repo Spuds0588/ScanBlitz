@@ -33,6 +33,11 @@ it so the CTA is named the same everywhere.
 The third section is now "Optional gear that makes it easier"; "optional" moved into the
 heading so the reader knows the next row is not a shopping list before reading the sub-line.
 
+The format chips under the steps are gone. Every one of them was already answered by the
+"What do I end up with?" FAQ entry (JPEG folder, archive.jsonl, Dublin Core CSV, multi-page
+PDFs, viewer.html), so the chips were a second, shorter copy of the same list competing
+with the flow row. `.formats` CSS removed with them.
+
 "How a scanning party works" is now "How it works" and set in Caveat — the second and
 last place handwriting is allowed: display headings only, deep green, `clamp(2.1rem,
 3.9vw, 3.1rem)`.
