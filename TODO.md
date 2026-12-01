@@ -56,6 +56,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Rename a person, merge two people, undo a wrong link
 - [ ] Face crops in the "Who is this?" dialog instead of a list of names
 - [ ] Face detection accuracy on real historical photographs — only a generated portrait has been tested
+- [x] Classify what a sheet is (text / graphic / blank) from ink, colour, spread and row gaps; CSV `type` follows
+- [x] Maps and blueprints keep their labels without being turned into documents (colour/ink wins over word count)
+- [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
+- [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings
+- [ ] Detect map vs art print vs diagram (needs a model or a stronger layout test; today both are `graphic`)
 - [ ] Deduplicate photos with no text — needs feature matching (ORB/AKAZE), not a coarse hash
 - [ ] Let the organizer bulk-confirm candidates ("all same page" / "all keep") once there are enough to be tedious
 

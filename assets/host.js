@@ -10,6 +10,7 @@ import {
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
+  classifyPage, refineMaterial,
 } from './archive.js';
 import { detectFaces } from './faces.js';
 import { DestinationManager, defaultTargets } from './targets.js';
@@ -659,6 +660,10 @@ async function commitPage(conn, meta, buffer) {
       return;
     }
 
+    /* What kind of sheet is it? Two pixel counts, done once, before anything else looks at
+       the page. Art, maps and blueprints never get past here otherwise. */
+    const look = await classifyPage(blob).catch(() => null);
+
     rec = await archive.addPage({
       pageId,
       docId: meta.docId || st.docId || archive.nextDocId(),
@@ -666,6 +671,7 @@ async function commitPage(conn, meta, buffer) {
       blob,
       thumb,
       sha,
+      ...(look || {}),
       stationId: st.id,
       volunteerName: st.name || assignedName(st),
       capturedAt: meta.capturedAt,
@@ -936,11 +942,20 @@ async function pumpOcr() {
       }
 
       const flags = archive.collection.piiEnabled ? ocr.findPII(res.text) : [];
+      const words = (res.text || '').split(/\s+/).filter(Boolean).length;
       await archive.updatePage(rec.pageId, {
         ocrText: res.text,
         ocrStatus: 'done',
+        ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,
         reviewCleared: flags.length === 0,
+        /* OCR gets the last word on what the sheet is: labels on a map must not turn it
+           into a document, and a line drawing with no words is not a typed page. */
+        material: refineMaterial(rec.material, {
+          words,
+          inkCoverage: rec.inkCoverage,
+          colourfulness: rec.colourfulness,
+        }),
       });
 
       /* Now the text can answer the question the pixels could not: is this the same page
@@ -1169,7 +1184,7 @@ function paintGallery() {
       return `<figure class="thumb${flagged ? ' thumb--pii' : ''}" style="margin:0">
         ${badge}
         ${img}
-        <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
+        <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}${p.material === 'graphic' ? ' · image' : ''}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
         ${(p.faces || []).length ? `<div class="thumb__faces">${(p.faces || []).map((f) => {
           const name = f.personId ? archive.personName(f.personId) : '';
           return `<button type="button" class="facechip${name ? ' facechip--named' : ''}" data-page="${escapeHtml(p.pageId)}" data-face="${escapeHtml(f.faceId)}">${escapeHtml(name || 'Who is this?')}</button>`;

@@ -73,6 +73,24 @@ who it is (or add a new name), and that link is saved. `persons.json` keeps the 
 Open `viewer.html` from the folder and click a face: it lists every photo of that person, and
 who else is pictured with them. The search box takes a name or any recognised text.
 
+### Not everything is a page of text
+
+Art prints, maps, diagrams and blueprints are captured exactly like documents — the camera
+gate only checks focus, light and movement, never that a sheet is white with lines of type.
+Each page is measured as it lands (how much of it is inked, how much is coloured, how much of
+the sheet carries a mark, how many scanlines are empty) and recorded as `text`, `graphic` or
+`blank`, with those numbers kept next to it. The Dublin Core CSV then says `Still Image`
+rather than mislabelling a lithograph `Text`, and the gallery marks it `· image`.
+
+Text is still read wherever there is any: OCR runs on every page, so the street names on a
+map and the dimensions on a blueprint end up in the record and in search — but forty labels
+never turn a map into a document, because a colour-heavy or ink-heavy sheet stays `graphic`
+however many words the reader found on it. Open `viewer.html` and search `graphic` to find
+the pages with no text at all.
+
+These are access images: a 2400 px long edge reads a map, it does not hold the hairlines on a
+large blueprint.
+
 ### Where else the pages go
 
 Setup takes an optional **backup folder** — a USB stick, an SD card, or a folder inside the

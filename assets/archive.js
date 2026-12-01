@@ -41,6 +41,112 @@ export async function makeThumb(blob, maxW = 220, quality = 0.62) {
 }
 
 /* ------------------------------------------------------------------ *
+ * what kind of thing is on this sheet?
+ *
+ * Art prints, maps, diagrams and blueprints carry little or no machine-readable text. A
+ * text-only pipeline files them as empty documents that are mislabelled `type: Text` in the
+ * CSV and invisible to search — they are still captured, still exported as JPEG, still in
+ * the PDF, but nothing says what they are.
+ *
+ * Two pixel measurements, no model and no download: how much of the sheet is inked, and how
+ * much of it is actually coloured. Typed paper is 2–15% ink and grey; a lithograph, a
+ * blueprint or a route map is either far inkier or far more colourful. A black-and-white
+ * line drawing looks like text by ink alone, which is why the OCR pass refines the verdict
+ * with `refineMaterial` when it can see whether any words came out.
+ *
+ * These are hints in the record, never claims: a wrong `material` costs a sort order, not a
+ * page.
+ * ------------------------------------------------------------------ */
+export async function classifyPage(blob) {
+  const bmp = await createImageBitmap(blob, { resizeWidth: 128, resizeHeight: 128, resizeQuality: 'low' });
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, 128, 128);
+  if (bmp.close) bmp.close();
+  const d = g.getImageData(0, 0, 128, 128).data;
+  const n = 128 * 128;
+  const CELL = 16;                       // 8×8 grid over the 128 px sample
+  const cells = new Uint16Array(64);
+  const rows = new Uint16Array(128);      // ink per pixel row, for the line-gap measurement
+  let ink = 0;
+  let colourful = 0;
+  let lumSum = 0;
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4];
+    const gg = d[i * 4 + 1];
+    const b = d[i * 4 + 2];
+    const lum = 0.299 * r + 0.587 * gg + 0.114 * b;
+    lumSum += lum;
+    if (Math.max(r, gg, b) - Math.min(r, gg, b) > 46) colourful++;   // a real hue, not a scanner tint
+    if (lum < 190) {                                                 // darker than paper
+      ink++;
+      const y = Math.floor(i / 128);
+      const x = i % 128;
+      cells[Math.floor(y / CELL) * 8 + Math.floor(x / CELL)]++;
+      rows[y]++;
+    }
+  }
+  const inkCoverage = +(ink / n).toFixed(3);
+  const colourfulness = +(colourful / n).toFixed(3);
+  const meanLum = Math.round(lumSum / n);
+
+  /* How much of the sheet carries ink. A typed page leaves the margins and the gaps between
+     lines empty; a map or a drawing puts a mark in nearly every part of the sheet. This is
+     the measurement that catches a thin-line map, which is neither colourful nor inky. */
+  let occupied = 0;
+  for (const c of cells) if (c / (CELL * CELL) > 0.02) occupied++;
+  const spread = +(occupied / 64).toFixed(3);
+
+  /* Empty scanlines. Typed text is a ladder: a line of ink, a gap, a line of ink, and the
+     gaps survive even on a page with no margins. A drawing or a map has ink in almost every
+     row. This is what separates a dense letter from a sparse map when both fill the sheet. */
+  let emptyRows = 0;
+  for (const r of rows) if (r / 128 < 0.01) emptyRows++;
+  const rowGap = +(emptyRows / 128).toFixed(3);
+
+  let material = 'text';
+  if (inkCoverage < 0.012) material = 'blank';
+  else if (colourfulness >= 0.18) material = 'graphic';
+  else if (inkCoverage >= 0.34) material = 'graphic';
+  /* Pixel-only verdict, so a job with OCR switched off still files a map as an image. */
+  else if (spread >= 0.8 && rowGap < 0.2) material = 'graphic';
+
+  return { material, inkCoverage, colourfulness, spread, rowGap, meanLum };
+}
+
+/**
+ * The OCR pass gets the last word, because text is what it can actually see.
+ *
+ * A colour-heavy or ink-heavy sheet stays `graphic` however many labels OCR found on it —
+ * that is exactly the map case, where 40 street names must not turn a map into a document.
+ * Sparse black ink with no words is a line drawing rather than a typed page.
+ */
+export function refineMaterial(base, {
+  words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0,
+} = {}) {
+  if (base === 'blank') return base;
+  if (colourfulness >= 0.18 || inkCoverage >= 0.34) return 'graphic';
+  if (words < 5) return 'graphic';
+  /* Ink confined to a block with white around it is a letter, however dense.
+     Measured on fixtures: typed 0.64 spread / 0.68 row gap, dense typed 1.0 / 0.445,
+     thin-line map 0.84 / 0.008, line drawing 0.56 / 0.922. */
+  if (spread < 0.8) return 'text';
+  if (rowGap >= 0.3) return 'text';
+  /* Gaps in between (0.2–0.3): trust the words only if they read cleanly. */
+  if (rowGap >= 0.2 && conf >= 80) return 'text';
+  return 'graphic';
+}
+
+/** Dublin Core `type`, from what the sheet looks like. */
+export function dcmiType(material) {
+  if (material === 'graphic') return 'Still Image';
+  if (material === 'blank') return 'Still Image';
+  return 'Text';
+}
+
+/* ------------------------------------------------------------------ *
  * duplicate detection
  *
  * Two kinds of repeat, and they need two different tests.
@@ -537,6 +643,14 @@ export class Archive {
       reviewCleared: true,
       faces: [],
       faceStatus: this.collection.facesEnabled ? 'pending' : 'off',
+      /* What the sheet looks like, so an art print is not filed as an empty letter. */
+      material: capture.material || 'mixed',
+      inkCoverage: capture.inkCoverage || 0,
+      colourfulness: capture.colourfulness || 0,
+      spread: capture.spread || 0,
+      rowGap: capture.rowGap || 0,
+      meanLum: capture.meanLum || 0,
+      ocrConf: 0,
     };
 
     await this._serial(async () => {
@@ -766,6 +880,7 @@ a{color:inherit}
     });
   });
   var personsNamed = Object.keys(byPerson).length;
+  var graphicCount = (A.pages||[]).filter(function(p){ return !p.repeatOf && p.material === 'graphic'; }).length;
   var shortName = function(s){
     return String(s||'').split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('') || '?';
   };
@@ -773,7 +888,8 @@ a{color:inherit}
     + (A.collection && A.collection.source ? ' · ' + A.collection.source : '')
     + (A.collection && A.collection.rights ? ' · ' + A.collection.rights : '')
     + (repeats ? ' · ' + repeats + ' repeat page' + (repeats === 1 ? '' : 's') + ' left out' : '')
-    + (personsNamed ? ' · ' + personsNamed + ' person' + (personsNamed === 1 ? '' : 's') + ' linked' : '');
+    + (personsNamed ? ' · ' + personsNamed + ' person' + (personsNamed === 1 ? '' : 's') + ' linked' : '')
+    + (graphicCount ? ' · ' + graphicCount + ' image page' + (graphicCount === 1 ? '' : 's') : '');
   var out = document.getElementById('out');
   if (!ids.length) { out.innerHTML = '<p class="mut">No pages yet.</p>'; return; }
   var html = ids.map(function(id){
@@ -789,7 +905,9 @@ a{color:inherit}
           + '<span>' + esc(f.personId ? shortName(who) : '?') + '</span></button>';
       }).join('');
       return '<figure id="pg-' + esc(p.pageId) + '"><div class="shot"><img loading="lazy" src="' + esc(p.relativePath) + '" alt="' + esc(p.docId + ' page ' + p.seq) + '">' + faces + '</div>'
-        + '<figcaption>p' + String(p.seq).padStart(4,'0') + flag + '</figcaption></figure>';
+        + '<figcaption>p' + String(p.seq).padStart(4,'0')
+        + (p.material === 'graphic' ? ' · image' : '')
+        + flag + '</figcaption></figure>';
     }).join('');
     return '<div class="doc"><strong>' + esc(id) + '</strong>'
       + '<div class="mut">' + pages.length + ' page' + (pages.length===1?'':'s') + '</div>'
@@ -870,7 +988,7 @@ a{color:inherit}
     Array.prototype.forEach.call(document.querySelectorAll('#out figure'), function(fig){
       var p = pageById(fig.id.replace(/^pg-/, ''));
       var names = p && p.faces ? p.faces.map(function(f){ return pName[f.personId] || ''; }).join(' ') : '';
-      var hay = ((p && p.ocrText) || '') + ' ' + names;
+      var hay = ((p && p.ocrText) || '') + ' ' + names + ' ' + ((p && p.material) || '');
       var hit = !needle || hay.toLowerCase().indexOf(needle) >= 0;
       fig.style.display = hit ? '' : 'none';
       if (hit) shown++;
@@ -1013,7 +1131,7 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
       [archive.collection.title || '', ...people].filter(Boolean).join('; '),
       p.docId,
       archive.collection.rights || '',
-      'Text',
+      dcmiType(p.material),
       'image/jpeg',
       archive.collection.source || '',
       'en',

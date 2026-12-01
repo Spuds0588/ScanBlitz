@@ -414,5 +414,36 @@ below are not caution for its own sake; they are what makes the feature shippabl
   Council of Europe's guidelines say a public image is not a lawful basis), and in the US
   under BIPA (written notice, stated purpose and retention, written release, private right of
   action) and Texas CUBI. Naming a face from a human who knows the collection is curation;
-  a model deciding "this is the same person" is biometric processing. Keep the first, and do
-  not ship the second without consent handling and a retention story.
+  a model deciding "this is the same person" is biometric processing. Keep the first, and   do not ship the second without consent handling and a retention story.
+
+---
+
+## 14. Not everything is a page of text
+
+Art prints, maps, diagrams, blueprints and photographs are in scope. They are captured the
+same way — the gate only measures sharpness, brightness and movement, it never looks for a
+white page with lines of type — so the failures to avoid are all downstream.
+
+- **Never assume a page has text.** `Archive.addPage` records what the sheet looks like using
+  `classifyPage` (128 px sample): `inkCoverage`, `colourfulness`, `spread` (how much of the
+  sheet carries ink) and `rowGap` (share of scanlines with no ink). `material` is one of
+  `text`, `graphic`, `blank`, `mixed`, and those four numbers are stored beside it so a later
+  decision can be re-checked instead of re-guessed.
+- **OCR refines the verdict, it does not get to ignore it.** `refineMaterial` rules, in
+  order: colour-heavy or ink-heavy is `graphic` however many labels OCR found (this is the
+  map case — 40 street names must not turn a map into a letter); fewer than 5 words is
+  `graphic` (a line drawing); ink confined to a block (`spread < 0.8`) or a ladder of lines
+  (`rowGap ≥ 0.3`) is `text`. Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed
+  1.0 / 0.445, thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922.
+- **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
+  `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
+- **Grab the text that is there, with its confidence.** OCR runs on every page regardless of
+  material; `ocrConf` is stored so a set of badly-read labels is not mistaken for body text.
+  Search covers the recognised text, the person names and the material word, so a map with no
+  readable caption is still findable as `graphic`.
+- **Say what it is not.** This is access digitization: 2400 px on the long edge reads a map,
+  it does not hold the hairlines on an A0 blueprint. Never describe the output as
+  preservation-grade.
+- **Text dedupe cannot see graphics.** Two shots of the same print have no words to compare
+  and are not deduplicated; that needs the feature-matching item in `TODO.md`, not a looser
+  threshold here.

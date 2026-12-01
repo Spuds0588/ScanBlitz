@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (after that) — the sheet that is not a letter
+
+**Every page used to be exported as `type: Text`.** An art print, a map or a blueprint is
+captured fine — the gate only measures focus, light and movement — but it landed in the CSV
+mislabelled, with no recognised text, and invisible to search. That was the real bug: the
+bytes were safe, the metadata lied about them.
+
+**Two pixel measurements, no model.** `classifyPage` samples 128 px and records ink coverage,
+colourfulness, ink *spread* (how much of the sheet carries a mark) and *row gap* (share of
+scanlines with no ink). Colour-heavy or ink-heavy is `graphic`; ink confined to a block or a
+ladder of lines is `text`; a nearly empty sheet is `blank`. Those four numbers are stored on
+the record so the verdict can be re-checked later rather than re-guessed.
+
+**The map was the hard case, and the first two attempts failed on it.** A thin-line map is
+neither colourful (my fixture: 0.017) nor inky (0.063), so it read as text; adding a
+confidence rule then mislabelled a dense typed page at conf 70 as `graphic`. The measurement
+that separates them is the gap between lines: typed 0.68 empty scanlines, dense typed 0.445,
+thin-line map 0.008. `refineMaterial` now says: colour/ink-heavy is always `graphic`;
+fewer than 5 words is `graphic`; otherwise a low spread or a real row gap is `text`, and only
+an ambiguous gap falls back to OCR confidence.
+
+**Verified on the real host with OCR off**, three pages: map → `graphic`, `Still Image`; art
+print → `graphic`, `Still Image`; typed page → `text`, `Text`. Gallery captions read
+`p0001 · image` for the two graphics; the CSV `type` column followed. Fixture measurements:
+map 0.875 spread / 0.008 gap, art 0.517 ink / 0.938 spread, line drawing 0.563 / 0.922 (caught
+by the word count), dense typed 1.0 / 0.445 (correctly text at conf 70).
+
+**Not done:** two photographs of the same print are still not deduplicated (no words to
+compare), there is no caption field for an untitled artwork, and capture stays at 2400 px on
+the long edge — fine for reading a map, not for hairlines on an A0 drawing. All in `TODO.md`.
+
+---
+
 ## 2026-12-01 (next) — faces become relationships
 
 **The relationship outlives the app.** A face is a box on a page record pointing at an
