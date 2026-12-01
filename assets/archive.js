@@ -20,7 +20,7 @@ export const DEFAULT_COLLECTION = {
   rights: 'CC0-1.0',
   prefix: 'Doc',
   piiEnabled: true,
-  ocrEnabled: false,
+  ocrEnabled: true,
   nextEventUrl: '',
 };
 

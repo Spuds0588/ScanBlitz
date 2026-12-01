@@ -98,7 +98,9 @@ every millisecond of GPU wake-up as a cost.
 - **Theme is flat.** 1 px borders, solid fills, a system font stack. Dark mode is a real
   power feature on OLED; near-black surfaces (`#0c0f11`), never pure `#000` on light text
   at scale (halation).
-- **Never autoplay media**, never fetch a model until the user enables that feature.
+- **Never autoplay media.** A model may only load for a feature the organizer left
+  switched on: OCR is now on by default, so its ~4 MB engine comes down when a session
+  starts — never on page load, and never for a feature that is off.
 
 ---
 
@@ -217,7 +219,9 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
 
 - **Lead with the equation.** "Laptop + friends = a scanning party." It says what the
   product needs (hardware they already own) before it says what it does. The phones are
-  named in the paragraph underneath, so the headline stays short.
+  named in the paragraph underneath, so the headline stays short. The headline fills the
+  column (sized in container units, capped in rem) and is centred, with the lede and the
+  single CTA centred under it — no eyebrow above it and no caption under the button.
 - **One front door.** The home page has exactly one call to action, *Start Scanning Party*,
   pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
   from the FAQ, never as equal choices on the landing page. A visitor should never have to

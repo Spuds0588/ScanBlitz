@@ -92,6 +92,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
       reads at 16 px
 - [x] Hero headline in Caveat (self-hosted, SIL OFL) and the palette pulled from the icon:
       deep green, mint, amber-as-fill, white
+- [x] Hero fills the column (`13.9cqw`) and is centred, with the lede and the one CTA centred
+      under it; "Scanning party" eyebrow, "Host on a laptop…" caption, the 1–4 step numbers
+      and the gear "Optional" labels removed (2026-12-01)
+- [x] Primary button stays deep green with white type and a 2 px white outline in dark mode
+- [x] OCR on by default, still lazy — the engine loads when a session starts, not on page load
 - [x] Landing-page confetti: 20 CSS pieces behind the hero, 22–34 s fall with a 900° twirl,
       masked, paused on hidden tabs, 8 on phones, **runs even under
       `prefers-reduced-motion`** (owner's call — the only layer that ignores the setting)

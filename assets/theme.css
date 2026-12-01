@@ -31,6 +31,11 @@
   --accent-bg:  #0e6650;
   --accent-ink: #ffffff;
   --accent-soft:#e3f0ea;
+  /* primary button: deep green with white type in both schemes, so the mark's
+     badge no longer reads as a dark chip sitting on a light fill */
+  --cta-bg:     #0e6650;
+  --cta-ink:    #ffffff;
+  --cta-line:   #0e6650;
 
   /* Brand colours lifted straight from assets/icon.svg: deep green, mint, amber, white. */
   --mint:     #4ddba5;
@@ -75,6 +80,9 @@
     --accent-bg:  #4ddba5;
     --accent-ink: #04150f;
     --accent-soft:#12261f;
+    --cta-bg:     #0e6650;
+    --cta-ink:    #ffffff;
+    --cta-line:   #ffffff;
 
     --mint:     #4ddba5;
     --sun:      #f2b53c;
@@ -105,6 +113,9 @@ html[data-theme="dark"] {
   --accent-bg:  #4ddba5;
   --accent-ink: #04150f;
   --accent-soft:#12261f;
+  --cta-bg:     #0e6650;
+  --cta-ink:    #ffffff;
+  --cta-line:   #ffffff;
 
   --mint:     #4ddba5;
   --sun:      #f2b53c;
@@ -211,11 +222,12 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 
 .btn--primary {
-  background: var(--accent-bg);
-  color: var(--accent-ink);
-  border-color: var(--accent-bg);
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-color: var(--cta-line);
+  border-width: 2px;
 }
-.btn--primary:hover { border-color: var(--accent-bg); filter: brightness(1.06); }
+.btn--primary:hover { border-color: var(--cta-line); filter: brightness(1.1); }
 
 .btn--quiet { background: transparent; border-color: var(--line); }
 

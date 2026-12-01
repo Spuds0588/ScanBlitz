@@ -238,7 +238,7 @@
   .confetti i:nth-child(19) { left: 68%; --delay: -30s; --dur: 34s; }
   .confetti i:nth-child(20) { left: 96%; --delay: -4s;  --dur: 28s; }
 
-  .wrap { position: relative; z-index: 1; }
+  .wrap { position: relative; z-index: 1; container-type: inline-size; }
 
   @keyframes confetti-fall {
     0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
@@ -262,25 +262,24 @@
     .confetti { display: none; }
   }
 
-  .hero { padding: 38px 0 4px; }
-  .hero .eyebrow { color: var(--accent); }
+  /* The headline is sized against the wrap, not the viewport, so it fills the
+     column at every width instead of growing past it. */
+  .hero { padding: clamp(18px, 3.4vw, 40px) 0 4px; text-align: center; }
   .hero h1 {
-    margin-top: 4px;
+    margin: 0 auto;
     font-family: var(--hand);
     font-weight: 600;
-    font-size: clamp(2.9rem, 7.6vw, 4.7rem);
-    line-height: 0.98;
+    font-size: clamp(2.7rem, 13.9cqw, 9.75rem);
+    line-height: 0.92;
     letter-spacing: 0;
-    max-width: 22ch;
     color: var(--accent);
+    text-wrap: balance;
   }
-  .lede { margin-top: 16px; max-width: 56ch; font-size: 1.06rem; color: var(--ink-2); }
-  .hero__cta { margin-top: 26px; display: grid; gap: 12px; justify-items: start; }
-  .hero__cta .btn--xl { max-width: 440px; }
-  /* The badge's own green is the light-mode button green, so only the hat shows;
-     in dark mode it reads as a small dark chip on the mint button. */
+  .lede { margin: 22px auto 0; max-width: 54ch; font-size: 1.06rem; color: var(--ink-2); }
+  .hero__cta { margin-top: 28px; display: grid; gap: 12px; justify-items: center; }
+  .hero__cta .btn--xl { width: 100%; max-width: 420px; }
+  /* The badge is the same deep green as the button fill, so only the hat shows. */
   .btn__mark { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px; }
-  .hero__note { font-size: 0.86rem; line-height: 1.45; color: var(--ink-3); }
 
   .section { margin-top: 46px; }
   .section > h2 { font-size: 1.24rem; letter-spacing: -0.01em; }
@@ -308,21 +307,6 @@
     border-radius: var(--radius);
     background: var(--card);
   }
-  .flow__n {
-    position: absolute;
-    top: clamp(4px, 0.8vw, 10px);
-    left: clamp(4px, 0.8vw, 10px);
-    min-width: 1.6em;
-    padding: 2px 5px;
-    border-radius: 999px;
-    background: var(--sun);
-    color: #14181a;
-    font-family: var(--mono);
-    font-size: clamp(0.55rem, 0.8vw, 0.72rem);
-    font-weight: 700;
-    line-height: 1.15;
-    text-align: center;
-  }
   .flow__icon { width: clamp(18px, 3vw, 34px); height: auto; color: var(--accent); }
   .flow__card h3 {
     font-size: clamp(0.66rem, 1.15vw, 1.02rem);
@@ -338,7 +322,7 @@
   .flow__arrow { color: var(--accent); display: grid; place-items: center; }
   .flow__arrow svg { width: clamp(12px, 1.6vw, 24px); height: auto; }
 
-  /* Below this the squares are too small for body copy; the icon, number and title
+  /* Below this the squares are too small for body copy; the icons and arrows
      still carry the sequence, which is the point of the row. */
   @media (max-width: 620px) {
     .flow__card p { display: none; }
@@ -395,7 +379,6 @@
   </header>
 
   <section class="hero" aria-labelledby="hero-h">
-    <p class="eyebrow">Scanning party</p>
     <h1 id="hero-h">Laptop + friends<br>= a scanning party.</h1>
     <p class="lede">
       Easily digitize documents in bulk using the cameras already in the room. Pages land on the
@@ -407,7 +390,6 @@
         <img class="btn__mark" src="assets/icon.svg" width="26" height="26" alt="">
         Start Scanning Party
       </a>
-      <p class="hero__note">Host on a laptop in Chrome or Edge. Volunteers just point a phone at the QR code on your screen.</p>
     </div>
   </section>
 
@@ -417,7 +399,6 @@
 
     <div class="flow">
       <article class="flow__card">
-        <span class="flow__n">1</span>
         <svg class="flow__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="5.5" width="16" height="10.5" rx="1.5"/>
           <path d="M2.5 19h19"/>
@@ -431,7 +412,6 @@
       </div>
 
       <article class="flow__card">
-        <span class="flow__n">2</span>
         <svg class="flow__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="7.5" y="2.5" width="9" height="19" rx="2"/>
           <path d="M10 6h2v2h-2zM13.5 6h2v2h-2zM10 9.5h2v2h-2zM13.5 13h2v2h-2z"/>
@@ -445,7 +425,6 @@
       </div>
 
       <article class="flow__card">
-        <span class="flow__n">3</span>
         <svg class="flow__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 6.5h6.5l2 2.5H21v11H3z"/>
           <path d="M12 16V9.5M9.2 12.2 12 9.4l2.8 2.8"/>
@@ -459,7 +438,6 @@
       </div>
 
       <article class="flow__card">
-        <span class="flow__n">4</span>
         <svg class="flow__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3.5v10"/>
           <path d="M8.8 6.7 12 3.5l3.2 3.2"/>
@@ -487,21 +465,18 @@
          and add the Associate disclosure line at the end of this section. -->
     <div class="gear">
       <article class="card">
-        <p class="eyebrow">Optional</p>
         <h3>Phone holder arm</h3>
         <p class="small muted">A padded clamp arm holds a phone flat above the page — the difference between holding still for an hour and sitting back.</p>
         <a class="btn btn--quiet" href="https://www.amazon.com/s?k=gooseneck+phone+holder+clamp" target="_blank" rel="noopener nofollow">Find one</a>
       </article>
 
       <article class="card">
-        <p class="eyebrow">Optional</p>
         <h3>Multi-port USB charger</h3>
         <p class="small muted">Four to six phones will drain their batteries. One 65 W multi-port charger keeps the whole table alive from a single wall socket.</p>
         <a class="btn btn--quiet" href="https://www.amazon.com/s?k=multi+port+usb+c+charger+65w" target="_blank" rel="noopener nofollow">Find one</a>
       </article>
 
       <article class="card">
-        <p class="eyebrow">Optional</p>
         <h3>Long charging cables</h3>
         <p class="small muted">Short cables never reach across a table. A few 10 ft USB-C and Lightning cables let phones stay plugged in while they scan.</p>
         <a class="btn btn--quiet" href="https://www.amazon.com/s?k=10+ft+usb+c+cable+lightning+3+pack" target="_blank" rel="noopener nofollow">Find one</a>

@@ -5,6 +5,27 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — a fuller hero, less small print, OCR on by default
+
+The hero fills the column now: the headline is sized in container units
+(`13.9cqw`, capped at `9.75rem`) so it measures ~1014 px of the 1120 px wrap at 1280
+and ~324 px of 358 on a phone, with no horizontal scrollbar at either width, and the
+lede and the one button sit centred under it. Dropped the "Scanning party" eyebrow,
+the "Host on a laptop in Chrome or Edge…" caption, the 1–4 step numbers and the
+"Optional" labels on the gear cards. The page says what it does first; the flow, gear
+and FAQ carry the rest.
+
+The primary button stopped flipping to mint in dark mode — the mint fill made the
+mark's deep-green badge read as a dark chip. It is deep green in both schemes now,
+with white type and a 2 px white border in dark (`--cta-bg`, `--cta-ink`, `--cta-line`).
+White on `#0e6650` is ~6.2:1.
+
+OCR defaults to on (`DEFAULT_COLLECTION.ocrEnabled` and the setup switch). Still lazy:
+the engine loads when a session starts, never on page load, and the switch turns it off
+before any bytes come down.
+
+---
+
 ## 2026-12-01 (wrap-up) — icon theme toggle, and the creator in the metadata
 
 The "Auto" text button became a 20 px sun / moon / half-circle icon in the header corner:

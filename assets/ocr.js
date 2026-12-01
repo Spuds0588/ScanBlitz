@@ -5,7 +5,8 @@
    Design notes, borrowed from how Local-AI-Test-Bench loads its inference runtimes:
      - the CDN import promise is cached, so a second `init()` never double-loads;
      - capability is probed and *reported*, never assumed;
-     - weights are 4+ MB, so nothing loads until the organizer turns OCR on.
+     - weights are 4+ MB, so nothing loads until a session starts. OCR is on by
+       default now; the setup switch turns it off before any bytes come down.
 */
 
 const CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
