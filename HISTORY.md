@@ -11,6 +11,9 @@ The home page's one button now reads "Start a Scanning Party" — the verb reads
 invitation rather than a command. `AGENTS.md`, `TODO.md` and `llms.txt` were updated with
 it so the CTA is named the same everywhere.
 
+The third section is now "Optional gear that makes it easier"; "optional" moved into the
+heading so the reader knows the next row is not a shopping list before reading the sub-line.
+
 "How a scanning party works" is now "How it works" and set in Caveat — the second and
 last place handwriting is allowed: display headings only, deep green, `clamp(2.1rem,
 3.9vw, 3.1rem)`.
