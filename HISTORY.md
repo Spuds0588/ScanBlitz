@@ -43,6 +43,19 @@ the real file size.
 **Final state of the harness:** 45 checks, all passing — including PDFs (`Doc-0001.pdf`
 66 KB) and the Dublin Core CSV produced by the real export buttons.
 
+**Deployed and verified.** Pushed to `main` (`8f3fd5c`); GitHub Pages reported `built` and
+all seven assets return 200 from `https://spuds0588.github.io/ScanBlitz/`. A second headed
+run against the *live* origin confirmed the things a local run cannot: the ES modules resolve
+under the `/ScanBlitz/` subpath, the jsDelivr CDN scripts load over HTTPS, PeerJS opens a
+session from a real `github.io` origin, a real phone-shaped page joined and a page crossed
+the P2P link onto disk, dark mode applied, and the console stayed clean. 16 checks, all
+passing.
+
+**What is still NOT verified, and should be the next thing anyone does:** a real phone on a
+real Wi-Fi network (iOS Safari and Android Chrome), real Tesseract weights producing real
+OCR text, and the worker-laptop OCR job round trip. Everything above that used the fake
+camera device and OPFS in place of a chosen folder.
+
 ---
 
 ## 2026-12-01 — Phase 1A + 1B first build
