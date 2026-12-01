@@ -3,7 +3,9 @@
 Turns any room of volunteer smartphones + one plugged-in Host laptop into an instant,
 privacy-preserving digitization pipeline.
 
-**Live:** https://spuds0588.github.io/ScanBlitz/
+**Live:** https://spuds0588.github.io/ScanBlitz/ · **Status:** public beta. Capture, text
+recognition, the PII gate, the exports and the backup mirror are in use; the cloud
+uploaders are still waiting on their app registrations.
 
 Bound books, deeds and fragile records can't go through a sheet feeder, and a commercial
 scanning rig costs tens of thousands. ScanBlitz uses the cameras already in the room:
@@ -43,6 +45,21 @@ text-recognition load.
     └── Doc-0001.pdf       one multi-page PDF per document
 ```
 
+### Where else the pages go
+
+Setup takes an optional **backup folder** — a USB stick, an SD card, or a folder inside the
+Google Drive / OneDrive **desktop sync app**. Every page is copied there as it arrives, and
+`archive.jsonl`, `archive-data.js` and `viewer.html` are re-copied whenever the Host rewrites
+them, so the backup opens on its own from `file://`. That sync folder is the zero-OAuth way
+to get pages into the cloud.
+
+Direct uploads to Google Drive (`drive.file` scope) and OneDrive (app folder) are
+scaffolded and sit at *waiting for app registration* — there is a real adapter and the right
+scope, but no token exchange until a client ID exists, so the UI never offers a Connect
+button that cannot work. Each destination owns its queue, backoff and ack state, and every
+page is written to the save folder **first**: a dead stick or an unconfigured account costs
+a warning line, never a page and never a stalled capture.
+
 ## Run it locally
 
 The camera and the folder picker need a secure context, so `localhost` or HTTPS — **not**
@@ -64,18 +81,22 @@ No build step and no dependencies — it is plain HTML, CSS and ES modules.
 ## Project layout
 
 ```
-index.html        Landing: Host / Worker laptop / Scanner
-host.html         Host dashboard  (Chrome or Edge desktop)
+index.html        Landing: one CTA, how it works, gear, FAQ (+ JSON-LD, PWA registration)
+host.html         Host dashboard  (Chrome or Edge desktop) — setup, session, destinations
 scan.html         Phone capture terminal
-worker.html       Extra compute laptop
+worker.html       Extra compute laptop that shares the reading load
 assets/theme.css  Design tokens: flat, battery-minded, dark mode built in
 assets/core.js    Logger + debug drawer, ids, chunked DataChannel transfer, PeerJS
 assets/archive.js Folder writes, page index, generated viewer, PDF / CSV exports
+assets/targets.js Extra destinations: live backup-folder mirror + cloud adapter scaffolding
 assets/scan.js    Camera, capture loop, IndexedDB queue, uploads
-assets/host.js    Session, leaderboard, gallery, OCR queue, exports
+assets/host.js    Session, leaderboard, gallery, OCR sweep, destinations, exports
 assets/gate.js    Frame-quality gate (sharpness, glare, stability, page-turn detection)
 assets/ocr.js     Lazy Tesseract wrapper + PII heuristics
 assets/sound.js   Synthesized cues — no audio files
+manifest.json     PWA manifest — standalone, 192 / 512 / maskable icons
+sw.js             Offline shell — network first, same-origin only (never touches a CDN)
+llms.txt          Plain summary + FAQ for answer engines; sitemap.xml for crawlers
 AGENTS.md         Engineering rules (read this before changing anything)
 TODO.md           Task list and phase status
 HISTORY.md        What broke, what was learned
@@ -92,10 +113,15 @@ HISTORY.md        What broke, what was learned
   actually changes, which is what a page turn looks like.
 - **Built for old hands.** The primary phone action is a full-width 96 px button; nothing
   interactive is under 56 px. Every state is a word, never a colour alone.
-- **Built for battery.** A flat, motionless theme, zero CSS animation, no blur, and a gate
-  that samples 160×120 at 5 fps instead of watching full-resolution video.
+- **Built for battery.** A flat, motionless theme, no blur, and a gate that samples 160×120
+  at 5 fps instead of watching full-resolution video. The only animation anywhere is the
+  landing page's CSS confetti, which pauses on hidden tabs and never runs on the scanner.
 - **Dark mode out of the box.** Follows the OS, with a manual Auto/Light/Dark override that
   the device remembers.
+- **Installable, and honest offline.** A manifest plus a network-first service worker give an
+  offline shell without ever serving yesterday's page while the site is online.
+- **The archive is the work queue.** Text recognition reads whatever is still `pending` on
+  the archive records, so a page can be retried rather than forgotten.
 
 ## Browser support
 
@@ -107,9 +133,15 @@ HISTORY.md        What broke, what was learned
 
 ## Phase status
 
-Phase 1A (ingestion, zero-typing UX, leaderboard) and Phase 1B (OCR pool, PII review gate,
-PDF / Dublin Core / JSONL exports) are built. See `TODO.md` for what is deliberately still
-open and `HISTORY.md` for the reasoning behind each decision.
+| Phase | What | State |
+|---|---|---|
+| 1A | Ingestion, zero-typing UX, leaderboard | Built and in use |
+| 1B | OCR pool, PII review gate, PDF / Dublin Core / JSONL exports | Built; OCR is on by default and lazy |
+| 2 | Direct cloud push adapters | Queue, per-target ack state and adapter scaffolding done; upload bodies wait on app registrations |
+| 3 | Multi-target storage redundancy | Done — live mirror to a second folder, its own retry queue and ack state |
+
+See `TODO.md` for what is deliberately still open and `HISTORY.md` for the reasoning behind
+each decision, including the two bugs the first live beta run found.
 
 ## License
 
