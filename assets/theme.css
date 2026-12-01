@@ -314,6 +314,16 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); }
 .pill--err  { background: var(--err-bg);  color: var(--err); }
 .pill--live { background: var(--accent-soft); color: var(--accent); }
 
+/* Public-beta chip: a word, not a colour code, so it reads without relying on hue. */
+.beta {
+  display: inline-flex; align-items: center;
+  padding: 3px 9px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  vertical-align: middle;
+}
+
 .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
 
 /* ---------- stats ---------- */

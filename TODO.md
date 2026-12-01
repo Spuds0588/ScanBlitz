@@ -140,6 +140,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ---
 
 ## Product follow-ups (not scheduled)
+- [ ] Drop the `Beta` chip (landing header + host top bar) and the `llms.txt` status line
+      when the owner calls the release stable
 - [ ] Host-side "Split document here" / "Merge documents" correction UI
 - [ ] `?mode=` deep links for reproducible demo sessions
 - [ ] Wiring a VLM (WebGPU Transformers.js or WebLLM) for title suggestion + PII bounding boxes

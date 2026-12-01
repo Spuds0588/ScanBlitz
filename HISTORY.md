@@ -5,6 +5,22 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (night) — labelled a public beta, and shipped
+
+The app says what stage it is at: a `Beta` chip beside the wordmark in the landing header and
+in the host top bar. One `.beta` rule in `theme.css` (accent-soft fill, deep green on light,
+mint on dark — 6:1 and up, both schemes), a word rather than a colour code, with the longer
+sentence in `title`. `llms.txt` gained a matching status line so answer engines quote the same
+thing the page says. Removal is a TODO item, not a memory exercise: drop the chip and the
+line together.
+
+Phase 2/3 went out with it: the backup folder, the parked cloud adapters and the OCR drain
+fix are live on `main`. Verified against the production origin rather than localhost —
+modules resolve under `/ScanBlitz/`, the CDN engines load over HTTPS, and the subpath did not
+break the service worker or the manifest.
+
+---
+
 ## 2026-12-01 (evening) — destinations: a live mirror, and cloud adapters that wait honestly
 
 Phase 3 is done, and Phase 2 is scaffolded right up to the line where an app registration

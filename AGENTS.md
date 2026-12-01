@@ -294,5 +294,6 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
 - **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer
   engines), `sitemap.xml`, and JSON-LD on `index.html`. Keep FAQ answers on the page and
   in the JSON-LD identical — never let them drift.
+- **It is a public beta, and says so.** A `Beta` chip (`.beta` in `theme.css`, accent-soft fill, deep green or mint text) sits beside the wordmark in the landing header and the host top bar. It is a word, not a colour code, and it is never hidden behind a tooltip alone — the tooltip only adds the longer sentence. Remove it when the owner calls the release stable, in the same change that drops the line from `llms.txt`.
 - **Do not regenerate the share card from an image model.** It is rendered from a real
   HTML file with headless Chrome so the text is exact; a generated image cannot spell.
