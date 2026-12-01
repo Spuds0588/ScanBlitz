@@ -90,8 +90,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] FAQ section on the page, mirrored 1:1 as `FAQPage` structured data
 - [x] Brand mark + favicon: SVG Repo party hat (CC0) restyled and badge-cropped so it
       reads at 16 px
-- [x] Landing-page confetti: 16 CSS pieces behind the hero, masked, paused on hidden tabs,
-      8 on phones, off under `prefers-reduced-motion`
+- [x] Landing-page confetti: 20 CSS pieces behind the hero, 22–34 s fall with a 900° twirl,
+      masked, paused on hidden tabs, 8 on phones, **runs even under
+      `prefers-reduced-motion`** (owner's call — the only layer that ignores the setting)
 - [ ] Check the confetti in a real browser at 390×844 and 1280×800 (only a headless pass
       has been done)
 - [x] SEO/AEO: canonical, OG/Twitter cards, 1200×630 `assets/og.png`, `llms.txt`,

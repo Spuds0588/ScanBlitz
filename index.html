@@ -177,14 +177,21 @@
   :root { --confetti-a: #f2b53c; --confetti-b: #4ddba5; --confetti-c: #7fc9ad; }
   .confetti {
     position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 44vh, transparent 82vh);
-            mask-image: linear-gradient(to bottom, #000 0, #000 44vh, transparent 82vh);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 46vh, transparent 92vh);
+            mask-image: linear-gradient(to bottom, #000 0, #000 46vh, transparent 92vh);
   }
   .confetti i {
-    position: absolute; top: -10vh; display: block;
+    position: absolute; top: -12vh; display: block;
     width: 12px; height: 16px; border-radius: 2px;
     background: var(--confetti-a);
-    animation: confetti-fall 16s linear infinite;
+    animation-name: confetti-fall;
+    /* theme.css collapses every animation to 0.001 ms when the OS asks for reduced
+       motion. This layer is meant to keep falling there (owner's call), so duration
+       and delay are set per piece with !important, which outranks the `*` rule. */
+    animation-duration: var(--dur, 26s) !important;
+    animation-delay: var(--delay, 0s) !important;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
   }
   .confetti i:nth-child(2n) { animation-name: confetti-fall-alt; }
   .confetti i:nth-child(3n) { background: var(--confetti-b); }
@@ -193,61 +200,46 @@
   .confetti i:nth-child(5n) { width: 6px; height: 20px; border-radius: 1px; }
   .confetti i:nth-child(4n + 1) { width: 15px; height: 11px; }
 
-  .confetti i:nth-child(1)  { left: 3%;  animation-delay: -2s;  animation-duration: 17s; }
-  .confetti i:nth-child(2)  { left: 9%;  animation-delay: -9s;  animation-duration: 21s; }
-  .confetti i:nth-child(3)  { left: 14%; animation-delay: -15s; animation-duration: 15s; }
-  .confetti i:nth-child(4)  { left: 19%; animation-delay: -5s;  animation-duration: 19s; }
-  .confetti i:nth-child(5)  { left: 25%; animation-delay: -12s; animation-duration: 22s; }
-  .confetti i:nth-child(6)  { left: 30%; animation-delay: -1s;  animation-duration: 16s; }
-  .confetti i:nth-child(7)  { left: 36%; animation-delay: -18s; animation-duration: 20s; }
-  .confetti i:nth-child(8)  { left: 42%; animation-delay: -7s;  animation-duration: 14s; }
-  .confetti i:nth-child(9)  { left: 48%; animation-delay: -13s; animation-duration: 18s; }
-  .confetti i:nth-child(10) { left: 54%; animation-delay: -3s;  animation-duration: 21s; }
-  .confetti i:nth-child(11) { left: 60%; animation-delay: -16s; animation-duration: 15s; }
-  .confetti i:nth-child(12) { left: 66%; animation-delay: -8s;  animation-duration: 19s; }
-  .confetti i:nth-child(13) { left: 72%; animation-delay: -11s; animation-duration: 17s; }
-  .confetti i:nth-child(14) { left: 78%; animation-delay: -4s;  animation-duration: 22s; }
-  .confetti i:nth-child(15) { left: 85%; animation-delay: -19s; animation-duration: 16s; }
-  .confetti i:nth-child(16) { left: 92%; animation-delay: -6s;  animation-duration: 20s; }
-  .confetti i:nth-child(17) { left: 6%;  animation-delay: -14s; animation-duration: 23s; }
-  .confetti i:nth-child(18) { left: 33%; animation-delay: -10s; animation-duration: 18s; }
-  .confetti i:nth-child(19) { left: 68%; animation-delay: -17s; animation-duration: 24s; }
-  .confetti i:nth-child(20) { left: 96%; animation-delay: -2s;  animation-duration: 21s; }
+  .confetti i:nth-child(1)  { left: 3%;  --delay: -3s;  --dur: 24s; }
+  .confetti i:nth-child(2)  { left: 9%;  --delay: -14s; --dur: 30s; }
+  .confetti i:nth-child(3)  { left: 14%; --delay: -21s; --dur: 22s; }
+  .confetti i:nth-child(4)  { left: 19%; --delay: -7s;  --dur: 28s; }
+  .confetti i:nth-child(5)  { left: 25%; --delay: -17s; --dur: 32s; }
+  .confetti i:nth-child(6)  { left: 30%; --delay: -1s;  --dur: 25s; }
+  .confetti i:nth-child(7)  { left: 36%; --delay: -25s; --dur: 29s; }
+  .confetti i:nth-child(8)  { left: 42%; --delay: -10s; --dur: 23s; }
+  .confetti i:nth-child(9)  { left: 48%; --delay: -19s; --dur: 27s; }
+  .confetti i:nth-child(10) { left: 54%; --delay: -5s;  --dur: 31s; }
+  .confetti i:nth-child(11) { left: 60%; --delay: -23s; --dur: 24s; }
+  .confetti i:nth-child(12) { left: 66%; --delay: -12s; --dur: 30s; }
+  .confetti i:nth-child(13) { left: 72%; --delay: -16s; --dur: 26s; }
+  .confetti i:nth-child(14) { left: 78%; --delay: -6s;  --dur: 33s; }
+  .confetti i:nth-child(15) { left: 85%; --delay: -28s; --dur: 25s; }
+  .confetti i:nth-child(16) { left: 92%; --delay: -9s;  --dur: 29s; }
+  .confetti i:nth-child(17) { left: 6%;  --delay: -20s; --dur: 27s; }
+  .confetti i:nth-child(18) { left: 33%; --delay: -15s; --dur: 23s; }
+  .confetti i:nth-child(19) { left: 68%; --delay: -30s; --dur: 34s; }
+  .confetti i:nth-child(20) { left: 96%; --delay: -4s;  --dur: 28s; }
 
   .wrap { position: relative; z-index: 1; }
 
   @keyframes confetti-fall {
     0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-    7%   { opacity: 0.6; }
-    50%  { transform: translate3d(3.5vw, 46vh, 0) rotate(320deg); }
-    93%  { opacity: 0.6; }
-    100% { transform: translate3d(-2.5vw, 104vh, 0) rotate(700deg); opacity: 0; }
+    5%   { opacity: 0.6; }
+    50%  { transform: translate3d(3.5vw, 55vh, 0) rotate(360deg); }
+    95%  { opacity: 0.6; }
+    100% { transform: translate3d(-2.5vw, 118vh, 0) rotate(900deg); opacity: 0; }
   }
   @keyframes confetti-fall-alt {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-    7%   { opacity: 0.6; }
-    50%  { transform: translate3d(-3.5vw, 46vh, 0) rotate(-320deg); }
-    93%  { opacity: 0.6; }
-    100% { transform: translate3d(2.5vw, 104vh, 0) rotate(-700deg); opacity: 0; }
+    0%   { transform: translate3d(0, 0, 0) rotate(-12deg); opacity: 0; }
+    5%   { opacity: 0.6; }
+    50%  { transform: translate3d(-3.5vw, 55vh, 0) rotate(-372deg); }
+    95%  { opacity: 0.6; }
+    100% { transform: translate3d(2.5vw, 118vh, 0) rotate(-912deg); opacity: 0; }
   }
 
   @media (max-width: 520px) {
     .confetti i:nth-child(n + 9) { display: none; }
-  }
-  /* Reduced motion: no falling, but keep the party cue as a still scatter.
-     (theme.css zeroes every animation duration, so name it off explicitly.) */
-  @media (prefers-reduced-motion: reduce) {
-    .confetti i {
-      animation: none !important;
-      opacity: 0.6;
-      top: 14vh;
-      transform: rotate(12deg);
-    }
-    .confetti i:nth-child(3n) { top: 30vh; transform: rotate(-22deg); }
-    .confetti i:nth-child(3n + 1) { top: 46vh; transform: rotate(34deg); }
-    .confetti i:nth-child(5n) { top: 60vh; transform: rotate(-6deg); }
-    .confetti i:nth-child(4n) { top: 22vh; }
-    .confetti i:nth-child(7n) { top: 52vh; }
   }
   @media print {
     .confetti { display: none; }

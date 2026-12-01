@@ -76,9 +76,11 @@ every millisecond of GPU wake-up as a cost.
 - **No animated decoration, with one exception: the landing-page confetti.** The home page
   may run the `.confetti` layer (a party cue the product owner asked for): CSS only, at most
   20 pieces, only `transform` and `opacity`, masked to the top of the page, paused when
-  `document.hidden`, 8 pieces below 520 px, and frozen into a still scatter under
-  `prefers-reduced-motion` (never hidden — hiding it removes the cue, not just the motion).
-  Nothing else animates: no parallax, no blur
+  `document.hidden`, 8 pieces below 520 px, and **exempt from `prefers-reduced-motion`** by
+  the owner's explicit call (see HISTORY, "confetti must move"): its duration and delay are
+  `!important` because `theme.css` collapses every animation under that setting. That
+  exemption applies to this one layer only — never copy it to another animation, and never
+  to the phone scanner. Nothing else animates: no parallax, no blur
   (  `backdrop-filter` is a per-frame GPU read — banned), no box-shadow stacks, no gradients
   as decoration. Honour `prefers-reduced-motion` everywhere — and remember it is a real
   setting people (and this dev box) actually run with, so a design that only exists while

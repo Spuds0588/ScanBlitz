@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (final) — confetti must move
+
+Owner: *"confetti is in the background but not animated / falling and twirling slowly. Check
+that animation and ignore reduce motion."*
+
+Two separate things were freezing it, and fixing only one would have looked like a fix and
+changed nothing:
+
+1. The reduced-motion block set `animation: none !important` — the still-scatter fallback was
+   the wrong call for this layer, and the owner has overridden it. The confetti now animates
+   regardless of the OS setting, as a deliberate, documented exception.
+2. `theme.css`'s global `* { animation-duration: 0.001ms !important }` would have frozen it
+   anyway. Duration and delay now live in `--dur` / `--delay` and are applied with
+   `!important` on `.confetti i`, which outranks the `*` rule on specificity.
+
+Fall slowed to 22–34 s with a 900° twirl (36°–41°/s), so it drifts and turns instead of
+raining. Mask extended to 92 vh so pieces stay on screen through the hero.
+
+**This exemption is for one layer.** Everything else — page transitions, buttons, the phone
+scanner — still honours `prefers-reduced-motion`. Do not generalise it.
+
+**Checked:** computed duration per piece, `animationName`, and the running clock in the live
+tab (currentTime advancing, transform changing) with the OS reduce-motion setting still on.
+
+---
+
 ## 2026-12-01 (later still) — "I can't see the confetti"
 
 Reported on the dev server. The browser was fine; the *machine* reports
