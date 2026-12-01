@@ -5,6 +5,28 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — handwritten hero, palette pulled from the icon
+
+Hero headline is now **Caveat** in deep green (mint on dark). Self-hosted at
+`assets/fonts/caveat-600.woff2` (51 KB, wOF2 verified, SIL OFL licence shipped beside it) so
+this privacy-first landing page still loads no third-party fonts. Set only on the `h1`: body
+copy and every control stay on the system stack, because cursive body text is a legibility
+tax on the older volunteers the product is for.
+
+The rest of the palette now comes from `assets/icon.svg` rather than living beside it: deep
+green for the headline, eyebrow, step arrows and CTA; **amber as a fill only** (step-number
+pills, FAQ glyph, confetti) because amber text on white is ~2:1 and would fail; mint tint for
+the format chips; white cards, so the white in the mark has a job too. Dark mode keeps mint as
+the accent-on-dark counterpart.
+
+`assets/og.png` regenerated with the same face and colours, otherwise the share card would
+still show the old sans headline.
+
+**Checked:** light at 1280 and 390, dark in the browser, font served 200 and visibly applied
+(not falling back), no horizontal overflow at 390.
+
+---
+
 ## 2026-12-01 (wrap-up) — "Laptop + friends", and the logo joins the button
 
 Headline drops "with phones": the phones are named in the paragraph directly under it, and

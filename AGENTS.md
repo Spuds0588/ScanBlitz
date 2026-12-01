@@ -225,6 +225,16 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   favicon, header mark, and the share card glyph. Keep the shapes bold; no text in the glyph.
 - **Copy is short, literal, and specific.** No growth-hype vocabulary, no exclamation
   marks, no "revolutionize". Say what lands on disk.
+- **The palette comes from the icon** and those are the only brand colours: deep green
+  `#0e6650`, mint `#4ddba5`, amber `#f2b53c`, white. Use them tactically — deep green for
+  ink accents, the CTA and step arrows; mint for accent text on dark and for the format
+  chips (on the light tint); amber only as a **fill or marker** (step numbers, the FAQ
+  glyph, confetti, the hat), never as text on white, where it lands near 2:1 contrast.
+- **Type:** system stack for everything; the one exception is the hero headline, set in
+  **Caveat** (self-hosted, SIL OFL, licence in `assets/fonts/OFL.txt`, so the landing page
+  makes no third-party requests). Handwriting is a display face only: never set body copy,
+  controls or the scanner UI in it — the volunteers this serves are often elderly, and
+  cursive body text is a legibility tax.
 - **Gear links are honest.** They are plain Amazon *search* links until real referral
   links arrive; when tags are added, add the Associate disclosure at the same time.
 - **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer

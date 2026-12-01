@@ -90,6 +90,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] FAQ section on the page, mirrored 1:1 as `FAQPage` structured data
 - [x] Brand mark + favicon: SVG Repo party hat (CC0) restyled and badge-cropped so it
       reads at 16 px
+- [x] Hero headline in Caveat (self-hosted, SIL OFL) and the palette pulled from the icon:
+      deep green, mint, amber-as-fill, white
 - [x] Landing-page confetti: 20 CSS pieces behind the hero, 22–34 s fall with a 900° twirl,
       masked, paused on hidden tabs, 8 on phones, **runs even under
       `prefers-reduced-motion`** (owner's call — the only layer that ignores the setting)

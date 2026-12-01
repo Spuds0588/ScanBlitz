@@ -2,6 +2,17 @@
    Flat, minimalist, battery-conscious. No blur, no gradients, no ornamental motion.
    Dark mode: automatic via prefers-color-scheme, plus a manual override on <html data-theme>. */
 
+/* ---------- webfont ----------
+   Self-hosted so the landing page makes no third-party requests. Caveat, SIL OFL 1.1;
+   the licence sits beside the file in assets/fonts/OFL.txt. */
+@font-face {
+  font-family: "Caveat";
+  src: url("fonts/caveat-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
 /* ---------- tokens ---------- */
 :root {
   color-scheme: light dark;
@@ -20,6 +31,14 @@
   --accent-bg:  #0e6650;
   --accent-ink: #ffffff;
   --accent-soft:#e3f0ea;
+
+  /* Brand colours lifted straight from assets/icon.svg: deep green, mint, amber, white. */
+  --mint:     #4ddba5;
+  --sun:      #f2b53c;
+  --sun-soft: #fdf1d8;
+  --card:     #ffffff;
+
+  --hand: "Caveat", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
 
   --ok:    #0e6650;
   --ok-bg: #e3f0ea;
@@ -57,6 +76,11 @@
     --accent-ink: #04150f;
     --accent-soft:#12261f;
 
+    --mint:     #4ddba5;
+    --sun:      #f2b53c;
+    --sun-soft: #2a2113;
+    --card:     #14181b;
+
     --ok:    #4ddba5;
     --ok-bg: #12261f;
     --warn:     #f0c267;
@@ -81,6 +105,11 @@ html[data-theme="dark"] {
   --accent-bg:  #4ddba5;
   --accent-ink: #04150f;
   --accent-soft:#12261f;
+
+  --mint:     #4ddba5;
+  --sun:      #f2b53c;
+  --sun-soft: #2a2113;
+  --card:     #14181b;
 
   --ok:    #4ddba5;
   --ok-bg: #12261f;

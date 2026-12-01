@@ -246,12 +246,16 @@
   }
 
   .hero { padding: 38px 0 4px; }
+  .hero .eyebrow { color: var(--accent); }
   .hero h1 {
-    margin-top: 8px;
-    font-size: clamp(2rem, 6.2vw, 3.3rem);
-    line-height: 1.04;
-    letter-spacing: -0.028em;
-    max-width: 24ch;
+    margin-top: 4px;
+    font-family: var(--hand);
+    font-weight: 600;
+    font-size: clamp(2.9rem, 7.6vw, 4.7rem);
+    line-height: 0.98;
+    letter-spacing: 0;
+    max-width: 22ch;
+    color: var(--accent);
   }
   .lede { margin-top: 16px; max-width: 56ch; font-size: 1.06rem; color: var(--ink-2); }
   .hero__cta { margin-top: 26px; display: grid; gap: 12px; justify-items: start; }
@@ -285,16 +289,22 @@
     padding: clamp(6px, 1.2vw, 18px);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--card);
   }
   .flow__n {
     position: absolute;
-    top: clamp(5px, 0.9vw, 12px);
-    left: clamp(6px, 1vw, 14px);
+    top: clamp(4px, 0.8vw, 10px);
+    left: clamp(4px, 0.8vw, 10px);
+    min-width: 1.6em;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: var(--sun);
+    color: #14181a;
     font-family: var(--mono);
-    font-size: clamp(0.55rem, 0.85vw, 0.75rem);
-    line-height: 1;
-    color: var(--ink-3);
+    font-size: clamp(0.55rem, 0.8vw, 0.72rem);
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
   }
   .flow__icon { width: clamp(18px, 3vw, 34px); height: auto; color: var(--accent); }
   .flow__card h3 {
@@ -308,7 +318,7 @@
     color: var(--ink-2);
     max-width: 26ch;
   }
-  .flow__arrow { color: var(--ink-3); display: grid; place-items: center; }
+  .flow__arrow { color: var(--accent); display: grid; place-items: center; }
   .flow__arrow svg { width: clamp(12px, 1.6vw, 24px); height: auto; }
 
   /* Below this the squares are too small for body copy; the icon, number and title
@@ -318,6 +328,7 @@
   }
 
   .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .formats .pill { background: var(--accent-soft); color: var(--accent); }
 
   .gear {
     display: grid; gap: 14px; margin-top: 18px;
@@ -334,7 +345,7 @@
     cursor: pointer; font-weight: 650; list-style: none;
   }
   .faq__q summary::-webkit-details-marker { display: none; }
-  .faq__q summary::after { content: "+"; font-family: var(--mono); color: var(--ink-3); }
+  .faq__q summary::after { content: "+"; font-family: var(--mono); color: var(--sun); }
   .faq__q[open] summary::after { content: "–"; }
   .faq__q summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
   .faq__q p { padding: 0 16px 15px; }
