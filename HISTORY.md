@@ -5,6 +5,38 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (late) — the mark is a party hat, and the page throws confetti
+
+The owner picked the SVG Repo party hat (`svg/296775/party-hat`, CC0, no attribution
+required) over the phone glyph, so `assets/icon.svg` is now that artwork restyled.
+
+**Two traps, both caught by rendering at size instead of trusting the source colours.**
+
+1. The big rounded shape is the hat's **brim**, not a streamer. Colouring it mint turned the
+   hat into a green blob with an amber spike. Brim and cone must be the same amber.
+2. The two bands were first deep green — the same green as the badge — so they read as a
+   *notch* through the hat. White bands fixed the silhouette at every size.
+
+The artwork is also too fine for a favicon uncropped: its streamers span the whole 512 box,
+so the hat lands at ~45% of the tile and vanishes at 16 px. The icon now crops to the hat and
+insets it in the brand badge (396 px square, r 88). `assets/icon-180.png` is an **opaque**
+apple-touch-icon (transparent corners render black on iOS); `assets/og.png` re-rendered from
+the same file.
+
+**Confetti.** Landing page only: 20 CSS pieces, `transform`/`opacity` only, masked out below
+the hero, paused on `document.hidden`, 8 pieces under 520 px, hidden under
+`prefers-reduced-motion`. This is the one sanctioned exception to the no-animation rule, and
+it is written into `AGENTS.md` §4 so nobody copies it onto the phone scanner, where battery
+matters more than atmosphere.
+
+**Checked:** icon at 16/24/32/46/96/160 px on light, dark and the badge; app icon and share
+card rendered and viewed; landing page captured headless at 1280×900 and 390×844 with
+`--virtual-time-budget` to confirm confetti draws and the hero layout holds.
+**Not checked:** the animation at 60 fps in a real browser, and the favicon in a live tab
+strip.
+
+---
+
 ## 2026-12-01 (night) — the mark becomes a phone in a party hat
 
 The first-pass mark was a document page with scanner brackets. Rendered at 96 px it read

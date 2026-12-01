@@ -73,7 +73,11 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
 The phone is a volunteer's personal device on battery, sitting on a table for hours. Treat
 every millisecond of GPU wake-up as a cost.
 
-- **No animated decoration.** No CSS `@keyframes` for ornament, no parallax, no blur
+- **No animated decoration, with one exception: the landing-page confetti.** The home page
+  may run the `.confetti` layer (a party cue the product owner asked for): CSS only, at most
+  20 pieces, only `transform` and `opacity`, masked to the top of the page, paused when
+  `document.hidden`, 8 pieces below 520 px, and dropped entirely under
+  `prefers-reduced-motion`. Nothing else animates: no parallax, no blur
   (`backdrop-filter` is a per-frame GPU read — banned), no box-shadow stacks, no gradients
   as decoration. Honour `prefers-reduced-motion` everywhere.
 - **Capture gate runs at ~5 fps**, not 30. One `setInterval` at 180–220 ms on a 160×120
@@ -208,10 +212,11 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
   from the FAQ, never as equal choices on the landing page. A visitor should never have to
   decide what role they are before they understand the idea.
-- **The mark is the idea.** A phone wearing a party hat, with an amber scan line across the
-  screen. The phone is the actual capture device, the hat is the "party", the beam is the
-  scanner. The same SVG is the favicon, the header mark, and part of `assets/og.png`. Keep
-  the shapes bold enough to read at 16 px; no fine detail, no text in the glyph.
+- **The mark is the idea.** The party hat from SVG Repo (`svg/296775/party-hat`, CC0, no
+  attribution required), restyled to the palette: amber hat and brim, a white band, mint
+  streamers. It is cropped around the hat and inset into the brand badge, because the
+  uncropped artwork is too fine to read at 16 px. `assets/icon.svg` is the single source:
+  favicon, header mark, and the share card glyph. Keep the shapes bold; no text in the glyph.
 - **Copy is short, literal, and specific.** No growth-hype vocabulary, no exclamation
   marks, no "revolutionize". Say what lands on disk.
 - **Gear links are honest.** They are plain Amazon *search* links until real referral

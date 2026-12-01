@@ -88,8 +88,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
       reads and saves where you choose → export into any archive or digital format
 - [x] Gear section: phone holder arm, multi-port USB charger, long USB-C/Lightning cables
 - [x] FAQ section on the page, mirrored 1:1 as `FAQPage` structured data
-- [x] Brand mark + favicon: a phone wearing a party hat, amber scan line on the screen
-      (readable as a favicon; the hat is what makes it a *scanning party*)
+- [x] Brand mark + favicon: SVG Repo party hat (CC0) restyled and badge-cropped so it
+      reads at 16 px
+- [x] Landing-page confetti: 16 CSS pieces behind the hero, masked, paused on hidden tabs,
+      8 on phones, off under `prefers-reduced-motion`
+- [ ] Check the confetti in a real browser at 390×844 and 1280×800 (only a headless pass
+      has been done)
 - [x] SEO/AEO: canonical, OG/Twitter cards, 1200×630 `assets/og.png`, `llms.txt`,
       `sitemap.xml`, JSON-LD (`WebApplication` + `HowTo` + `FAQPage`)
 - [ ] Real affiliate/referral tags on the three gear links, plus the "As an Amazon

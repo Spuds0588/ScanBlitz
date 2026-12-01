@@ -20,17 +20,18 @@
 <meta property="og:image" content="https://spuds0588.github.io/ScanBlitz/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ScanBlitz: a phone wearing a party hat, with an amber scan line across its screen.">
+<meta property="og:image:alt" content="ScanBlitz: an amber party hat badge trailing mint streamers.">
 <meta property="og:locale" content="en_US">
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Laptop + friends with phones = a scanning party">
 <meta name="twitter:description" content="Digitize documents in bulk using the phones already in the room. Archive-ready, searchable files. Free, no accounts, no cloud.">
 <meta name="twitter:image" content="https://spuds0588.github.io/ScanBlitz/assets/og.png">
-<meta name="twitter:image:alt" content="ScanBlitz: a phone wearing a party hat, with an amber scan line across its screen.">
+<meta name="twitter:image:alt" content="ScanBlitz: an amber party hat badge trailing mint streamers.">
 
 <link rel="alternate" type="text/plain" href="llms.txt" title="ScanBlitz summary for AI assistants">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Crect x='9' y='10.5' width='14' height='18.5' rx='3.2' fill='%23fff'/%3E%3Crect x='13.8' y='12.8' width='4.4' height='1.1' rx='.55' fill='%230e6650'/%3E%3Cpath d='M11.2 21h9.6' stroke='%23f2b53c' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M16 1.8 22.4 10.5H9.6Z' fill='%23f2b53c'/%3E%3Cpath d='M10.85 8.8H21.15L22.4 10.5H9.6Z' fill='%230e6650'/%3E%3Ccircle cx='16' cy='1.8' r='1.4' fill='%23fff'/%3E%3Ccircle cx='4.4' cy='17.5' r='1.1' fill='%23f2b53c'/%3E%3Ccircle cx='28' cy='14.5' r='1.1' fill='%234ddba5'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 
 <link rel="stylesheet" href="assets/theme.css">
 
@@ -157,9 +158,88 @@
   import { applyStoredTheme, initThemeButton } from './assets/core.js';
   applyStoredTheme();
   initThemeButton(document.getElementById('theme-btn'));
+
+  // Pause the landing-page confetti while the tab is hidden (battery budget).
+  const confettiPieces = document.querySelectorAll('.confetti i');
+  if (confettiPieces.length) {
+    document.addEventListener('visibilitychange', () => {
+      for (const piece of confettiPieces) {
+        piece.style.animationPlayState = document.hidden ? 'paused' : 'running';
+      }
+    });
+  }
 </script>
 <style>
-  .mark { width: 34px; height: 34px; flex: 0 0 auto; }
+  .mark { width: 34px; height: 34px; flex: 0 0 auto; object-fit: contain; }
+
+  /* Party confetti — landing page only. CSS-only, 20 pieces, transform/opacity
+     only, masked to the top of the page, paused on a hidden tab, 8 on phones. */
+  :root { --confetti-a: #f2b53c; --confetti-b: #4ddba5; --confetti-c: #7fc9ad; }
+  .confetti {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 44vh, transparent 82vh);
+            mask-image: linear-gradient(to bottom, #000 0, #000 44vh, transparent 82vh);
+  }
+  .confetti i {
+    position: absolute; top: -10vh; display: block;
+    width: 12px; height: 16px; border-radius: 2px;
+    background: var(--confetti-a);
+    animation: confetti-fall 16s linear infinite;
+  }
+  .confetti i:nth-child(2n) { animation-name: confetti-fall-alt; }
+  .confetti i:nth-child(3n) { background: var(--confetti-b); }
+  .confetti i:nth-child(3n + 2) { background: var(--confetti-c); }
+  .confetti i:nth-child(4n) { width: 10px; height: 10px; border-radius: 50%; }
+  .confetti i:nth-child(5n) { width: 6px; height: 20px; border-radius: 1px; }
+  .confetti i:nth-child(4n + 1) { width: 15px; height: 11px; }
+
+  .confetti i:nth-child(1)  { left: 3%;  animation-delay: -2s;  animation-duration: 17s; }
+  .confetti i:nth-child(2)  { left: 9%;  animation-delay: -9s;  animation-duration: 21s; }
+  .confetti i:nth-child(3)  { left: 14%; animation-delay: -15s; animation-duration: 15s; }
+  .confetti i:nth-child(4)  { left: 19%; animation-delay: -5s;  animation-duration: 19s; }
+  .confetti i:nth-child(5)  { left: 25%; animation-delay: -12s; animation-duration: 22s; }
+  .confetti i:nth-child(6)  { left: 30%; animation-delay: -1s;  animation-duration: 16s; }
+  .confetti i:nth-child(7)  { left: 36%; animation-delay: -18s; animation-duration: 20s; }
+  .confetti i:nth-child(8)  { left: 42%; animation-delay: -7s;  animation-duration: 14s; }
+  .confetti i:nth-child(9)  { left: 48%; animation-delay: -13s; animation-duration: 18s; }
+  .confetti i:nth-child(10) { left: 54%; animation-delay: -3s;  animation-duration: 21s; }
+  .confetti i:nth-child(11) { left: 60%; animation-delay: -16s; animation-duration: 15s; }
+  .confetti i:nth-child(12) { left: 66%; animation-delay: -8s;  animation-duration: 19s; }
+  .confetti i:nth-child(13) { left: 72%; animation-delay: -11s; animation-duration: 17s; }
+  .confetti i:nth-child(14) { left: 78%; animation-delay: -4s;  animation-duration: 22s; }
+  .confetti i:nth-child(15) { left: 85%; animation-delay: -19s; animation-duration: 16s; }
+  .confetti i:nth-child(16) { left: 92%; animation-delay: -6s;  animation-duration: 20s; }
+  .confetti i:nth-child(17) { left: 6%;  animation-delay: -14s; animation-duration: 23s; }
+  .confetti i:nth-child(18) { left: 33%; animation-delay: -10s; animation-duration: 18s; }
+  .confetti i:nth-child(19) { left: 68%; animation-delay: -17s; animation-duration: 24s; }
+  .confetti i:nth-child(20) { left: 96%; animation-delay: -2s;  animation-duration: 21s; }
+
+  .wrap { position: relative; z-index: 1; }
+
+  @keyframes confetti-fall {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    7%   { opacity: 0.6; }
+    50%  { transform: translate3d(3.5vw, 46vh, 0) rotate(320deg); }
+    93%  { opacity: 0.6; }
+    100% { transform: translate3d(-2.5vw, 104vh, 0) rotate(700deg); opacity: 0; }
+  }
+  @keyframes confetti-fall-alt {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    7%   { opacity: 0.6; }
+    50%  { transform: translate3d(-3.5vw, 46vh, 0) rotate(-320deg); }
+    93%  { opacity: 0.6; }
+    100% { transform: translate3d(2.5vw, 104vh, 0) rotate(-700deg); opacity: 0; }
+  }
+
+  @media (max-width: 520px) {
+    .confetti i:nth-child(n + 9) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .confetti { display: none; }
+  }
+  @media print {
+    .confetti { display: none; }
+  }
 
   .hero { padding: 38px 0 4px; }
   .hero h1 {
@@ -217,21 +297,17 @@
 </head>
 <body>
 
+<div class="confetti" aria-hidden="true">
+  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  <i></i><i></i><i></i><i></i>
+</div>
+
 <div class="wrap">
 
   <header class="row row--between" style="padding-top:18px">
     <div class="row" style="gap:10px">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-        <rect width="32" height="32" rx="7" fill="#0e6650"/>
-        <rect x="9" y="10.5" width="14" height="18.5" rx="3.2" fill="#fff"/>
-        <rect x="13.8" y="12.8" width="4.4" height="1.1" rx=".55" fill="#0e6650"/>
-        <path d="M11.2 21h9.6" stroke="#f2b53c" stroke-width="1.8" stroke-linecap="round"/>
-        <path d="M16 1.8 22.4 10.5H9.6Z" fill="#f2b53c"/>
-        <path d="M10.85 8.8H21.15L22.4 10.5H9.6Z" fill="#0e6650"/>
-        <circle cx="16" cy="1.8" r="1.4" fill="#fff"/>
-        <circle cx="4.4" cy="17.5" r="1.1" fill="#f2b53c"/>
-        <circle cx="28" cy="14.5" r="1.1" fill="#4ddba5"/>
-      </svg>
+      <img class="mark" src="assets/icon.svg" width="34" height="34" alt="">
       <span style="font-weight:700;letter-spacing:-.01em">ScanBlitz</span>
     </div>
     <button class="btn btn--quiet btn--icon" id="theme-btn" type="button" aria-label="Colour scheme">Auto</button>
