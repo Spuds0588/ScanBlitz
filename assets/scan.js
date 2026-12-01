@@ -8,7 +8,7 @@ import {
   STUN_ONLY, openDB, idbPut, idbAll, idbDelete, toast, uid,
 } from './core.js';
 import { Gate, guidance } from './gate.js';
-import { unlockAudio, cuePage, cueDoc, cueEnd, initMuteButton, isMuted } from './sound.js';
+import { unlockAudio, cuePage, cueDoc, cueEnd, cueDuplicate, initMuteButton, isMuted } from './sound.js';
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('SCAN');
@@ -31,6 +31,7 @@ const S = {
   seq: 0,
   docsStarted: 0,
   pagesCaptured: 0,
+  dupes: 0,             // pages the host recognised as repeats
   collecting: false,
   sending: false,
   flushing: false,
@@ -360,6 +361,15 @@ function onHostMessage(data) {
         w.resolve(data);
       } else {
         log.debug('ack for unknown page', data.pageId);
+      }
+      /* The host already has this page. Say so with a different cue, so the volunteer
+         knows the page counted once rather than walking away thinking it vanished. */
+      if (data.duplicate) {
+        S.dupes += 1;
+        setHint('That page was already saved — on to the next one', 'warn');
+        log.info('host already had that page', data.pageId, 'repeats', data.of);
+        cueDuplicate();
+        vibrate(25);
       }
       break;
     }
@@ -706,6 +716,11 @@ async function finish() {
       <div class="stat"><span class="stat__v num">${pages}</span><span class="stat__l">Pages</span></div>
       <div class="stat"><span class="stat__v num">${Math.max(1, S.docsStarted + (pages ? 1 : 0))}</span><span class="stat__l">Documents</span></div>
     </div>
+    ${S.dupes
+      ? `<p class="small" style="margin-top:10px">
+           ${S.dupes} repeat page${S.dupes === 1 ? ' was' : 's were'} recognised by the host and kept aside — nothing counted twice.
+         </p>`
+      : ''}
     ${pending
       ? `<p class="small" style="margin-top:14px;color:var(--warn)">
            ${pending} page${pending === 1 ? ' is' : 's are'} still waiting to reach the host laptop. They are safe on this

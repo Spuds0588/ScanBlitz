@@ -5,6 +5,37 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (later still) — the second copy of a page
+
+**A repeat is kept, not dropped.** `commitPage` takes a SHA-256 of the JPEG and looks for
+those bytes already in the archive: a phone that lost its ack and re-sent, or a queue flushed
+twice after a reconnect, lands in `duplicates/<docId>/` instead of `images/`, the page it
+repeats records the copy in `duplicates[]`, and the phone gets `{t:'ack', duplicate:true,
+of:<pageId>}` so it clears its queue with a distinct cue (`cueDuplicate`).
+
+**The obvious approach was wrong, and the fixtures said so.** The first build used a 64-bit
+dHash. On drawn pages a re-shot deed came out 3 bits from its original and a *different* deed
+4 bits — no threshold separates that. Measuring properly at 32×32 (dHash 992 bits, aHash
+1024, mean absolute difference) made it worse: the same page nudged 6 px scored 49/54 bits
+while a lookalike deed with identical margins and line count scored 7/8. A perceptual hash of
+a text page measures *layout*, and layout is what pages share. It was removed.
+
+**What replaced it: the text.** When OCR finishes, `findTextDuplicate` compares 5-word
+shingle Jaccard against the pages already read and marks the newer one `repeatOf`. Measured:
+re-shot page 1.000, lookalike deed 0.371, unrelated document 0.000, threshold 0.82; pages
+under 25 words never match. The PDFs, the viewer and the CSV skip `repeatOf` pages, the
+gallery flags them, and the end-of-session card says how many were set aside.
+
+**Verified on localhost** with the real Tesseract build: six captures into one archive — a
+deed, the same deed shifted 6 px and re-compressed, a lookalike deed, a ledger page, the
+ledger shifted, and the first deed re-sent byte-identical. Result: 5 pages, 3 repeats set
+aside (2 by text, 1 by bytes), CSV 3 rows, `duplicates/Doc-0001/p0003_*.jpg` on disk,
+`archive.jsonl` carrying the `duplicates[]` entry and both `repeatOf` flags, and two `repeat`
+flags in the gallery. **Not verified:** real volunteer captures — the threshold comes from
+fixtures — and photos, which have no text to compare. Both are in `TODO.md`.
+
+---
+
 ## 2026-12-01 (late) — the party survives the laptop
 
 **The host comes back by itself.** `Archive` gained `saveRunState` / `loadRunState` (kv →

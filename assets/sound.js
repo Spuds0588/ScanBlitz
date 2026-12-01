@@ -88,6 +88,14 @@ export function cueNudge() {
   play([[220.0, 0.0, 0.11, 0.12]], 'triangle');
 }
 
+/** Repeat page — two falling low tones: "seen it, next one". */
+export function cueDuplicate() {
+  play([
+    [523.3, 0.0, 0.09, 0.12],
+    [392.0, 0.085, 0.12, 0.11],
+  ], 'triangle');
+}
+
 /** Session ended — a calm downward pair. */
 export function cueEnd() {
   play([

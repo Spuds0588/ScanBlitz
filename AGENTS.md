@@ -43,6 +43,18 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
    records, never from a side queue: anything still `pending` gets read, in capture order.
    A side queue can lose a page (it did, twice, on 2026-12-01) and a page nobody reads is
    invisible to the organizer.
+8. **A repeat page is kept and held out of the exports.** Nothing captured is ever deleted.
+   The **same capture** arriving twice (a phone that lost its ack and re-sent, a queue
+   flushed after a reconnect) is matched by a SHA-256 of the bytes and written to
+   `duplicates/<docId>/`, outside `images/`; the page it repeats records the copy in its
+   `duplicates[]`, so `archive.jsonl` still accounts for every byte on disk. A **re-shot
+   page** — different bytes, same sheet — is caught after OCR: 5-word shingle similarity
+   over `TEXT_DUPLICATE` (0.82) sets `repeatOf` on the newer page, and the PDFs, the viewer
+   and the CSV skip it. Do not reintroduce an image hash for this: measured on fixtures, a
+   lookalike deed with the same layout sat **7 bits** apart while the same page re-shot 6 px
+   over sat **49**, so a perceptual hash answers the question backwards. Text is the signal.
+   A consequence to state plainly: photos carry no text, so two shots of the same photograph
+   are not deduplicated.
 
 ---
 
@@ -272,6 +284,25 @@ cost a page, a reading job, or a phone's place in the session.
   actually happening ("Reconnecting in 4s", "2 saved on this phone") — it is `aria-live`.
   Captures keep landing in IndexedDB throughout and flush on the next `welcome`, which carries
   `resumeDocId` so the volunteer keeps their document.
+
+---
+
+## 11.1 Repeat pages — what the two tests are for
+
+Two questions, two answers, and neither of them throws a page away (§2.8).
+
+| Question | Test | Where it fires |
+| --- | --- | --- |
+| Is this the same capture again? | SHA-256 of the JPEG bytes | `commitPage`, before anything is painted |
+| Is this the same page shot twice? | 5-word shingle Jaccard on OCR text, ≥ 0.82 | after OCR finishes, on `updatePage` |
+
+The first is exact and cheap; it catches the lost-ack re-send. The second is approximate and
+needs text; it catches the gate re-arming and two volunteers covering one stack. A page found
+by text is marked `repeatOf: <pageId>` — it keeps its image, its record and its own OCR text,
+but the PDFs, the viewer and the Dublin Core CSV leave it out, and the Host gallery flags it.
+Measured separation on fixtures: re-shot page 1.000, lookalike deed 0.371, unrelated document
+0.000. Pages under 25 recognised words are never called duplicates — a blank sheet would
+otherwise match every other blank sheet.
 
 ---
 

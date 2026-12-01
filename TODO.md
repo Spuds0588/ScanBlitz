@@ -45,7 +45,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Tap-target floor asserted in the harness (96 px primary, 56 px others)
 - [x] Build + push to `main`, verify the production URL
 - [ ] Real phone on real Wi-Fi (iOS Safari + Android Chrome) — **not yet done**
-- [ ] Host-side duplicate detection for near-identical consecutive pages (see HISTORY bug 3)
+- [x] Host-side duplicate detection: SHA-256 for a re-sent capture, OCR-text similarity for a re-shot page
+- [ ] Deduplicate photos with no text — needs feature matching (ORB/AKAZE), not a coarse hash
+- [ ] Threshold check on real volunteer captures: 0.82 was measured on drawn fixtures only
 
 ---
 

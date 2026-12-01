@@ -39,6 +39,85 @@ export async function makeThumb(blob, maxW = 220, quality = 0.62) {
   return await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
 }
 
+/* ------------------------------------------------------------------ *
+ * duplicate detection
+ *
+ * Two kinds of repeat, and they need two different tests.
+ *
+ * 1. The SAME capture arriving twice — a phone that lost its ack and re-sent, a queue
+ *    flushed twice after a reconnect. Caught by a SHA-256 of the bytes: exact, no false
+ *    positives, and it costs one digest per page.
+ *
+ * 2. The same PAGE shot twice — the gate re-armed, or two people covered one stack. The
+ *    bytes differ (sensor noise, a few pixels of movement), so the only reliable signal is
+ *    the text. 5-word shingle Jaccard on the OCR output separates a re-shot page from a
+ *    lookalike document that merely has the same layout.
+ *
+ * A coarse image hash was tried first and rejected on measurements: two deeds with the same
+ * margins and line count came out 7 bits apart (aHash, 1024 bits) while the same page
+ * re-shot 6 px over came out 49 — the discriminator was inverted. Text is the signal.
+ *
+ * Neither path throws a page away: exact repeats land in `duplicates/`, and a page found to
+ * repeat another is marked `repeatOf` and held out of the exports.
+ * ------------------------------------------------------------------ */
+export async function blobHash(blob) {
+  const buf = await blobToArrayBuffer(blob);
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Newest-first lookup of a page with the identical bytes. */
+export function findExactDuplicate(pages, sha, { max = 800 } = {}) {
+  if (!sha) return null;
+  const from = Math.max(0, pages.length - max);
+  for (let i = pages.length - 1; i >= from; i--) {
+    if (pages[i].sha && pages[i].sha === sha) return pages[i];
+  }
+  return null;
+}
+
+/* 5-word shingles, lowercased and stripped to letters and digits. */
+function shingles(text, n = 5) {
+  const words = String(text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const set = new Set();
+  for (let i = 0; i + n <= words.length; i++) set.add(words.slice(i, i + n).join(' '));
+  return { set, words: words.length };
+}
+
+/**
+ * Jaccard similarity over 5-word shingles, 0–1.
+ * Pages with under 25 recognised words are never called duplicates: a short header or a
+ * blank page would otherwise look like every other short page.
+ */
+export function textSimilarity(a, b) {
+  const A = shingles(a);
+  const B = shingles(b);
+  if (A.words < 25 || B.words < 25) return 0;
+  if (!A.set.size || !B.set.size) return 0;
+  const [small, big] = A.set.size <= B.set.size ? [A.set, B.set] : [B.set, A.set];
+  let inter = 0;
+  for (const s of small) if (big.has(s)) inter++;
+  return inter / (A.set.size + B.set.size - inter);
+}
+
+/* Measured on fixtures: the same page re-shot lands at 0.95+, two lookalike deeds at ~0.25. */
+export const TEXT_DUPLICATE = 0.82;
+
+/** Newest-first scan for a page whose recognised text is the same page. */
+export function findTextDuplicate(pages, text, { max = 800, exceptId = null } = {}) {
+  if (!text) return null;
+  let best = null;
+  let bestScore = TEXT_DUPLICATE;
+  const from = Math.max(0, pages.length - max);
+  for (let i = pages.length - 1; i >= from; i--) {
+    const p = pages[i];
+    if (!p.ocrText || p.pageId === exceptId || p.repeatOf) continue;
+    const score = textSimilarity(text, p.ocrText);
+    if (score > bestScore) { best = p; bestScore = score; }
+  }
+  return best;
+}
+
 export async function blobToArrayBuffer(blob) {
   if (blob instanceof ArrayBuffer) return blob;
   if (blob.arrayBuffer) return blob.arrayBuffer();
@@ -253,6 +332,9 @@ export class Archive {
         rights: this.collection.rights,
       },
       quality: capture.quality || null,
+      sha: capture.sha || '',
+      repeatOf: null,
+      duplicates: [],
       ocrStatus: this.collection.ocrEnabled ? 'pending' : 'off',
       ocrText: '',
       piiFlags: [],
@@ -290,6 +372,40 @@ export class Archive {
     this._scheduleViewer();
     this.log.ok('page on disk', rec.relativePath, rec.bytes, 'bytes');
     return rec;
+  }
+
+  /**
+   * A repeat of a page that is already in the archive.
+   *
+   * The bytes go to `duplicates/<docId>/…` — outside `images/`, so the viewer, the PDFs and
+   * the Dublin Core CSV never see them — and the page they repeat carries the record, so
+   * `archive.jsonl` still accounts for every file on disk.
+   */
+  async addDuplicate({ pageId, docId, seq, blob, stationId, volunteerName, capturedAt }, ofPage) {
+    const name = `p${String(seq || ofPage.seq).padStart(4, '0')}_${pageId}.jpg`;
+    const relativePath = `duplicates/${docId}/${name}`;
+
+    await this._serial(async () => {
+      if (!this.dir) throw new Error('No archive folder selected');
+      const dupDir = await this.dir.getDirectoryHandle('duplicates', { create: true });
+      const docDir = await dupDir.getDirectoryHandle(docId, { create: true });
+      const fh = await docDir.getFileHandle(name, { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+    });
+
+    const entry = {
+      pageId,
+      stationId: stationId || '',
+      volunteerName: volunteerName || '',
+      relativePath,
+      bytes: blob.size,
+      capturedAt: capturedAt || new Date().toISOString(),
+    };
+    await this.updatePage(ofPage.pageId, { duplicates: [...(ofPage.duplicates || []), entry] });
+    this.log.info('repeat page kept aside as a copy of', ofPage.pageId, relativePath);
+    return { relativePath, of: ofPage.pageId };
   }
 
   /** Persist an OCR/PII update for one page (index + rewrite of the jsonl is deferred). */
@@ -370,7 +486,7 @@ export class Archive {
 /* ------------------------------------------------------------------ *
  * generated viewer.html (works from file://, no server, no network)
  * ------------------------------------------------------------------ */
-function buildViewerHtml() {
+export function buildViewerHtml() {
   // Closing script tags are escaped so this template can never terminate its own script.
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -408,12 +524,14 @@ a{color:inherit}
   var t = A.collection && A.collection.title ? A.collection.title : 'ScanBlitz archive';
   document.getElementById('t').textContent = t;
   var docs = {};
-  (A.pages||[]).forEach(function(p){ (docs[p.docId] = docs[p.docId] || []).push(p); });
+  (A.pages||[]).forEach(function(p){ if (p.repeatOf) return; (docs[p.docId] = docs[p.docId] || []).push(p); });
   var ids = Object.keys(docs).sort();
-  var total = (A.pages||[]).length;
+  var total = (A.pages||[]).filter(function(p){ return !p.repeatOf; }).length;
+  var repeats = (A.pages||[]).length - total;
   document.getElementById('m').textContent = ids.length + ' document' + (ids.length===1?'':'s') + ' · ' + total + ' page' + (total===1?'':'s')
     + (A.collection && A.collection.source ? ' · ' + A.collection.source : '')
-    + (A.collection && A.collection.rights ? ' · ' + A.collection.rights : '');
+    + (A.collection && A.collection.rights ? ' · ' + A.collection.rights : '')
+    + (repeats ? ' · ' + repeats + ' repeat page' + (repeats === 1 ? '' : 's') + ' left out' : '');
   var out = document.getElementById('out');
   if (!ids.length) { out.innerHTML = '<p class="mut">No pages yet.</p>'; return; }
   var html = ids.map(function(id){
@@ -474,7 +592,10 @@ function download(blob, filename) {
 export async function exportPdfs(archive, log, onProgress = null) {
   const { PDFDocument } = await loadPdfLib();
   const docs = {};
-  for (const p of archive.pages) (docs[p.docId] = docs[p.docId] || []).push(p);
+  for (const p of archive.pages) {
+    if (p.repeatOf) continue;        // the same page scanned twice is one page in the PDF
+    (docs[p.docId] = docs[p.docId] || []).push(p);
+  }
 
   const ids = Object.keys(docs).sort();
   let files = 0;
@@ -536,6 +657,7 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
   const rows = [cols.join(',')];
   const pages = archive.pages
     .filter((p) => (publicOnly ? p.reviewCleared && !(p.piiFlags || []).length : true))
+    .filter((p) => !p.repeatOf)      // a detected repeat is not another page of the document
     .slice()
     .sort((a, b) => (a.docId + String(a.seq).padStart(6, '0')).localeCompare(b.docId + String(b.seq).padStart(6, '0')));
 

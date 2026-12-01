@@ -24,7 +24,7 @@ lands on one laptop's disk. No installs, no accounts, no server, no uploads.
 | 4 | Volunteer phone | Tap **Start scanning** once. Then just place pages and turn them. |
 | 5 | Volunteer phone | A sharp, steady page captures itself and **chimes** — that sound means *turn the page*. |
 | 6 | Host laptop | Pages appear live, ranked by accepted pages, written straight to disk. |
-| 7 | Host laptop | **End session** → multi-page PDFs, Dublin Core CSV, `archive.jsonl`. |
+| 7 | Host laptop | **End session** → multi-page PDFs, Dublin Core CSV, `archive.jsonl`. Repeats are flagged, not exported. |
 
 Optional: other laptops open **Join as a worker** and enter the same code to share the
 text-recognition load.
@@ -37,6 +37,9 @@ text-recognition load.
 │   └── Doc-0001/
 │       ├── p0001_<pageId>.jpg
 │       └── p0002_<pageId>.jpg
+├── duplicates/            a page that arrived twice, kept and out of the exports
+│   └── Doc-0001/
+│       └── p0003_<pageId>.jpg
 ├── archive.jsonl          one JSON record per page
 ├── archive-data.js        same records, loadable from file://
 ├── viewer.html            open it directly — no server, no network
@@ -44,6 +47,17 @@ text-recognition load.
 └── pdf/
     └── Doc-0001.pdf       one multi-page PDF per document
 ```
+
+### Repeat pages
+
+A page that arrives twice is kept, never deleted. The **same capture** arriving again — a
+phone that lost its ack and re-sent — is matched on the bytes, written to `duplicates/` and
+recorded on the page it repeats, so `archive.jsonl` accounts for every file on disk. A
+**re-shot page** is caught after text recognition: if the recognised words are the same as a
+page already in the archive, the newer one is marked `repeatOf`, and the PDFs, the viewer and
+the CSV leave it out. Documents that merely look alike stay separate — a lookalike deed
+measured 0.37 against the 0.82 threshold. Photos carry no text, so two shots of the same
+photograph are not deduplicated.
 
 ### Where else the pages go
 

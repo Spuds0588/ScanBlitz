@@ -9,7 +9,7 @@ import {
 } from './core.js';
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
-  exportPdfs, exportDublinCoreCsv, exportJsonl,
+  exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findTextDuplicate,
 } from './archive.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
@@ -622,12 +622,36 @@ async function commitPage(conn, meta, buffer) {
   try {
     thumb = await makeThumb(blob).catch(() => null);
     const seq = typeof meta.seq === 'number' ? meta.seq : st.seq + 1;
+    const sha = await blobHash(blob).catch(() => null);
+
+    /* The same capture arriving twice — a lost ack re-sent, a queue flushed after a
+       reconnect. The bytes are identical, so this is exact. Re-shots of the same page are
+       caught later, on the text, once the page has been read. */
+    const repeatOf = findExactDuplicate(archive.pages, sha);
+    if (repeatOf) {
+      const dup = await archive.addDuplicate({
+        pageId,
+        docId: repeatOf.docId,
+        seq,
+        blob,
+        stationId: st.id,
+        volunteerName: st.name,
+        capturedAt: meta.capturedAt,
+      }, repeatOf);
+      st.dups = (st.dups || 0) + 1;
+      conn.send({ t: 'ack', pageId, duplicate: true, of: repeatOf.pageId, path: dup.relativePath });
+      log.info('repeat page kept aside', pageId, 'repeats', repeatOf.pageId);
+      try { paintStats(); paintGallery(); paintLeaderboard(); } catch { /* presentation only */ }
+      return;
+    }
+
     rec = await archive.addPage({
       pageId,
       docId: meta.docId || st.docId || archive.nextDocId(),
       seq,
       blob,
       thumb,
+      sha,
       stationId: st.id,
       volunteerName: st.name || assignedName(st),
       capturedAt: meta.capturedAt,
@@ -770,6 +794,15 @@ async function pumpOcr() {
         piiFlags: flags,
         reviewCleared: flags.length === 0,
       });
+
+      /* Now the text can answer the question the pixels could not: is this the same page
+         as one already in the archive? Mark it, and keep it out of the exports. */
+      const sameText = findTextDuplicate(archive.pages, res.text, { exceptId: rec.pageId });
+      if (sameText) {
+        await archive.updatePage(rec.pageId, { repeatOf: sameText.pageId });
+        log.info('repeat page recognised from its text', rec.pageId, 'repeats', sameText.pageId);
+      }
+
       paintStats();
       paintGallery();
       if (flags.length) log.info('page flagged for review', rec.pageId, flags.map((f) => f.id).join(','));
@@ -829,6 +862,14 @@ function flaggedCount() {
   return archive.pages.filter((p) => (p.piiFlags || []).length > 0 && !p.reviewCleared).length;
 }
 
+/** Repeat pages set aside on disk (each one is recorded on the page it repeats). */
+function dupCount() {
+  return archive.pages.reduce(
+    (a, p) => a + (p.duplicates || []).length + (p.repeatOf ? 1 : 0),
+    0,
+  );
+}
+
 function paintStats() {
   if ($('#stat-pages')) {
     $('#stat-pages').textContent = archive.pages.length;
@@ -881,7 +922,11 @@ function paintGallery() {
     return;
   }
   if (empty) empty.hidden = true;
-  if (count) count.textContent = `${archive.pages.length} saved · ${fmtBytes(archive.pages.reduce((a, p) => a + (p.bytes || 0), 0))}`;
+  if (count) {
+    const dups = dupCount();
+    const size = fmtBytes(archive.pages.reduce((a, p) => a + (p.bytes || 0), 0));
+    count.textContent = `${archive.pages.length} saved${dups ? ` · ${dups} repeat${dups === 1 ? '' : 's'} set aside` : ''} · ${size}`;
+  }
 
   const byDoc = new Map();
   for (const p of archive.pages) {
@@ -896,11 +941,13 @@ function paintGallery() {
     const cells = pages.map((p) => {
       const url = thumbUrls.get(p.pageId);
       const flagged = (p.piiFlags || []).length > 0 && !p.reviewCleared;
+      const repeat = !!p.repeatOf;
       const img = url
         ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
         : '<div style="height:100%;display:grid;place-items:center;color:var(--ink-3);font-size:.75rem">saved</div>';
       return `<figure class="thumb${flagged ? ' thumb--pii' : ''}" style="margin:0">
-        ${flagged ? '<span class="thumb__flag">review</span>' : ''}
+        ${flagged ? '<span class="thumb__flag">review</span>'
+          : repeat ? `<span class="thumb__flag thumb__flag--repeat" title="Same page as ${escapeHtml(p.repeatOf)}">repeat</span>` : ''}
         ${img}
         <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
       </figure>`;
@@ -1003,6 +1050,10 @@ function showSummary() {
       <code>images/</code>, <code>archive.jsonl</code>, <code>archive-data.js</code>, <code>viewer.html</code>.
       Open <code>viewer.html</code> directly — no server needed.
     </p>
+    ${dupCount() ? `<p class="small" style="margin-top:8px">
+      ${dupCount()} repeat page${dupCount() === 1 ? ' was' : 's were'} kept in <code>duplicates/</code> —
+      nothing was thrown away, and the PDFs, the viewer and the CSV leave them out.
+    </p>` : ''}
     ${destinations.targets.map((t) => `<div class="row row--between small" style="padding:4px 0;border-top:1px solid var(--line-soft)">
       <span>${escapeHtml(t.label)}</span>
       <span class="dimmer">${escapeHtml(t.summary())}</span>
