@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — turn a room of phones into a digitization pipeline</title>
+<meta name="description" content="ScanBlitz turns a room of volunteer smartphones and one plugged-in laptop into an instant, privacy-preserving document digitization pipeline. No accounts, no cloud, no installs.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script type="module">
+  import { applyStoredTheme, initThemeButton } from './assets/core.js';
+  applyStoredTheme();
+  initThemeButton(document.getElementById('theme-btn'));
+</script>
+<style>
+  .hero { padding: 40px 0 8px; }
+  .hero h1 { font-size: clamp(1.9rem, 5vw, 2.9rem); line-height: 1.08; letter-spacing: -0.02em; max-width: 18ch; }
+  .hero p { margin-top: 14px; max-width: 58ch; font-size: 1.05rem; }
+
+  .paths { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 30px; }
+  .path {
+    display: grid; gap: 8px; align-content: start;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    text-decoration: none; color: inherit;
+  }
+  .path:hover { border-color: var(--ink-3); }
+  .path h2 { margin-top: 2px; }
+  .path .btn { margin-top: 10px; pointer-events: none; }
+  .path--primary { border-color: var(--accent); background: var(--accent-soft); }
+
+  .facts { margin-top: 40px; border-top: 1px solid var(--line-soft); padding-top: 24px; }
+  .facts h3 { margin-bottom: 10px; }
+  .facts ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .facts li { color: var(--ink-2); font-size: 0.95rem; }
+
+  footer { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="row row--between" style="padding-top:18px">
+    <div class="row" style="gap:10px">
+      <span style="width:32px;height:32px;border-radius:9px;background:var(--accent-bg);display:grid;place-items:center;color:var(--accent-ink);font-weight:800;font-size:.86rem" aria-hidden="true">SB</span>
+      <span style="font-weight:700;letter-spacing:-.01em">ScanBlitz</span>
+    </div>
+    <button class="btn btn--quiet btn--icon" id="theme-btn" type="button" aria-label="Colour scheme">Auto</button>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Volunteer digitization</p>
+    <h1>Turn a room of phones into a scanning bench.</h1>
+    <p class="muted">
+      Bound books and fragile deeds cannot go through a sheet feeder, and commercial rigs cost
+      tens of thousands. ScanBlitz puts the cameras you already own to work: volunteers point
+      their phones, the pages land on one laptop, and nothing ever leaves the room.
+    </p>
+  </section>
+
+  <section class="paths" aria-label="Choose how to join">
+    <a class="path path--primary" href="host.html">
+      <p class="eyebrow">On this laptop</p>
+      <h2>Host a session</h2>
+      <p class="small muted">Pick a save folder, get a code and QR, and watch pages arrive. Chrome or Edge.</p>
+      <span class="btn btn--primary btn--block">Open Host</span>
+    </a>
+
+    <a class="path" href="worker.html">
+      <p class="eyebrow">On another laptop</p>
+      <h2>Join as a worker</h2>
+      <p class="small muted">Spare laptops read the text off pages so the Host stays responsive.</p>
+      <span class="btn btn--block">Open Worker</span>
+    </a>
+
+    <a class="path" href="scan.html">
+      <p class="eyebrow">On a phone</p>
+      <h2>Scan pages</h2>
+      <p class="small muted">Volunteers scan the Host's QR code — no typing, no install, no account.</p>
+      <span class="btn btn--block">Open Scanner</span>
+    </a>
+  </section>
+
+  <section class="facts">
+    <h3>Why it works</h3>
+    <ul>
+      <li><strong>Hands-free capture.</strong> A sharpness and glare gate fires the shutter itself, then chimes so the volunteer knows to turn the page.</li>
+      <li><strong>Peer-to-peer, STUN only.</strong> Pages travel phone → laptop over WebRTC. No relay server ever sees them.</li>
+      <li><strong>Never lose a page.</strong> Every capture is stored on the phone first and deleted only after the laptop confirms it hit disk.</li>
+      <li><strong>Files you can hand to an archive.</strong> <code>images/</code>, <code>archive.jsonl</code>, a Dublin Core CSV, multi-page PDFs, and a <code>viewer.html</code> that opens without a server.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p class="small dimmer">
+      Phase 1 · works in Chrome and Edge on the desktop, Safari and Chrome on phones.
+      <a href="https://github.com/Spuds0588/ScanBlitz">Source</a>
+    </p>
+  </footer>
+
+</div>
+
+</body>
+</html>

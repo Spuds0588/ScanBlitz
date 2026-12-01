@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
+<title>ScanBlitz — Scan</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Volunteer scanner: hold the phone over a page and ScanBlitz captures it hands-free.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script type="module" src="assets/scan.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
+  .app {
+    position: fixed; inset: 0;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    background: #0b0d0e;
+    height: 100dvh;
+  }
+
+  /* ---------- camera stage ---------- */
+  .stage { position: relative; overflow: hidden; background: #000; }
+  #cam {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    background: #000;
+  }
+
+  /* framing guide: four corner marks, 2px, no animation */
+  .guide { position: absolute; inset: 7% 6%; pointer-events: none; }
+  .guide__c {
+    position: absolute; width: 26px; height: 26px;
+    border: 2px solid rgba(255, 255, 255, 0.62);
+    border-radius: 3px;
+  }
+  .guide__c--tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+  .guide__c--tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+  .guide__c--bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+  .guide__c--br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+  .guide--ok .guide__c { border-color: #4ddba5; }
+
+  /* flash bar on capture — a colour change, not an animation */
+  .flash {
+    position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 0 0 #4ddba5;
+    transition: box-shadow 220ms linear;
+  }
+  .flash[data-on="1"] { box-shadow: inset 0 0 0 7px #4ddba5; }
+
+  .stage__top {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 12px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.55), rgba(0,0,0,0));
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.62);
+    color: #fff; font-size: 0.82rem; font-weight: 650;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: none;
+  }
+  .chip .dot { width: 8px; height: 8px; }
+  .chip--ok .dot { background: #4ddba5; }
+  .chip--warn .dot { background: #f0c267; }
+  .chip--err .dot { background: #ff9a8f; }
+
+  /* guidance banner — big, readable in daylight, above the dock */
+  .hint {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.66);
+    color: #fff;
+    font-size: 1.02rem; font-weight: 650; line-height: 1.3;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .hint[data-tone="ok"] { border-color: rgba(77, 219, 165, 0.7); }
+  .hint[data-tone="warn"] { border-color: rgba(240, 194, 103, 0.7); }
+  .hint[data-tone="err"] { border-color: rgba(255, 154, 143, 0.7); }
+
+  /* ---------- dock ---------- */
+  .dock {
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    display: grid; gap: 10px;
+  }
+  .dock__meta {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.88rem; color: var(--ink-2);
+  }
+  .dock__meta strong { color: var(--ink); font-family: var(--mono); font-size: 0.92rem; }
+  .dock__row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
+
+  /* ---------- start screen ---------- */
+  .start {
+    position: fixed; inset: 0; z-index: 50;
+    background: var(--bg);
+    display: grid; align-content: center; gap: 20px;
+    padding: 28px 20px calc(28px + env(safe-area-inset-bottom));
+    overflow: auto;
+  }
+  .start__inner { width: min(520px, 100%); margin: 0 auto; display: grid; gap: 18px; }
+  .start h1 { font-size: 1.7rem; }
+  .steps { display: grid; gap: 10px; padding: 0; list-style: none; }
+  .steps li { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; font-size: 0.95rem; color: var(--ink-2); }
+  .steps b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; }
+
+  .code-form { display: grid; gap: 8px; }
+
+  /* Per-page saved list, compact */
+  .saved-list { display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
+  .saved-list div {
+    display: flex; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2);
+    padding: 6px 8px; background: var(--surface-2); border-radius: 6px;
+  }
+  .saved-list .ok { color: var(--ok); }
+</style>
+</head>
+<body>
+
+<!-- ------------------------------------------------------------------ start -->
+<section class="start" id="start">
+  <div class="start__inner">
+    <div>
+      <p class="eyebrow">ScanBlitz</p>
+      <h1>Scan pages for<br>the archives</h1>
+      <p class="muted" style="margin-top:8px">Session <strong id="start-code" class="mono">—</strong></p>
+    </div>
+
+    <form class="code-form" id="code-form" hidden>
+      <label for="code-input" class="label">Session code from the host laptop</label>
+      <input id="code-input" type="text" inputmode="text" autocapitalize="characters"
+             autocomplete="off" spellcheck="false" maxlength="6" placeholder="ABC123"
+             style="text-transform:uppercase;letter-spacing:0.2em;font-family:var(--mono);font-size:1.3rem">
+      <button class="btn btn--primary" type="submit">Join session</button>
+    </form>
+
+    <ol class="steps" id="steps">
+      <li><b>1</b><span>Prop the phone so it looks down at the page.</span></li>
+      <li><b>2</b><span>Hold the page still. It captures on its own and chimes.</span></li>
+      <li><b>3</b><span>Turn the page. For a new document, tap the big button.</span></li>
+    </ol>
+
+    <div>
+      <button class="btn btn--primary btn--xl" id="start-btn" disabled>Start scanning</button>
+      <p class="small dimmer" id="start-note" style="margin-top:10px;text-align:center">Connecting to the host…</p>
+    </div>
+
+    <p class="small" id="start-error" hidden style="color:var(--err)"></p>
+  </div>
+</section>
+
+<!-- -------------------------------------------------------------------- app -->
+<div class="app" id="app" hidden>
+  <div class="stage">
+    <video id="cam" playsinline autoplay muted aria-label="Camera preview"></video>
+    <div class="guide" id="guide" aria-hidden="true">
+      <span class="guide__c guide__c--tl"></span>
+      <span class="guide__c guide__c--tr"></span>
+      <span class="guide__c guide__c--bl"></span>
+      <span class="guide__c guide__c--br"></span>
+    </div>
+    <div class="flash" id="flash"></div>
+
+    <div class="stage__top">
+      <span class="chip chip--warn" id="conn-chip"><span class="dot"></span><span id="conn-text">Connecting</span></span>
+      <span class="grow"></span>
+      <button class="btn btn--quiet" id="finish-btn" type="button"
+              style="background:rgba(0,0,0,0.62);color:#fff;border-color:rgba(255,255,255,0.22)">Finish</button>
+    </div>
+
+    <div class="hint" id="hint" aria-live="polite">Point the phone at the page</div>
+  </div>
+
+  <div class="dock">
+    <div class="dock__meta">
+      <span>Document</span>
+      <strong id="doc-id">—</strong>
+      <span class="grow"></span>
+      <span class="pill" id="page-pill">0 pages</span>
+    </div>
+
+    <button class="btn btn--primary btn--xl" id="new-doc" type="button">New document</button>
+
+    <div class="dock__row">
+      <button class="btn" id="capture" type="button">Capture now</button>
+      <button class="btn" id="mute" type="button">Sound on</button>
+      <button class="btn btn--icon" id="logs-btn" type="button" aria-label="Debug log" aria-expanded="false">⋯</button>
+    </div>
+  </div>
+</div>
+
+<!-- ------------------------------------------------------------ finish dialog -->
+<dialog id="done-dialog">
+  <div class="card">
+    <p class="eyebrow">Session complete</p>
+    <h2 id="done-h" style="margin-top:4px">Thank you</h2>
+    <div id="done-body" style="margin-top:14px"></div>
+    <div class="row" style="margin-top:18px">
+      <button class="btn grow" id="share-btn" type="button">Share</button>
+      <button class="btn grow btn--primary" id="done-close" type="button">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- debug drawer -->
+<div class="drawer" id="drawer" data-open="0" role="region" aria-label="Debug log">
+  <div class="drawer__head">
+    <strong class="small">Debug log</strong>
+    <span class="grow"></span>
+    <button class="btn btn--quiet small" id="copy-logs" type="button">Copy logs</button>
+    <button class="btn btn--quiet btn--icon" id="drawer-close" type="button" aria-label="Close log">✕</button>
+  </div>
+  <div class="drawer__body" id="drawer-body"></div>
+</div>
+
+</body>
+</html>

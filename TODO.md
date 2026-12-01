@@ -1,0 +1,86 @@
+# TODO — ScanBlitz
+
+Live: https://spuds0588.github.io/ScanBlitz/
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
+
+---
+
+## Phase 1A — Ingestion, zero-typing UX, leaderboard  (current milestone)
+
+### Foundation
+- [x] Read the planning doc, extract Phase 1 scope, write `AGENTS.md` / `TODO.md` / `HISTORY.md`
+- [x] Design tokens: flat, minimalist, OLED-friendly, dark mode automatic + manual override
+- [x] Landing page (`index.html`): Host / Worker laptop / About
+- [x] Shared core module: logger + debug drawer, chunked DataChannel transfer, PeerJS wiring
+
+### Host (`host.html`)
+- [x] Pre-session setup: collection title, source, rights, doc prefix, PII toggle, OCR toggle, next-event URL
+- [x] Folder pick (`showDirectoryPicker`), handle persisted in IndexedDB, permission re-grant on reload
+- [x] 6-char session code + QR code, `sb-XXXXXX` PeerJS id, collision retry
+- [x] Live station list + leaderboard ranked by **accepted pages** (quality-gated, not raw taps)
+- [x] Live gallery of accepted pages with thumbnails, per-document grouping
+- [x] Disk writes under one serialized mutex: `images/<docId>/pNNNN_<pageId>.jpg`, `archive.jsonl`, `viewer.html`, `archive-data.js`
+- [x] `ack` only after `createWritable().close()` resolves; `nack` on failure
+- [x] End Session: confirmation, pending-flush guard, summary card, Web Share, next-event link
+- [x] Debug log drawer + copy logs
+
+### Phone (`scan.html`)
+- [x] Camera preview, `autoplay playsinline muted`, rear camera preference, torch off
+- [x] Capture gate at ~5 fps on 160×120: Laplacian sharpness, luminance, glare ratio, stability
+- [x] Auto-capture with cooldown + scene-change re-arm (page-turn detection)
+- [x] Downscale to 2400 px long edge, JPEG 0.86, IndexedDB persist before send
+- [x] 32 KB chunked upload with `bufferedAmount` backpressure, retry, delete only on `ack`
+- [x] Giant "New Document" button (96 px), "Capture now" fallback, mute toggle
+- [x] Wake Lock + `visibilitychange` re-acquire, muted video fallback
+- [x] **Sound cue on accepted capture = "turn the page"** (distinct cue for new document)
+- [x] Haptic pulse on accepted capture (where supported)
+- [x] End-of-session personal impact card + native share
+
+### Verification
+- [x] Headed Chromium: host boots, peer opens, QR renders
+- [x] Headed Chromium: fake-camera phone connects over PeerJS and streams a page
+- [x] Files land on disk via OPFS-shimmed harness; `archive.jsonl` parses
+- [x] Pixel-level: every JPEG has SOI/EOI, decodes, > 8 KB, and `bytes` matches disk
+- [x] Dark + light scheme checked at 390×844 and 1280×860
+- [x] Tap-target floor asserted in the harness (96 px primary, 56 px others)
+- [x] Build + push to `main`, verify the production URL
+- [ ] Real phone on real Wi-Fi (iOS Safari + Android Chrome) — **not yet done**
+- [ ] Host-side duplicate detection for near-identical consecutive pages (see HISTORY bug 3)
+
+---
+
+## Phase 1B — OCR workers, PII gate, multi-portal exports
+
+- [x] OCR wrapper (`assets/ocr.js`): Tesseract.js lazily loaded, shared by Host and Worker
+- [x] Host local OCR queue, one page at a time, idle-scheduled, cancellable
+- [x] Worker laptop page (`worker.html`): join by 6-char code, pull jobs, return text JSON
+- [x] Job lease timeout (60 s) with re-queue on worker loss
+- [x] PII heuristic flagger over OCR text (SSN, DOB, account/routing, medical, "confidential")
+- [x] `reviewCleared` gate: flagged pages block public export until cleared by the organizer
+- [x] Export: multi-page PDF per document + master PDF (`pdf-lib`, lazy)
+- [x] Export: Dublin Core CSV (Internet Archive / Omeka mapping)
+- [ ] Export: open-data AI training format (deferred, schema not agreed)
+- [x] Export: multi-page PDF per document — verified, real files on disk
+- [ ] Verify real Tesseract weights end-to-end (deliberately deferred — 4 MB download + RAM)
+      The plumbing (lazy load, worker lease, fallback to host, PII flagging) is written and
+      wired, but no page has actually been recognised yet. Treat OCR output as unverified.
+
+---
+
+## Phase 2 — Direct cloud push adapters  (not started)
+- [ ] Google Drive `drive.file` scope, decoupled post-session upload queue
+- [ ] OneDrive equivalent
+- [ ] Desktop-sync-folder path documented as the zero-OAuth alternative
+
+## Phase 3 — Multi-target storage redundancy  (not started)
+- [ ] Mirror writes to a second directory handle (external USB)
+- [ ] Independent per-target retry queue with its own ack state
+
+---
+
+## Product follow-ups (not scheduled)
+- [ ] Host-side "Split document here" / "Merge documents" correction UI
+- [ ] `?mode=` deep links for reproducible demo sessions
+- [ ] Wiring a VLM (WebGPU Transformers.js or WebLLM) for title suggestion + PII bounding boxes
+      — see HISTORY 2026-12-01 note on Local-AI-Test-Bench findings
+- [ ] Offline-first PWA shell (service worker) so a venue Wi-Fi drop cannot strand a session

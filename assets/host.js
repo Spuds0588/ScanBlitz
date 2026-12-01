@@ -1,0 +1,873 @@
+/* ScanBlitz — host.js
+   The Host dashboard: setup, session code + QR, live leaderboard, live gallery,
+   disk writes (acked), optional OCR pool, and end-of-session exports. */
+
+import {
+  Logger, wireDrawer, initThemeButton, copyLogs, openPeer, randomCode, BufferSink,
+  uid, fmtBytes, escapeHtml, toast, sleep, allLogs, applyStoredTheme, sendBuffer,
+  isControlFrame,
+} from './core.js';
+import {
+  Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
+  exportPdfs, exportDublinCoreCsv, exportJsonl,
+} from './archive.js';
+import * as ocr from './ocr.js';
+import { cueEnd } from './sound.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+const log = new Logger('HOST');
+const archive = new Archive(log);
+
+/* session state */
+let peer = null;
+let code = null;
+let sessionActive = false;
+let startedAt = null;
+let elapsedTimer = null;
+
+/* conn.peer -> station record */
+const stationsByPeer = new Map();
+/* jobId -> {resolve, reject, timer} for worker-laptop OCR jobs */
+const pendingJobs = new Map();
+/* pageId -> object URL for gallery thumbs */
+const thumbUrls = new Map();
+
+/* ocr */
+const ocrQueue = new Set();
+let ocrRunning = false;
+let ocrEngineState = 'off';   // off | loading | ready | error
+
+/* ------------------------------------------------------------------ *
+ * boot
+ * ------------------------------------------------------------------ */
+boot().catch((e) => {
+  log.error('boot failed', e);
+  toast('ScanBlitz could not start. Open the Logs panel.');
+});
+
+async function boot() {
+  applyStoredTheme();
+  initThemeButton($('#theme-btn'));
+  const drawer = wireDrawer({
+    toggle: $('#logs-btn'),
+    drawer: $('#drawer'),
+    body: $('#drawer-body'),
+    copyBtn: $('#copy-logs'),
+    closeBtn: $('#drawer-close'),
+  });
+  log.attach($('#drawer-body'));
+  $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
+
+  log.info('host boot', navigator.userAgent.slice(0, 60));
+
+  if (!Archive.fsSupported()) {
+    $('#fs-warn').hidden = false;
+    $('#pick-folder').disabled = true;
+    log.warn('File System Access API unavailable');
+  }
+
+  await archive.loadSessionMeta();
+  const restore = await archive.restoreFolder();
+  paintFolder(restore);
+  fillForm();
+  wireSetup();
+
+  if (archive.pages.length) {
+    log.info('resuming with', archive.pages.length, 'indexed pages');
+    paintStats();
+    paintGallery();
+  }
+  updateStartState();
+
+  window.addEventListener('beforeunload', () => {
+    thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+    try {
+      if (peer) peer.destroy();
+    } catch { /* going away anyway */ }
+  });
+  return drawer;
+}
+
+/* ------------------------------------------------------------------ *
+ * setup
+ * ------------------------------------------------------------------ */
+function fillForm() {
+  const c = archive.collection || DEFAULT_COLLECTION;
+  if (c.title && c.title !== DEFAULT_COLLECTION.title) $('#col-title').value = c.title;
+  $('#col-source').value = c.source || '';
+  $('#col-rights').value = c.rights || 'CC0-1.0';
+  $('#col-prefix').value = c.prefix || 'Doc';
+  $('#opt-pii').checked = c.piiEnabled !== false;
+  $('#opt-ocr').checked = !!c.ocrEnabled;
+  $('#col-next').value = c.nextEventUrl || '';
+}
+
+function readForm() {
+  return {
+    title: ($('#col-title').value || '').trim() || DEFAULT_COLLECTION.title,
+    source: ($('#col-source').value || '').trim(),
+    rights: $('#col-rights').value,
+    prefix: (($('#col-prefix').value || 'Doc').trim().replace(/[^A-Za-z0-9_-]/g, '') || 'Doc'),
+    piiEnabled: $('#opt-pii').checked,
+    ocrEnabled: $('#opt-ocr').checked,
+    nextEventUrl: ($('#col-next').value || '').trim(),
+  };
+}
+
+function updateStartState() {
+  const hasTitle = !!($('#col-title').value || '').trim();
+  const ready = archive.writable && hasTitle;
+  $('#start-session').disabled = !ready;
+  $('#start-hint').textContent = !Archive.fsSupported()
+    ? 'This browser cannot write to a folder — use Chrome or Edge on the desktop.'
+    : !archive.writable
+      ? 'Choose a save folder to enable starting.'
+      : !hasTitle
+        ? 'Give the collection a title so the archive is self-describing.'
+        : 'Ready. Share the code with volunteers once the session opens.';
+}
+
+function paintFolder(restore) {
+  if (restore && restore.state === 'granted') {
+    $('#folder-status').textContent = restore.name;
+    $('#folder-status').className = 'pill pill--ok';
+    $('#regrant-folder').hidden = true;
+  } else if (restore && restore.state === 'prompt') {
+    $('#folder-status').textContent = `${restore.name} (needs permission)`;
+    $('#folder-status').className = 'pill pill--warn';
+    $('#regrant-folder').hidden = false;
+  } else {
+    $('#folder-status').textContent = 'Not selected';
+    $('#folder-status').className = 'pill';
+    $('#regrant-folder').hidden = true;
+  }
+}
+
+function wireSetup() {
+  $('#col-title').addEventListener('input', updateStartState);
+  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#col-next']
+    .forEach((sel) => $(sel).addEventListener('change', () => {
+      archive.collection = readForm();
+      archive.saveSessionMeta();
+    }));
+
+  $('#pick-folder').addEventListener('click', async () => {
+    try {
+      const dir = await archive.pickFolder();
+      paintFolder({ state: 'granted', name: dir.name });
+      updateStartState();
+      toast(`Saving to “${dir.name}”`);
+    } catch (e) {
+      if (e && e.name === 'AbortError') { log.info('folder pick cancelled'); return; }
+      log.error('folder pick failed', e);
+      toast('Could not use that folder.');
+    }
+  });
+
+  $('#regrant-folder').addEventListener('click', async () => {
+    const ok = await archive.regrantFolder();
+    if (ok) {
+      paintFolder({ state: 'granted', name: archive.dir.name });
+      updateStartState();
+    } else {
+      paintFolder({ state: 'prompt', name: archive.pendingHandle ? archive.pendingHandle.name : 'folder' });
+      toast('Permission is still needed.');
+    }
+  });
+
+  $('#start-session').addEventListener('click', () => {
+    startSession().catch((e) => {
+      log.error('start failed', e);
+      toast(e && e.message ? e.message : 'Session could not start.');
+    });
+  });
+
+  $('#end-session').addEventListener('click', endSession);
+  $('#copy-link').addEventListener('click', () => copyJoinLink());
+  $('#open-scan').addEventListener('click', () => {
+    window.open(scanUrl(), '_blank', 'noopener');
+  });
+  $('#summary-close').addEventListener('click', () => $('#summary-dialog').close());
+  $('#export-pdf').addEventListener('click', () => runExport('pdf'));
+  $('#export-csv').addEventListener('click', () => runExport('csv'));
+  $('#export-jsonl').addEventListener('click', () => runExport('jsonl'));
+  $('#share-btn').addEventListener('click', shareImpact);
+}
+
+/* ------------------------------------------------------------------ *
+ * session
+ * ------------------------------------------------------------------ */
+function scanUrl() {
+  const u = new URL('scan.html', location.href);
+  if (code) u.searchParams.set('host', code);
+  return u.toString();
+}
+
+async function copyJoinLink() {
+  const u = scanUrl();
+  try {
+    await navigator.clipboard.writeText(u);
+    toast('Link copied');
+  } catch {
+    toast(u, 6000);
+  }
+}
+
+function renderQr(url) {
+  const box = $('#qr-box');
+  box.textContent = '';
+  const qrLib = window.qrcode;
+  if (typeof qrLib !== 'function') {
+    log.warn('qr library unavailable; showing link only');
+    return;
+  }
+  try {
+    const qr = qrLib(0, 'M');
+    qr.addData(url);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 1 });
+  } catch (e) {
+    log.warn('qr render failed', e);
+  }
+}
+
+async function startSession() {
+  archive.collection = readForm();
+  if (!archive.writable) throw new Error('Choose a save folder first.');
+  await archive.saveSessionMeta();
+
+  $('#start-session').disabled = true;
+  $('#start-session').textContent = 'Opening session…';
+
+  const res = await openPeer({ code: randomCode(), log });
+  peer = res.peer;
+  code = res.code;
+
+  peer.on('connection', onConnection);
+  peer.on('disconnected', () => {
+    log.warn('peer signalling disconnected, retrying');
+    try { peer.reconnect(); } catch { /* destroyed */ }
+  });
+  peer.on('error', (e) => log.error('peer error', e && e.type ? e.type : e));
+
+  sessionActive = true;
+  startedAt = Date.now();
+
+  $('#setup').hidden = true;
+  $('#live').hidden = false;
+  $('#end-session').hidden = false;
+  const pill = $('#code-pill');
+  pill.hidden = false;
+  $('#code-pill-text').textContent = code;
+  $('#join-code').textContent = code;
+  $('#join-url').textContent = scanUrl();
+  renderQr(scanUrl());
+
+  paintStats();
+  paintGallery();
+  paintLeaderboard();
+  startElapsed();
+
+  if (archive.collection.ocrEnabled) {
+    ocrEngineState = 'loading';
+    paintOcrLine();
+    ocr.init(log).then(() => {
+      ocrEngineState = 'ready';
+      paintOcrLine();
+      pumpOcr();
+    }).catch(() => {
+      ocrEngineState = 'error';
+      paintOcrLine();
+    });
+  }
+
+  log.ok('session live', 'code', code);
+}
+
+function startElapsed() {
+  clearInterval(elapsedTimer);
+  const tick = () => {
+    if (!startedAt) return;
+    const s = Math.floor((Date.now() - startedAt) / 1000);
+    const m = Math.floor(s / 60);
+    $('#elapsed-pill').textContent = `${m}:${String(s % 60).padStart(2, '0')}`;
+  };
+  tick();
+  elapsedTimer = setInterval(tick, 5000);
+}
+
+/* ------------------------------------------------------------------ *
+ * peer connections
+ * ------------------------------------------------------------------ */
+function stationFor(conn) {
+  let st = stationsByPeer.get(conn.peer);
+  if (!st) {
+    st = {
+      id: `st-${stationsByPeer.size + 1}`,
+      peerId: conn.peer,
+      conn,
+      name: null,
+      role: 'phone',
+      docId: null,
+      seq: 0,
+      pages: 0,
+      pending: 0,
+      state: 'live',
+      connectedAt: Date.now(),
+      lastSeen: Date.now(),
+    };
+    stationsByPeer.set(conn.peer, st);
+  }
+  st.conn = conn;
+  st.state = 'live';
+  st.lastSeen = Date.now();
+  return st;
+}
+
+function onConnection(conn) {
+  const sink = new BufferSink(log);
+  conn._sink = sink;
+  log.info('incoming connection', conn.peer);
+
+  conn.on('open', () => {
+    log.ok('peer open', conn.peer);
+  });
+
+  conn.on('data', (data) => {
+    try {
+      /* Binary transfers go through the sink; only control frames touch the switch. */
+      sink.push(data, (meta, buffer) => {
+        if (meta.kind === 'page') {
+          commitPage(conn, meta, buffer).catch((e) => log.error('commit failed', e));
+        }
+      });
+      if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') {
+        handleData(conn, data);
+      }
+    } catch (e) {
+      log.error('message handling failed', e);
+    }
+  });
+
+  conn.on('close', () => {
+    const st = stationsByPeer.get(conn.peer);
+    if (st) {
+      st.state = 'left';
+      st.pending = 0;
+      log.info('peer left', st.name || conn.peer);
+      paintLeaderboard();
+    }
+    sink.pending.clear();
+    [...pendingJobs.entries()].forEach(([jobId, j]) => {
+      if (j.workerPeer === conn.peer) {
+        clearTimeout(j.timer);
+        pendingJobs.delete(jobId);
+        j.reject(new Error('worker disconnected'));
+      }
+    });
+  });
+
+  conn.on('error', (e) => log.error('peer error', conn.peer, e && e.message ? e.message : e));
+}
+
+function handleData(conn, data) {
+  if (!data || typeof data !== 'object') return;
+
+  const st = stationFor(conn);
+  st.lastSeen = Date.now();
+
+  switch (data.t) {
+    case 'hello': {
+      st.role = data.role === 'worker' ? 'worker' : 'phone';
+      st.name = data.name || assignedName(st);
+      if (st.role === 'worker') {
+        log.ok('worker laptop joined', st.name);
+        conn.send({ t: 'welcome', stationId: st.id, name: st.name, role: 'worker' });
+        paintLeaderboard();
+        break;
+      }
+      st.docId = mintDocId(data.resumeDocId);
+      st.seq = 0;
+      conn.send({
+        t: 'welcome',
+        stationId: st.id,
+        name: st.name,
+        role: 'phone',
+        docId: st.docId,
+        seq: 0,
+        ocrEnabled: !!archive.collection.ocrEnabled,
+        piiEnabled: !!archive.collection.piiEnabled,
+        collectionTitle: archive.collection.title,
+        nextEventUrl: archive.collection.nextEventUrl || '',
+      });
+      log.ok('phone joined', st.name, 'as', st.id, '->', st.docId);
+      paintLeaderboard();
+      break;
+    }
+
+    case 'new-doc': {
+      st.docId = mintDocId(null);
+      st.seq = 0;
+      conn.send({ t: 'doc', docId: st.docId, seq: 0 });
+      log.info('document minted', st.docId, 'for', st.name);
+      paintStats();
+      break;
+    }
+
+    case 'queue': {
+      st.pending = Number(data.pending) || 0;
+      paintLeaderboard();
+      break;
+    }
+
+    case 'bye': {
+      st.state = 'left';
+      log.info('volunteer finished', st.name, st.pages, 'pages');
+      paintLeaderboard();
+      break;
+    }
+
+    case 'result': {
+      const job = pendingJobs.get(data.jobId);
+      if (!job) { log.warn('result for unknown job', data.jobId); break; }
+      clearTimeout(job.timer);
+      pendingJobs.delete(data.jobId);
+      job.resolve({
+        text: String(data.text || ''),
+        confidence: Number(data.confidence) || 0,
+        lines: Array.isArray(data.lines) ? data.lines : [],
+      });
+      break;
+    }
+
+    case 'ping':
+      conn.send({ t: 'pong', at: data.at });
+      break;
+
+    default:
+      log.debug('unhandled message', data.t);
+  }
+}
+
+function assignedName(st) {
+  const n = st.id.replace('st-', '');
+  return `Volunteer-${String(n).padStart(2, '0')}`;
+}
+
+function mintDocId(resume) {
+  if (resume && typeof resume === 'string' && archive.pages.some((p) => p.docId === resume)) {
+    return resume;
+  }
+  return archive.nextDocId();
+}
+
+/* ------------------------------------------------------------------ *
+ * page commit — ack only after the bytes are on disk
+ * ------------------------------------------------------------------ */
+async function commitPage(conn, meta, buffer) {
+  const st = stationsByPeer.get(conn.peer) || stationFor(conn);
+  const pageId = meta.id;
+  const blob = new Blob([buffer], { type: 'image/jpeg' });
+
+  try {
+    const thumb = await makeThumb(blob).catch(() => null);
+    const seq = typeof meta.seq === 'number' ? meta.seq : st.seq + 1;
+    const rec = await archive.addPage({
+      pageId,
+      docId: meta.docId || st.docId || archive.nextDocId(),
+      seq,
+      blob,
+      thumb,
+      stationId: st.id,
+      volunteerName: st.name || assignedName(st),
+      capturedAt: meta.capturedAt,
+      quality: meta.quality || null,
+    });
+
+    st.seq = Math.max(st.seq, rec.seq);
+    st.pages++;
+    st.lastSeen = Date.now();
+    st.pending = Math.max(0, st.pending - 1);
+
+    /* The ack means "safely on disk". The phone keeps its copy until it sees this. */
+    conn.send({ t: 'ack', pageId, docId: rec.docId, seq: rec.seq, path: rec.relativePath });
+
+    if (thumb) {
+      rec._thumb = thumb;
+      thumbUrls.set(rec.pageId, URL.createObjectURL(thumb));
+    }
+    paintStats();
+    paintGallery();
+    paintLeaderboard();
+
+    if (archive.collection.ocrEnabled) enqueueOcr(rec.pageId);
+  } catch (e) {
+    log.error('page write failed', pageId, e);
+    try {
+      conn.send({ t: 'nack', pageId, reason: String((e && e.message) || e) });
+    } catch { /* peer gone; phone keeps its IndexedDB copy */ }
+    toast('A page failed to save. It stays queued on the phone.');
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * ocr
+ * ------------------------------------------------------------------ */
+function enqueueOcr(pageId) {
+  ocrQueue.add(pageId);
+  paintOcrLine();
+  pumpOcr();
+}
+
+function liveWorker() {
+  for (const st of stationsByPeer.values()) {
+    if (st.role === 'worker' && st.conn && st.conn.open && st.state === 'live') return st;
+  }
+  return null;
+}
+
+function paintOcrLine() {
+  const el = $('#ocr-line');
+  if (!el) return;
+  if (!archive.collection.ocrEnabled) {
+    el.textContent = 'Text recognition is off for this session.';
+    return;
+  }
+  const st = { off: 'off', loading: 'loading engine…', ready: 'ready', error: 'engine failed to load' }[ocrEngineState];
+  const worker = liveWorker();
+  const pending = ocrQueue.size + (ocrRunning ? 1 : 0);
+  el.textContent = `Text recognition: ${st} · ${pending} queued${worker ? ` · 1 extra laptop (${worker.name})` : ''}`;
+}
+
+async function pumpOcr() {
+  if (ocrRunning || !ocrQueue.size || !archive.collection.ocrEnabled) return;
+  ocrRunning = true;
+  paintOcrLine();
+
+  while (ocrQueue.size) {
+    const pageId = ocrQueue.values().next().value;
+    ocrQueue.delete(pageId);
+    const rec = archive.pages.find((p) => p.pageId === pageId);
+    if (!rec) continue;
+
+    let res = null;
+    try {
+      const worker = liveWorker();
+      if (worker) {
+        try {
+          res = await runOnWorker(worker, rec);
+        } catch (e) {
+          log.warn('worker job failed, falling back to host', e && e.message);
+          res = await runLocally(rec);
+        }
+      } else {
+        res = await runLocally(rec);
+      }
+    } catch (e) {
+      log.warn('ocr failed', pageId, e && e.message ? e.message : e);
+      await archive.updatePage(pageId, { ocrStatus: 'error' });
+      res = null;
+    }
+
+    if (res) {
+      const flags = archive.collection.piiEnabled ? ocr.findPII(res.text) : [];
+      await archive.updatePage(pageId, {
+        ocrText: res.text,
+        ocrStatus: 'done',
+        piiFlags: flags,
+        reviewCleared: flags.length === 0,
+      });
+      paintStats();
+      paintGallery();
+      if (flags.length) log.info('page flagged for review', pageId, flags.map((f) => f.id).join(','));
+    }
+    paintOcrLine();
+    await sleep(40);
+  }
+
+  ocrRunning = false;
+  paintOcrLine();
+}
+
+async function runLocally(rec) {
+  if (ocrEngineState === 'error') throw new Error('ocr engine unavailable');
+  if (ocrEngineState !== 'ready') {
+    ocrEngineState = 'loading';
+    paintOcrLine();
+    await ocr.init(log);
+    ocrEngineState = 'ready';
+  }
+  const blob = await pageBlob(archive, rec);
+  if (!blob) throw new Error('page file not found on disk');
+  return await ocr.recognize(blob, log);
+}
+
+async function runOnWorker(workerStation, rec) {
+  const blob = await pageBlob(archive, rec);
+  if (!blob) throw new Error('page file not found on disk');
+  const buf = await blobToArrayBuffer(blob);
+  const jobId = `${rec.pageId}-${uid(4)}`;
+
+  const job = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingJobs.delete(jobId);
+      reject(new Error('worker lease expired'));
+    }, 60000);
+    pendingJobs.set(jobId, { resolve, reject, timer, workerPeer: workerStation.peerId });
+  });
+
+  const { sendBuffer } = await import('./core.js');
+  await sendBuffer(workerStation.conn, buf, {
+    id: jobId, kind: 'ocr', jobId, pageId: rec.pageId, docId: rec.docId, seq: rec.seq,
+  });
+  log.debug('ocr job dispatched', jobId, '->', workerStation.name);
+  return job;
+}
+
+/* ------------------------------------------------------------------ *
+ * paint
+ * ------------------------------------------------------------------ */
+function docCount() {
+  return new Set(archive.pages.map((p) => p.docId)).size;
+}
+
+function flaggedCount() {
+  return archive.pages.filter((p) => (p.piiFlags || []).length > 0 && !p.reviewCleared).length;
+}
+
+function paintStats() {
+  if ($('#stat-pages')) {
+    $('#stat-pages').textContent = archive.pages.length;
+    $('#stat-docs').textContent = docCount();
+    $('#stat-vols').textContent = new Set(archive.pages.map((p) => p.stationId)).size;
+    $('#stat-flagged').textContent = flaggedCount();
+  }
+}
+
+function paintLeaderboard() {
+  const box = $('#leaderboard');
+  if (!box) return;
+  const rows = [...stationsByPeer.values()]
+    .filter((s) => s.role === 'phone')
+    .sort((a, b) => b.pages - a.pages || a.name.localeCompare(b.name));
+
+  if (!rows.length) {
+    box.innerHTML = '<p class="small dimmer">No volunteers yet. Share the code.</p>';
+    return;
+  }
+
+  box.innerHTML = rows.map((s, i) => {
+    const state = s.state === 'live'
+      ? (s.pending > 0 ? `<span class="pill pill--warn">${s.pending} sending</span>` : '<span class="pill pill--ok">live</span>')
+      : '<span class="pill">left</span>';
+    return `<div class="lb-row">
+      <span class="lb-rank num">${i + 1}</span>
+      <span>
+        <div class="lb-name">${escapeHtml(s.name || 'Volunteer')}</div>
+        <div class="lb-meta">${escapeHtml(s.docId || '—')}</div>
+      </span>
+      <span class="row" style="gap:8px">
+        <span class="lb-rank num">${s.pages}</span>
+        ${state}
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function paintGallery() {
+  const box = $('#gallery');
+  if (!box) return;
+  const empty = $('#gallery-empty');
+  const count = $('#gallery-count');
+
+  if (!archive.pages.length) {
+    box.innerHTML = '';
+    if (empty) empty.hidden = false;
+    if (count) count.textContent = '';
+    return;
+  }
+  if (empty) empty.hidden = true;
+  if (count) count.textContent = `${archive.pages.length} saved · ${fmtBytes(archive.pages.reduce((a, p) => a + (p.bytes || 0), 0))}`;
+
+  const byDoc = new Map();
+  for (const p of archive.pages) {
+    if (!byDoc.has(p.docId)) byDoc.set(p.docId, []);
+    byDoc.get(p.docId).push(p);
+  }
+
+  /* newest document first, and never render an unbounded DOM */
+  const docs = [...byDoc.keys()].reverse().slice(0, 8);
+  const html = docs.map((docId) => {
+    const pages = byDoc.get(docId).slice(-48);
+    const cells = pages.map((p) => {
+      const url = thumbUrls.get(p.pageId);
+      const flagged = (p.piiFlags || []).length > 0 && !p.reviewCleared;
+      const img = url
+        ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
+        : '<div style="height:100%;display:grid;place-items:center;color:var(--ink-3);font-size:.75rem">saved</div>';
+      return `<figure class="thumb${flagged ? ' thumb--pii' : ''}" style="margin:0">
+        ${flagged ? '<span class="thumb__flag">review</span>' : ''}
+        ${img}
+        <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
+      </figure>`;
+    }).join('');
+    const total = byDoc.get(docId).length;
+    return `<div class="docgroup">
+      <div class="docgroup__head">
+        <strong class="mono">${escapeHtml(docId)}</strong>
+        <span class="small dimmer">${total} page${total === 1 ? '' : 's'}</span>
+      </div>
+      <div class="gallery">${cells}</div>
+    </div>`;
+  }).join('');
+
+  box.innerHTML = html;
+}
+
+/* ------------------------------------------------------------------ *
+ * confirm dialog
+ * ------------------------------------------------------------------ */
+function askConfirm({ title, body, confirmLabel = 'Continue' }) {
+  const dlg = $('#confirm-dialog');
+  $('#confirm-title').textContent = title;
+  $('#confirm-body').textContent = body;
+  const yes = $('#confirm-yes');
+  const no = $('#confirm-no');
+  yes.textContent = confirmLabel;
+
+  return new Promise((resolve) => {
+    const done = (v) => {
+      yes.removeEventListener('click', onYes);
+      no.removeEventListener('click', onNo);
+      dlg.removeEventListener('cancel', onNo);
+      if (dlg.open) dlg.close();
+      resolve(v);
+    };
+    const onYes = () => done(true);
+    const onNo = () => done(false);
+    yes.addEventListener('click', onYes);
+    no.addEventListener('click', onNo);
+    dlg.addEventListener('cancel', onNo);
+    dlg.showModal();
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * end session
+ * ------------------------------------------------------------------ */
+async function endSession() {
+  const pending = [...stationsByPeer.values()].reduce((a, s) => a + (s.pending || 0), 0);
+
+  const ok = await askConfirm({
+    title: 'End this session?',
+    body: pending > 0
+      ? `${pending} page${pending === 1 ? '' : 's'} are still uploading from phones. Ending now leaves them queued on those phones — they can rejoin the same session later.`
+      : 'Phones will be disconnected. Pages already saved stay in your folder.',
+    confirmLabel: pending > 0 ? 'End anyway' : 'End session',
+  });
+  if (!ok) return;
+
+  sessionActive = false;
+  clearInterval(elapsedTimer);
+  try { if (peer) peer.destroy(); } catch { /* already gone */ }
+  peer = null;
+  cueEnd();
+
+  log.ok('session ended after', archive.pages.length, 'pages');
+  showSummary();
+}
+
+function showSummary() {
+  const pages = archive.pages.length;
+  const docs = docCount();
+  const vols = new Set(archive.pages.map((p) => p.stationId)).size;
+  const secs = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+  const mins = Math.max(1, Math.round(secs / 60));
+  const flagged = flaggedCount();
+
+  $('#summary-h').textContent = pages
+    ? `${pages} page${pages === 1 ? '' : 's'} safely on disk`
+    : 'No pages were captured';
+
+  $('#summary-body').innerHTML = `
+    <div class="statgrid">
+      <div class="stat"><span class="stat__v num">${pages}</span><span class="stat__l">Pages</span></div>
+      <div class="stat"><span class="stat__v num">${docs}</span><span class="stat__l">Documents</span></div>
+      <div class="stat"><span class="stat__v num">${vols}</span><span class="stat__l">Volunteers</span></div>
+      <div class="stat"><span class="stat__v num">${mins}</span><span class="stat__l">Minutes</span></div>
+    </div>
+    <p class="small muted" style="margin-top:14px">
+      Written to <strong>${escapeHtml(archive.dir ? archive.dir.name : 'downloads')}</strong>:
+      <code>images/</code>, <code>archive.jsonl</code>, <code>archive-data.js</code>, <code>viewer.html</code>.
+      Open <code>viewer.html</code> directly — no server needed.
+    </p>`;
+
+  const note = $('#export-note');
+  if (flagged) {
+    note.hidden = false;
+    note.textContent = `${flagged} page${flagged === 1 ? '' : 's'} still need review, so the Dublin Core CSV leaves them out. Clear them in the archive before publishing.`;
+  } else {
+    note.hidden = true;
+  }
+
+  $('#summary-dialog').showModal();
+}
+
+async function shareImpact() {
+  const pages = archive.pages.length;
+  const docs = docCount();
+  const text = `I just digitized ${pages} historical page${pages === 1 ? '' : 's'} across ${docs} document${docs === 1 ? '' : 's'} with ScanBlitz!`;
+  const url = archive.collection.nextEventUrl || location.href;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'ScanBlitz', text, url });
+      return;
+    }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast('Copied — paste it anywhere');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast(text, 5000);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * exports
+ * ------------------------------------------------------------------ */
+async function runExport(kind) {
+  const btns = { pdf: $('#export-pdf'), csv: $('#export-csv'), jsonl: $('#export-jsonl') };
+  const btn = btns[kind];
+  const original = btn.textContent;
+  btn.disabled = true;
+
+  try {
+    if (!archive.pages.length) { toast('Nothing to export yet'); return; }
+
+    if (kind === 'pdf') {
+      btn.textContent = 'Building PDFs…';
+      const { files, skipped } = await exportPdfs(archive, log, (p) => {
+        btn.textContent = `Building PDFs… ${Math.round(p * 100)}%`;
+      });
+      toast(`Wrote ${files} PDF${files === 1 ? '' : 's'}${skipped ? `, skipped ${skipped} page(s)` : ''}`);
+    } else if (kind === 'csv') {
+      btn.textContent = 'Writing CSV…';
+      const publishedOnly = flaggedCount() > 0;
+      await exportDublinCoreCsv(archive, log, { publicOnly: publishedOnly });
+      toast(publishedOnly ? 'CSV written (flagged pages excluded)' : 'Dublin Core CSV written');
+    } else {
+      btn.textContent = 'Writing…';
+      await exportJsonl(archive, log);
+      toast('archive.jsonl written');
+    }
+  } catch (e) {
+    log.error('export failed', kind, e);
+    toast('Export failed — see Logs.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+
+/* expose a couple of handles for the headed test harness */
+window.__SB = { archive, log, stationsByPeer, logs: allLogs };

@@ -1,0 +1,138 @@
+/* ScanBlitz — ocr.js
+   Lazy OCR wrapper around Tesseract.js, shared by the Host (local queue) and the
+   Worker laptop page (P2P jobs).
+
+   Design notes, borrowed from how Local-AI-Test-Bench loads its inference runtimes:
+     - the CDN import promise is cached, so a second `init()` never double-loads;
+     - capability is probed and *reported*, never assumed;
+     - weights are 4+ MB, so nothing loads until the organizer turns OCR on.
+*/
+
+const CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+
+let libPromise = null;
+let workerPromise = null;
+let worker = null;
+let lang = 'eng';
+
+function loadLib() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (libPromise) return libPromise;
+  libPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = CDN;
+    s.async = true;
+    s.onload = () => (window.Tesseract
+      ? resolve(window.Tesseract)
+      : reject(new Error('Tesseract loaded but window.Tesseract missing')));
+    s.onerror = () => reject(new Error('Could not load the OCR engine from the CDN'));
+    document.head.appendChild(s);
+  });
+  return libPromise;
+}
+
+/** What this browser can actually do. Reported in the UI, not hidden. */
+export function capabilities() {
+  return {
+    webgpu: !!navigator.gpu,
+    cores: navigator.hardwareConcurrency || null,
+    memoryGB: navigator.deviceMemory || null,
+    tesseractLibLoaded: !!window.Tesseract,
+  };
+}
+
+/**
+ * @param {string} langCode e.g. 'eng'
+ * @param {(p:number, msg:string)=>void} [onProgress]
+ */
+export async function init(log = null, langCode = 'eng', onProgress = null) {
+  lang = langCode || 'eng';
+  if (worker) return worker;
+  if (workerPromise) return workerPromise;
+
+  workerPromise = (async () => {
+    const T = await loadLib();
+    if (log) log.info('ocr engine loaded, language', lang);
+    const w = await T.createWorker(lang, 1, {
+      logger: (m) => {
+        if (onProgress && typeof m.progress === 'number') onProgress(m.progress, m.status || '');
+        if (log && m.status === 'loading language traineddata') log.debug('ocr weights', Math.round((m.progress || 0) * 100) + '%');
+      },
+    });
+    worker = w;
+    workerPromise = null;
+    if (log) log.ok('ocr worker ready');
+    return w;
+  })().catch((e) => {
+    workerPromise = null;
+    if (log) log.error('ocr init failed', e);
+    throw e;
+  });
+
+  return workerPromise;
+}
+
+/**
+ * Run OCR on an image (Blob/File/ImageBitmap/canvas data URL).
+ * @returns {Promise<{text:string, confidence:number, lines:string[]}>}
+ */
+export async function recognize(image, log = null) {
+  const w = await init(log, lang);
+  const { data } = await w.recognize(image);
+  const text = (data.text || '').replace(/\r/g, '').trim();
+  const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+  const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
+  if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
+  return { text, confidence, lines };
+}
+
+export async function dispose() {
+  if (worker) {
+    try { await worker.terminate(); } catch { /* already gone */ }
+    worker = null;
+  }
+  workerPromise = null;
+}
+
+/* ------------------------------------------------------------------ *
+ * PII heuristics — conservative, explainable, never the final word.
+ * The organizer clears flagged pages by hand; this only narrows the pile.
+ * ------------------------------------------------------------------ */
+const PII_RULES = [
+  { id: 'ssn', label: 'Possible US SSN', re: /\b\d{3}-\d{2}-\d{4}\b/ },
+  { id: 'dob', label: 'Possible date of birth', re: /\b(?:dob|date of birth|born)\b[^\n]{0,24}\d{1,4}[/.-]\d{1,2}[/.-]\d{1,8}/i },
+  { id: 'acct', label: 'Possible account number', re: /\b(?:account|acct|a\/c)\s*(?:no\.?|number|#)?\s*[:#]?\s*[\d-]{6,20}\b/i },
+  { id: 'routing', label: 'Possible routing number', re: /\b(?:routing|aba)\b[^\n]{0,20}\b\d{9}\b/i },
+  { id: 'medical', label: 'Possible medical record', re: /\b(?:diagnos\w*|patient|prescri\w*|mrn|hipaa)\b/i },
+  { id: 'confidential', label: 'Marked confidential', re: /\b(?:confidential|sealed|restricted|do not publish|social security)\b/i },
+  { id: 'cardnum', label: 'Possible payment card', re: /\b(?:\d[ -]*?){13,16}\b/ },
+];
+
+/**
+ * @param {string} text
+ * @returns {{id:string,label:string,excerpt:string}[]}
+ */
+export function findPII(text) {
+  if (!text) return [];
+  const out = [];
+  for (const rule of PII_RULES) {
+    const m = rule.re.exec(text);
+    if (m) {
+      const at = Math.max(0, m.index - 22);
+      out.push({
+        id: rule.id,
+        label: rule.label,
+        excerpt: (at > 0 ? '…' : '') + text.slice(at, m.index + m[0].length + 22).replace(/\s+/g, ' ').trim(),
+      });
+    }
+  }
+  return out;
+}
+
+/** Cheap page-type guess, used only to prefill a title the organizer can overwrite. */
+export function suggestTitle(text) {
+  if (!text) return '';
+  const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+  const head = lines.slice(0, 6).find((l) => l.length >= 4 && l.length <= 80 && /[A-Za-z]{3}/.test(l));
+  return head ? head.replace(/\s{2,}/g, ' ') : '';
+}

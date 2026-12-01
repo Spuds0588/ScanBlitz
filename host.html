@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — Host</title>
+<meta name="description" content="Host a ScanBlitz session: turn a room of volunteer phones into a document digitization pipeline.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+<script type="module" src="assets/host.js"></script>
+<style>
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand a { color: inherit; text-decoration: none; }
+  .brand__mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--accent-bg);
+    display: grid; place-items: center; color: var(--accent-ink); font-size: 0.9rem; font-weight: 800;
+  }
+  .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 940px) { .layout { grid-template-columns: 1fr; } }
+
+  .join { text-align: center; }
+  .join__code {
+    font-family: var(--mono);
+    font-size: 2.1rem; font-weight: 700; letter-spacing: 0.14em;
+    margin: 6px 0 2px;
+  }
+  #qr-box { display: grid; place-items: center; padding: 10px; background: #fff; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+  #qr-box svg { width: 100%; height: auto; max-width: 208px; }
+
+  .lb-row { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .lb-row:last-child { border-bottom: 0; }
+  .lb-rank { font-variant-numeric: tabular-nums; color: var(--ink-3); font-weight: 700; font-size: 0.85rem; }
+  .lb-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-meta { font-size: 0.76rem; color: var(--ink-3); }
+
+  .thumb__flag {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 3px 6px; font-size: 0.66rem; font-weight: 700;
+    background: var(--warn-bg); color: var(--warn);
+  }
+  .docgroup { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--surface); }
+  .docgroup + .docgroup { margin-top: 12px; }
+  .docgroup__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+
+  #summary-body .statgrid { margin-bottom: 6px; }
+  .ocr-line { font-size: 0.8rem; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__mark" aria-hidden="true">SB</span>
+    <a href="./">ScanBlitz</a>
+  </div>
+  <span id="code-pill" class="pill pill--live" hidden>
+    <span class="dot" aria-hidden="true"></span><span id="code-pill-text">———</span>
+  </span>
+  <span class="grow"></span>
+  <button class="btn btn--quiet btn--icon" id="theme-btn" type="button" aria-label="Colour scheme">Auto</button>
+  <button class="btn btn--quiet" id="logs-btn" type="button" aria-expanded="false" aria-controls="drawer">Logs</button>
+  <button class="btn btn--danger" id="end-session" type="button" hidden>End session</button>
+</header>
+
+<main class="wrap">
+
+  <!-- ---------------------------------------------------------------- setup -->
+  <section id="setup" aria-labelledby="setup-h">
+    <div class="stack-l">
+      <div>
+        <p class="eyebrow">Host setup</p>
+        <h1 id="setup-h">Start a scanning session</h1>
+        <p class="muted" style="margin-top:6px;max-width:62ch">
+          Phones scan a code, then hand pages to this laptop over a direct peer-to-peer link and
+          straight onto local disk. Nothing is uploaded to a server.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="stack">
+          <div class="field">
+            <label for="col-title">Collection title</label>
+            <input id="col-title" type="text" autocomplete="off" placeholder="County Probate 1924" required>
+          </div>
+
+          <div class="row" style="gap:14px;align-items:flex-start">
+            <div class="field grow">
+              <label for="col-source">Source / institution</label>
+              <input id="col-source" type="text" autocomplete="off" placeholder="Travis County Archives">
+            </div>
+            <div class="field" style="flex:0 0 190px">
+              <label for="col-rights">Rights</label>
+              <select id="col-rights">
+                <option value="CC0-1.0">CC0 1.0 (public domain)</option>
+                <option value="CC-BY-4.0">CC BY 4.0</option>
+                <option value="CC-BY-SA-4.0">CC BY-SA 4.0</option>
+                <option value="No known copyright">No known copyright</option>
+                <option value="In copyright - not published">In copyright – not published</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="max-width:220px">
+            <label for="col-prefix">Document ID prefix</label>
+            <input id="col-prefix" type="text" autocomplete="off" value="Doc" maxlength="16">
+          </div>
+
+          <hr class="divider">
+
+          <label class="switch">
+            <span class="switch__text">
+              <span><strong>Flag sensitive pages</strong></span>
+              <span class="small muted">Pages whose OCR text looks like it contains personal data are held back from public export until you clear them.</span>
+            </span>
+            <input type="checkbox" id="opt-pii" checked>
+            <span class="switch__track" aria-hidden="true"></span>
+          </label>
+
+          <label class="switch">
+            <span class="switch__text">
+              <span><strong>Read text in the browser (OCR)</strong></span>
+              <span class="small muted">Downloads a ~4&nbsp;MB text-recognition engine the first time. Slower on the Host laptop; extra worker laptops share the load.</span>
+            </span>
+            <input type="checkbox" id="opt-ocr">
+            <span class="switch__track" aria-hidden="true"></span>
+          </label>
+
+          <div class="field">
+            <label for="col-next">Next event / sign-up link <span class="dimmer">(optional, shown to volunteers at the end)</span></label>
+            <input id="col-next" type="url" autocomplete="off" placeholder="https://example.org/next-scan-day">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stack">
+          <div class="row row--between">
+            <div>
+              <h2>Save folder</h2>
+              <p class="small muted" style="margin-top:4px">Pages, <code>archive.jsonl</code> and a browser-free <code>viewer.html</code> are written here.</p>
+            </div>
+            <span class="pill" id="folder-status">Not selected</span>
+          </div>
+          <div class="row">
+            <button class="btn btn--primary" id="pick-folder" type="button">Choose folder…</button>
+            <button class="btn btn--quiet" id="regrant-folder" type="button" hidden>Re-allow folder</button>
+          </div>
+          <p class="small" id="fs-warn" hidden style="color:var(--warn)">
+            This browser cannot write to a folder. Use Chrome or Edge on the desktop for the Host.
+            Captures would have nowhere to land.
+          </p>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn btn--primary btn--xl" id="start-session" type="button" disabled>Start session</button>
+      </div>
+      <p class="small dimmer" id="start-hint">Choose a save folder to enable starting.</p>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------------------- live -->
+  <section id="live" hidden>
+    <div class="layout">
+
+      <div class="stack">
+        <div class="card join">
+          <p class="eyebrow">Join this session</p>
+          <div class="join__code" id="join-code">——————</div>
+          <p class="small muted">Scan, or open the link and type the code.</p>
+          <div id="qr-box" aria-hidden="true"></div>
+          <div class="row" style="margin-top:12px;gap:8px">
+            <button class="btn grow" id="copy-link" type="button">Copy link</button>
+            <button class="btn grow" id="open-scan" type="button">Open scanner</button>
+          </div>
+          <p class="mono small dimmer" id="join-url" style="margin-top:10px;overflow-wrap:anywhere"></p>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><h2>Session</h2><span class="pill" id="elapsed-pill">0:00</span></div>
+          <div class="statgrid">
+            <div class="stat"><span class="stat__v num" id="stat-pages">0</span><span class="stat__l">Pages</span></div>
+            <div class="stat"><span class="stat__v num" id="stat-docs">0</span><span class="stat__l">Documents</span></div>
+            <div class="stat"><span class="stat__v num" id="stat-vols">0</span><span class="stat__l">Volunteers</span></div>
+            <div class="stat"><span class="stat__v num" id="stat-flagged">0</span><span class="stat__l">To review</span></div>
+          </div>
+          <p class="small dimmer" id="ocr-line" style="margin-top:12px"></p>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><h2>Leaderboard</h2><span class="small dimmer">accepted pages</span></div>
+          <div id="leaderboard"><p class="small dimmer">No volunteers yet. Share the code.</p></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card__head">
+            <h2>Incoming pages</h2>
+            <span class="small dimmer" id="gallery-count"></span>
+          </div>
+          <div id="gallery" class="stack"></div>
+          <p class="small dimmer" id="gallery-empty">Accepted pages appear here the moment they hit disk.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- ------------------------------------------------------------- debug drawer -->
+<div class="drawer" id="drawer" data-open="0" role="region" aria-label="Debug log">
+  <div class="drawer__head">
+    <strong class="small">Debug log</strong>
+    <span class="grow"></span>
+    <button class="btn btn--quiet small" id="copy-logs" type="button">Copy logs</button>
+    <button class="btn btn--quiet btn--icon" id="drawer-close" type="button" aria-label="Close log">✕</button>
+  </div>
+  <div class="drawer__body" id="drawer-body"></div>
+</div>
+
+<!-- ------------------------------------------------------------- confirm dialog -->
+<dialog id="confirm-dialog">
+  <div class="card">
+    <h2 id="confirm-title">Are you sure?</h2>
+    <p id="confirm-body" class="muted" style="margin-top:8px"></p>
+    <div class="row row--end" style="margin-top:20px">
+      <button class="btn btn--quiet" id="confirm-no" type="button">Cancel</button>
+      <button class="btn btn--primary" id="confirm-yes" type="button">Continue</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- summary dialog -->
+<dialog id="summary-dialog">
+  <div class="card">
+    <p class="eyebrow">Session complete</p>
+    <h2 id="summary-h" style="margin-top:4px">All pages saved</h2>
+    <div id="summary-body" style="margin-top:16px"></div>
+
+    <hr class="divider" style="margin:18px 0">
+
+    <p class="small muted">Exports are written into your save folder, alongside the pages.</p>
+    <div class="stack-s" style="margin-top:10px">
+      <button class="btn btn--primary" id="export-pdf" type="button">Multi-page PDFs (one per document)</button>
+      <button class="btn" id="export-csv" type="button">Dublin Core CSV (Internet Archive / Omeka)</button>
+      <button class="btn" id="export-jsonl" type="button">archive.jsonl</button>
+    </div>
+    <p class="small" id="export-note" style="margin-top:10px;color:var(--warn)" hidden></p>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn grow" id="share-btn" type="button">Share your impact</button>
+      <button class="btn grow btn--quiet" id="summary-close" type="button">Done</button>
+    </div>
+  </div>
+</dialog>
+
+</body>
+</html>

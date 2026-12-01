@@ -1,0 +1,196 @@
+# AGENTS.md — ScanBlitz Engineering Guidelines
+
+**Read this file first, every session. Then read `TODO.md` and the tail of `HISTORY.md`.**
+Those three files are the project's memory. If a decision, a gotcha, or a half-finished
+thread is not in one of them, it is lost.
+
+---
+
+## 1. Project identity
+
+ScanBlitz turns a room of volunteer smartphones plus one plugged-in Host laptop into an
+instant, privacy-preserving digitization pipeline. Phones capture pages hands-free and
+stream them peer-to-peer to a desktop Host, which writes them straight to local disk.
+
+**Stack:** zero build step, zero backend. Pure static HTML/CSS/ES-module JavaScript.
+Deployed on GitHub Pages (`main` branch, repo root). `https://spuds0588.github.io/ScanBlitz/`
+
+**Source of truth for product scope:** `MASTER_SPEC.md` (the planning doc that shipped as
+`chat-distributed-hardware-compute-c-google-ai-studio-2026-12-01-1438.md`). Where the spec
+and this file disagree, this file wins; where this file is silent, ask the spec.
+
+---
+
+## 2. Architectural non-negotiables
+
+1. **Zero TURN relays (privacy invariant).** Never put a `turn:` server in the PeerJS
+   `iceServers`. STUN only (`stun:stun.l.google.com:19302`). Scans must never traverse a
+   third-party media relay. Worker laptops get images host→worker over the same P2P
+   DataChannel; nothing goes to a server.
+2. **Zero build step (YAGNI).** Static files, CDN libraries, native ES modules via
+   `<script type="module">`. No bundler, no `npm install`, no transpile. If a task seems to
+   need a build, it needs a smaller design instead.
+3. **Never drop a captured page.** `scan.html` persists every capture to IndexedDB *before*
+   attempting the network, and deletes it only after the Host sends an `ack` confirming the
+   bytes hit disk. A mis-tap, a Wi-Fi hiccup, or a dropped peer must never lose a page.
+4. **Host-side truth.** The phone proposes a page; the Host mints the canonical `docId`,
+   `seq`, and `pageId`. Phones never invent archival IDs.
+5. **Ack means saved.** The Host only acks after `createWritable().close()` resolved. If
+   disk write fails, the Host sends `nack` and the phone keeps the page in its queue.
+6. **No secrets, no accounts, no cloud.** Phase 1 has no OAuth, no tokens, no server. If you
+   find yourself adding a backend, you have misread the phase.
+
+---
+
+## 3. Browser and WebRTC gotchas (do not regress)
+
+- **Chunk everything at 32 KB.** Convert `Blob`→`ArrayBuffer`, send `<= 32*1024` slices, and
+  throttle on `conn.dataChannel.bufferedAmount > 262144`. Single large messages fail
+  unpredictably on iOS Safari.
+- **Secure context required.** `getUserMedia`, `showDirectoryPicker`, and WebGPU all fail
+  outside `https://` or `localhost`. Never test camera features over `http://192.168.x.x`.
+- **iOS `<video>`** must always carry `autoplay playsinline muted` (and `muted` as an
+  attribute, plus `el.muted = true` in JS — some builds ignore one of them).
+- **Audio unlock.** `AudioContext` starts suspended. It must be `resume()`d from inside a
+  real user gesture (the Start button). Never assume sound works on first paint.
+- **Wake Lock.** `navigator.wakeLock.request('screen')` + re-acquire on `visibilitychange`.
+  Never use the Notifications API to keep a phone awake — it does not work on mobile web.
+  When Wake Lock is unavailable, keep a muted `getUserMedia` video element playing.
+- **File System write mutex.** Chain every Host disk operation (`archive.jsonl`, images,
+  `viewer.html`, `archive-data.js`) through one serialized promise mutex, or concurrent
+  phone uploads throw `InvalidStateError` / interleave JSONL lines.
+- **Embedded HTML escaping.** When generating `viewer.html` from a JS template string,
+  write closing tags as `\x3C/script>`, never raw `</script>`.
+- **`showDirectoryPicker` handle persistence.** A stored handle survives reload but its
+  permission does not — always `queryPermission()` and offer a one-tap re-grant.
+- **GitHub Pages is a subpath.** Never write `/scan.html`. Always build URLs from
+  `new URL('scan.html', location.href)`.
+
+---
+
+## 4. Performance and battery budget (mobile-first)
+
+The phone is a volunteer's personal device on battery, sitting on a table for hours. Treat
+every millisecond of GPU wake-up as a cost.
+
+- **No animated decoration.** No CSS `@keyframes` for ornament, no parallax, no blur
+  (`backdrop-filter` is a per-frame GPU read — banned), no box-shadow stacks, no gradients
+  as decoration. Honour `prefers-reduced-motion` everywhere.
+- **Capture gate runs at ~5 fps**, not 30. One `setInterval` at 180–220 ms on a 160×120
+  offscreen canvas. Do not run per-frame analysis on full-resolution video.
+- **Stop the pipeline when it isn't needed.** Pause the gate when the tab is hidden, when a
+  page is mid-upload, and after the session ends. `track.applyConstraints` and
+  `video.pause()` on `visibilitychange`.
+- **One JPEG encode per page**, at most. Capture at the sensor's resolution, downscale once
+  to a 2400 px long edge, encode at quality 0.86. Do not re-encode for thumbnails on the
+  phone — the Host makes its own thumb.
+- **Sound is synthesized, not loaded.** WebAudio oscillators with a 90–140 ms envelope.
+  No audio files, no `<audio>` tags, no looping.
+- **Theme is flat.** 1 px borders, solid fills, a system font stack. Dark mode is a real
+  power feature on OLED; near-black surfaces (`#0c0f11`), never pure `#000` on light text
+  at scale (halation).
+- **Never autoplay media**, never fetch a model until the user enables that feature.
+
+---
+
+## 5. Accessibility and the "old fingers" rule
+
+Many volunteers are elderly, disabled, or gloved. This is a hard requirement, not polish.
+
+- **Minimum tap target 56×56 CSS px.** The primary action ("New Document") is at least
+  96 px tall and full width. Nothing important lives within 12 px of another control.
+- **Base font 18 px on phones**, 16 px floor everywhere. Body copy ≥ 4.5:1 contrast; every
+  interactive label ≥ 4.5:1 against its own fill.
+- **Never rely on colour alone.** Pair every state with a word and a shape/glyph.
+- **No hover-only affordances.** Everything reachable by tap. `:focus-visible` outlines are
+  always visible and never removed without a replacement.
+- **No typing required on the phone.** Names are host-assigned (`Swift-Owl-04`). Never ask a
+  volunteer to type an ID, a name, or a password on a phone.
+- **Announce state changes** with `aria-live="polite"` on the status line.
+
+---
+
+## 6. Logging and debugging contract
+
+Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
+`HOST`, `SCAN`, `PEER`, `GATE`, `IDB`, `FS`, `OCR`, `UI`.
+
+- Mirror to `console` **and** to the on-screen **Debug Log Drawer** with a one-tap
+  **Copy logs** button. Mobile testing has no attached DevTools; the drawer is the only
+  telemetry a volunteer can send back.
+- Log every critical transition: peer open/close/error, ICE state, gate threshold crossings
+  (rate-limited to 1/2 s), chunk upload start/ack/nack, IDB queue depth, FS write failure,
+  OCR job lease expiry.
+- Never log page bytes, image data URLs, or collection contents.
+
+---
+
+## 7. Testing protocol
+
+1. **Headed Chromium, always, for anything involving camera, canvas, audio, or PeerJS.**
+   Headless runs report green while the real thing is broken. Use
+   `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` for camera, and
+   `--autoplay-policy=no-user-gesture-required` for audio.
+2. Serve over **HTTPS or `localhost`** before touching camera code.
+3. Test the Host strictly in Chrome or Edge desktop. Verify `viewer.html` opens from
+   `file://` with no CORS errors.
+4. Test the scanner at **390×844** (phone) and **1280×800** (host). Check both colour schemes.
+5. Re-read the console log array from the page (`window.__SB_LOGS`) and assert zero `error`
+   level entries before calling anything done.
+
+---
+
+## 8. Memory hygiene — the dev environment is memory-limited
+
+This box runs an editor, a language server, a browser, and an agent at once. Chromium
+profiles are the single biggest consumer. **Clean as you go, not at the end.**
+
+### Before a test run
+```bash
+free -h                      # want > 4 GiB available before launching Chromium
+pgrep -c chrome              # should be 0 or a small number
+du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
+```
+
+### Rules
+- **One headed Chromium at a time.** Never run two test browsers concurrently. Close the
+  previous context (`await context.close(); await browser.close()`) in the same script —
+  do not rely on the process exiting.
+- **Use a throwaway profile** in `/tmp` (`--user-data-dir=/tmp/sb-chrome-$RANDOM`) so a
+  crash never leaves a locked profile behind, and so `rm -rf` is always safe.
+- **Never run `npm install` inside the repo.** This project has no dependencies. Test
+  harnesses live in `/tmp/sb-test/` and their `node_modules` are deleted after the run.
+- **Cap browser flags:** `--disable-dev-shm-usage --disable-extensions --no-first-run
+  --no-default-browser-check --disable-background-networking`. Skip WebGL unless the test
+  needs it (`--disable-gpu` for anything that does not touch WebGPU).
+- **Don't download models during routine checks.** Tesseract/Transformers weights are
+  50–400 MB. Verify the OCR *plumbing* with a stubbed engine; only pull real weights in a
+  dedicated, deliberate run.
+- **Free the heap on the page.** For long soak tests, call `page.goto('about:blank')` and
+  reopen rather than holding ten tabs.
+
+### Before you finish a work session
+```bash
+pkill -f "user-data-dir=/tmp/sb-"     # only our throwaway profiles
+rm -rf /tmp/sb-* /tmp/sb-test
+free -h && echo "clean"
+```
+Never `pkill -f chrome` — that kills the user's real browser. Always match the
+`--user-data-dir=/tmp/sb-` token so you only touch throwaway profiles.
+
+### Code hygiene that also saves memory
+- Keep each page's JavaScript in its own module; do not ship one 4000-line `index.html`.
+- Free large buffers aggressively: `URL.revokeObjectURL` after every thumbnail, and null out
+  the assembled page `ArrayBuffer` in the Host the moment it is written to disk.
+- Never keep base64 copies of pages in memory. Blobs and object URLs only.
+
+---
+
+## 9. Working agreement
+
+- **Update `TODO.md` before you start** (move the item to "In progress") and **`HISTORY.md`
+  when you finish** (what changed, what broke, what you learned). Small, honest entries.
+- Keep changes scoped. No unrequested refactors, no new dependencies, no extra pages.
+- If a check fails, fix the cause. Never weaken an assertion, skip a test, or add a lint
+  suppression to make a run go green.
+- Report honestly: say what you actually ran, and say plainly what you did not test.
