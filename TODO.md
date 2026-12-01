@@ -88,7 +88,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
       reads and saves where you choose → export into any archive or digital format
 - [x] Gear section: phone holder arm, multi-port USB charger, long USB-C/Lightning cables
 - [x] FAQ section on the page, mirrored 1:1 as `FAQPage` structured data
-- [x] Brand mark + favicon: document page, scanner brackets, amber scan beam, party hat
+- [x] Brand mark + favicon: a phone wearing a party hat, amber scan line on the screen
       (readable as a favicon; the hat is what makes it a *scanning party*)
 - [x] SEO/AEO: canonical, OG/Twitter cards, 1200×630 `assets/og.png`, `llms.txt`,
       `sitemap.xml`, JSON-LD (`WebApplication` + `HowTo` + `FAQPage`)

@@ -5,6 +5,18 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (night) — the mark becomes a phone in a party hat
+
+The first-pass mark was a document page with scanner brackets. Rendered at 96 px it read
+as generic document management, and the hat was too small — it looked like a crown. Swapped
+the page for a white phone (the product's actual capture device) and enlarged the hat: an
+amber cone on the phone's top edge, a green brim band, a white pompom. The amber scan line
+stays on the screen, so the glyph says phone + scanner + party. Checked at 16, 24, 32, 46 and
+96 px in light and dark: 16 px is a legible tile, and the phone-and-hat silhouette holds
+from 24 px up. Regenerated `assets/og.png` from the same shapes.
+
+---
+
 ## 2026-12-01 (evening) — the landing page becomes a scanning party
 
 **What changed.** The home page had three equal "choose a path" cards (Host / Worker /

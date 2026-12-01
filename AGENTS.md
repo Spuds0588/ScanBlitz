@@ -208,9 +208,10 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
   from the FAQ, never as equal choices on the landing page. A visitor should never have to
   decide what role they are before they understand the idea.
-- **The mark is the idea.** A document page, four scanner brackets, an amber scan beam, and
-  a party hat. The same SVG is the favicon, the header mark, and part of `assets/og.png`.
-  Keep the shapes bold enough to read at 16 px; no fine detail, no text in the glyph.
+- **The mark is the idea.** A phone wearing a party hat, with an amber scan line across the
+  screen. The phone is the actual capture device, the hat is the "party", the beam is the
+  scanner. The same SVG is the favicon, the header mark, and part of `assets/og.png`. Keep
+  the shapes bold enough to read at 16 px; no fine detail, no text in the glyph.
 - **Copy is short, literal, and specific.** No growth-hype vocabulary, no exclamation
   marks, no "revolutionize". Say what lands on disk.
 - **Gear links are honest.** They are plain Amazon *search* links until real referral
