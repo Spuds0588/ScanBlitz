@@ -5,6 +5,28 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (later still) — "I can't see the confetti"
+
+Reported on the dev server. The browser was fine; the *machine* reports
+`prefers-reduced-motion: reduce` (`gtk-enable-animations=false`), so the landing page's own
+accessibility rule set `.confetti { display: none }` and there was nothing to see.
+
+Two things worth keeping:
+
+- **Hiding is the wrong reduced-motion fallback for decoration.** It removes the cue, not
+  just the motion. Reduced motion now gets the same pieces frozen into a still scatter, so
+  the party reads with nothing moving.
+- **`theme.css` collapses every animation to 0.001 ms** under `prefers-reduced-motion`
+  (`* { animation-duration: 0.001ms !important }`). Any future animation inherits that, so a
+  reduced-motion fallback has to say `animation: none !important` and set its own end state
+  explicitly; otherwise pieces sit wherever the final keyframe left them.
+
+Diagnosed by reading the running page, not by guessing: `matchMedia('(prefers-reduced-motion:
+reduce)')` was `true`, `.confetti` computed `display: none`, and the first piece showed
+`animation-duration: 1e-06s` from the global rule.
+
+---
+
 ## 2026-12-01 (late) — the mark is a party hat, and the page throws confetti
 
 The owner picked the SVG Repo party hat (`svg/296775/party-hat`, CC0, no attribution

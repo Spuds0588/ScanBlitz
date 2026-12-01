@@ -76,10 +76,13 @@ every millisecond of GPU wake-up as a cost.
 - **No animated decoration, with one exception: the landing-page confetti.** The home page
   may run the `.confetti` layer (a party cue the product owner asked for): CSS only, at most
   20 pieces, only `transform` and `opacity`, masked to the top of the page, paused when
-  `document.hidden`, 8 pieces below 520 px, and dropped entirely under
-  `prefers-reduced-motion`. Nothing else animates: no parallax, no blur
-  (`backdrop-filter` is a per-frame GPU read — banned), no box-shadow stacks, no gradients
-  as decoration. Honour `prefers-reduced-motion` everywhere.
+  `document.hidden`, 8 pieces below 520 px, and frozen into a still scatter under
+  `prefers-reduced-motion` (never hidden — hiding it removes the cue, not just the motion).
+  Nothing else animates: no parallax, no blur
+  (  `backdrop-filter` is a per-frame GPU read — banned), no box-shadow stacks, no gradients
+  as decoration. Honour `prefers-reduced-motion` everywhere — and remember it is a real
+  setting people (and this dev box) actually run with, so a design that only exists while
+  animation is allowed will look broken to them.
 - **Capture gate runs at ~5 fps**, not 30. One `setInterval` at 180–220 ms on a 160×120
   offscreen canvas. Do not run per-frame analysis on full-resolution video.
 - **Stop the pipeline when it isn't needed.** Pause the gate when the tab is hidden, when a

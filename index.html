@@ -234,8 +234,20 @@
   @media (max-width: 520px) {
     .confetti i:nth-child(n + 9) { display: none; }
   }
+  /* Reduced motion: no falling, but keep the party cue as a still scatter.
+     (theme.css zeroes every animation duration, so name it off explicitly.) */
   @media (prefers-reduced-motion: reduce) {
-    .confetti { display: none; }
+    .confetti i {
+      animation: none !important;
+      opacity: 0.6;
+      top: 14vh;
+      transform: rotate(12deg);
+    }
+    .confetti i:nth-child(3n) { top: 30vh; transform: rotate(-22deg); }
+    .confetti i:nth-child(3n + 1) { top: 46vh; transform: rotate(34deg); }
+    .confetti i:nth-child(5n) { top: 60vh; transform: rotate(-6deg); }
+    .confetti i:nth-child(4n) { top: 22vh; }
+    .confetti i:nth-child(7n) { top: 52vh; }
   }
   @media print {
     .confetti { display: none; }
