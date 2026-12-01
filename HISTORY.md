@@ -5,6 +5,40 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (late) — the party survives the laptop
+
+**The host comes back by itself.** `Archive` gained `saveRunState` / `loadRunState` (kv →
+`run`: code, startedAt, active). `startSession({ resume: true })` reuses the stored code, so
+the peer id `sb-CODE` is unchanged, and `maybeAutoResume()` runs on boot — waiting for the
+one-tap folder re-grant when the handle has lost its permission. `endSession` marks the run
+inactive; a closed tab or a crash deliberately does not, because that is the case being
+recovered from. The reading queue was already derived from `ocrStatus`, so a reload in the
+middle of a sweep now costs nothing: the resumed session loads the engine and reads the rest.
+If pages are waiting but no run is live, the setup hint says how many and that starting a
+session will pick them up.
+
+**The phone got a real link layer.** It is the dialler (the host listens on a stable id), so
+it is also the side that retries: a 5 s ping/pong heartbeat with a 14 s dead-link timeout,
+handling for `conn.close`, `peer.error`, `peer-unavailable`, `online` / `offline` and
+foreground/background, and backoff of 1/2/4/8/15 s plus 0–400 ms of jitter so a roomful of
+phones does not sync up. The chip now says "Reconnecting in 4s" or "2 saved on this phone"
+instead of a bare "Disconnected", it is `aria-live`, and the `hello` on reconnect carries
+`resumeDocId` so the volunteer keeps their document. Camera start falls back to any camera
+when the rear one is refused and says so when the front camera is what is running.
+
+**Verified on localhost, two real browser tabs:** the host auto-resumed after a reload under
+**the same code** and read a page that was left `pending`; a phone joined as
+Volunteer-01 / Doc-0002 over PeerJS; reloading the host produced `channel to host closed` →
+`reconnect attempt 1 in 1327 ms` → `peer open (reconnect)` → `welcomed as Volunteer-01` on the
+same document, and the host leaderboard showed the station live again; the heartbeat pong
+advanced `lastPong` by 5001 ms over a 6501 ms window.
+
+**Not verified:** a real phone — this test browser has no camera, so capture and the queue
+flush over a real Wi-Fi drop are still open — and a sustained outage of minutes, where only
+the first retry and a fast recovery were exercised. Both are in `TODO.md`.
+
+---
+
 ## 2026-12-01 (later) — the first live run nacked pages it had already saved
 
 Two findings, one of them serious.

@@ -139,6 +139,27 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ---
 
+## Resilience — the party survives the laptop (2026-12-01)
+
+- [x] Host run state in IndexedDB (`kv` → `run`): code, start, active
+- [x] Auto-resume on boot under the **same code**, so phones rejoin untouched; waits for the
+      one-tap folder re-grant when the handle lost its permission
+- [x] Reading queue derived from `ocrStatus`, so a reload mid-sweep loses nothing
+- [x] Setup hint naming pages that are still waiting for text when no run is live
+- [x] Phone link layer: 5 s ping/pong heartbeat, 14 s dead-link timeout, close/error/
+      peer-unavailable detection, `online`/`offline` and foreground hooks
+- [x] Backoff 1/2/4/8/15 s with 0–400 ms jitter; status chip is `aria-live` and names the
+      state ("Reconnecting in 4s", "2 saved on this phone")
+- [x] `hello` on reconnect carries `resumeDocId`, so the volunteer keeps their document
+- [x] Camera start falls back to any camera, and names the front camera when that is what ran
+- [x] Verified on localhost with two browser tabs: resume after reload, phone join, host
+      restart → close → retry in 1327 ms → reconnect on the same doc, heartbeat pong +5 s
+- [ ] Real phone on real Wi-Fi: capture, kill the host, confirm the queue flushes after the
+      phone reconnects (**not yet done — the test browser has no camera**)
+- [ ] Sustained outage of minutes: confirm the backoff caps at 15 s and recovery is automatic
+- [ ] Two hosts open at once (accidental second tab): decide whether to adopt the existing
+      peer or refuse the second tab, instead of silently minting a new code
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real

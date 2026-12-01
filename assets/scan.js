@@ -41,7 +41,18 @@ const S = {
   acks: new Map(),      // pageId -> { resolve, reject, timer }
   lastHint: '',
   hintTone: '',
+  /* link state: the phone is the side that dials, so it is also the side that retries */
+  connState: 'idle',    // idle | connecting | connected | reconnecting
+  everConnected: false,
+  attempt: 0,
+  reconnectTimer: null,
+  heartbeat: null,
+  lastPong: 0,
 };
+
+const RECONNECT_MS = [1000, 2000, 4000, 8000, 15000];
+const HEARTBEAT_MS = 5000;
+const PONG_TIMEOUT_MS = 14000;
 
 /* ------------------------------------------------------------------ *
  * boot
@@ -89,7 +100,15 @@ async function boot() {
     return;
   }
 
-  await connect(hostParam);
+  try {
+    await connect(hostParam);
+  } catch (e) {
+    /* A scanned QR is a promise that a host exists; if the network hiccups on the way in,
+       keep looking rather than dumping the volunteer back to a code form. */
+    log.warn('first connect failed, will keep trying', e && e.message ? e.message : e);
+    setConn('warn', 'Looking for the host…');
+    scheduleReconnect('first connect failed');
+  }
 
   const queued = await idbAll(S.db, 'queue');
   if (queued.length) log.info('queue has', queued.length, 'unsent page(s) from a previous visit');
@@ -126,10 +145,30 @@ function wireUi() {
       keepAwake();
       const v = $('#cam');
       if (v && v.srcObject) v.play().catch(() => {});
+      /* Phones freeze a backgrounded tab, so the link is assumed stale until proven. */
+      if (S.code && !(S.conn && S.conn.open)) {
+        S.attempt = 0;
+        clearReconnect();
+        connect(S.code, { reconnect: true }).catch(() => scheduleReconnect('back to the foreground'));
+      }
     } else if (S.wakeLock) {
       try { S.wakeLock.release(); } catch { /* already released */ }
       S.wakeLock = null;
     }
+  });
+
+  window.addEventListener('online', () => {
+    log.info('network back');
+    if (S.code && !(S.conn && S.conn.open)) {
+      S.attempt = 0;
+      clearReconnect();
+      connect(S.code, { reconnect: true }).catch(() => scheduleReconnect('network back'));
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    log.warn('network gone — captures stay on this phone');
+    setConn('err', 'Offline — pages stay on this phone');
   });
 }
 
@@ -144,10 +183,22 @@ function fatal(msg) {
 /* ------------------------------------------------------------------ *
  * connection
  * ------------------------------------------------------------------ */
-async function connect(hostCode) {
+/**
+ * Opens the peer and dials the host.
+ *
+ * Direction matters: the phone is always the dialler and the host always listens on
+ * `sb-CODE` for the life of a session. That is what makes a host reload recoverable — the
+ * laptop comes back under the same id and every phone that is retrying simply finds it.
+ * Nothing on the host ever dials a phone.
+ */
+async function connect(hostCode, opts = {}) {
+  const reconnect = !!opts.reconnect;
+  clearReconnect();
   S.code = String(hostCode).toUpperCase();
+  S.connState = 'connecting';
   $('#start-code').textContent = S.code;
-  $('#start-note').textContent = 'Connecting to the host…';
+  $('#start-note').textContent = reconnect ? 'Reconnecting to the host…' : 'Connecting to the host…';
+  setConn('warn', reconnect ? 'Reconnecting' : 'Connecting');
 
   const Peer = await loadPeerJS();
   const peer = new Peer(undefined, { debug: 0, config: { iceServers: STUN_ONLY } });
@@ -158,42 +209,117 @@ async function connect(hostCode) {
     peer.once('open', () => { clearTimeout(t); resolve(); });
     peer.once('error', (e) => { clearTimeout(t); reject(e || new Error('signalling error')); });
   });
-  log.ok('peer open');
+  log.ok('peer open', reconnect ? '(reconnect)' : '');
 
   const conn = peer.connect(peerIdFor(S.code), { reliable: true, serialization: 'binary' });
   S.conn = conn;
-  setConn('warn', 'Connecting');
 
   conn.on('open', () => {
-    log.ok('channel to host open');
+    S.attempt = 0;
+    S.everConnected = true;
+    S.connState = 'connected';
     setConn('ok', 'Connected');
+    log.ok('channel to host open', reconnect ? '(reconnected)' : '');
     const resume = S.docId || null;
     conn.send({ t: 'hello', role: 'phone', name: null, resumeDocId: resume });
+    startHeartbeat(conn);
     flushQueue();
   });
 
   conn.on('data', onHostMessage);
 
   conn.on('close', () => {
-    setConn('err', 'Disconnected');
+    if (S.conn !== conn) return;          // an old link finishing after we already moved on
+    S.conn = null;
+    S.connState = 'reconnecting';
     log.warn('channel to host closed');
-    $('#start-note').textContent = 'Lost the host. Pages are kept on this phone.';
+    $('#start-note').textContent = 'Lost the host. Pages are kept on this phone; retrying.';
+    scheduleReconnect('closed');
   });
 
   conn.on('error', (e) => log.error('channel error', e && e.message ? e.message : e));
 
   peer.on('disconnected', () => {
-    log.warn('signalling dropped, retrying');
-    setConn('warn', 'Reconnecting');
-    try { peer.reconnect(); } catch { /* gone */ }
+    if (S.connState !== 'connected') return;
+    log.warn('signalling dropped, retrying the signalling socket');
+    try { peer.reconnect(); } catch { /* destroyed */ }
   });
 
   peer.on('error', (e) => {
-    log.error('peer error', e && e.type ? e.type : e);
-    if (e && e.type === 'peer-unavailable') {
+    const type = e && e.type ? e.type : String(e);
+    log.error('peer error', type);
+    if (type !== 'peer-unavailable') return;
+    if (S.everConnected) {
+      /* The host may just be reloading; keep the pages and keep trying rather than dying. */
+      setConn('warn', 'Host away — pages saved here');
+      scheduleReconnect('host unavailable');
+    } else {
       fatal('That session is not open. Check the code with the host.');
     }
   });
+}
+
+/* -- link health ---------------------------------------------------- */
+function startHeartbeat(conn) {
+  stopHeartbeat();
+  S.lastPong = Date.now();
+  S.heartbeat = setInterval(() => {
+    if (S.conn !== conn || !conn.open) return;
+    if (document.visibilityState !== 'visible') return;   // no radio chatter on a hidden tab
+    if (Date.now() - S.lastPong > PONG_TIMEOUT_MS) {
+      dropConnection('the host stopped answering');
+      return;
+    }
+    try { conn.send({ t: 'ping', at: Date.now() }); } catch { /* the close handler will run */ }
+  }, HEARTBEAT_MS);
+}
+
+function stopHeartbeat() {
+  if (S.heartbeat) clearInterval(S.heartbeat);
+  S.heartbeat = null;
+}
+
+function clearReconnect() {
+  if (S.reconnectTimer) clearTimeout(S.reconnectTimer);
+  S.reconnectTimer = null;
+}
+
+function dropConnection(reason) {
+  log.warn('dropping the link:', reason);
+  stopHeartbeat();
+  const conn = S.conn;
+  const peer = S.peer;
+  S.conn = null;
+  S.peer = null;
+  try { if (conn) conn.close(); } catch { /* already gone */ }
+  try { if (peer) peer.destroy(); } catch { /* already gone */ }
+  scheduleReconnect(reason);
+}
+
+function scheduleReconnect(reason) {
+  if (!S.code) return;
+  if (!navigator.onLine) {
+    setConn('err', 'Offline — pages stay on this phone');
+    log.info('offline; waiting for the network');
+    return;
+  }
+  if (document.visibilityState === 'hidden') {
+    setConn('warn', 'Paused in the background');
+    return;
+  }
+  clearReconnect();
+  const base = RECONNECT_MS[Math.min(S.attempt, RECONNECT_MS.length - 1)];
+  const wait = base + Math.floor(Math.random() * 400);   // jitter: a room of phones must not sync
+  S.attempt += 1;
+  setConn('warn', `Reconnecting in ${Math.max(1, Math.round(wait / 1000))}s`);
+  log.info('reconnect attempt', S.attempt, 'in', wait, 'ms —', reason);
+  S.reconnectTimer = setTimeout(() => {
+    S.reconnectTimer = null;
+    connect(S.code, { reconnect: true }).catch((e) => {
+      log.warn('reconnect failed', e && e.message ? e.message : e);
+      scheduleReconnect('retry failed');
+    });
+  }, wait);
 }
 
 function onHostMessage(data) {
@@ -249,6 +375,7 @@ function onHostMessage(data) {
     }
 
     case 'pong':
+      S.lastPong = Date.now();
       break;
 
     default:
@@ -272,14 +399,21 @@ function waitAck(pageId, ms = 30000) {
 async function startScanning() {
   unlockAudio();             // must happen inside this tap for iOS
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 2560 },
-      height: { ideal: 1440 },
-    },
-  });
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 2560 },
+        height: { ideal: 1440 },
+      },
+    });
+  } catch (e) {
+    /* A phone with one camera, or an odd driver, must still be able to join. */
+    log.warn('rear camera refused, asking for any camera', e && e.name);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+  }
 
   const v = $('#cam');
   v.srcObject = stream;
@@ -292,7 +426,9 @@ async function startScanning() {
     if (caps.focusMode && caps.focusMode.includes('continuous')) adv.push({ focusMode: 'continuous' });
     if (caps.exposureMode && caps.exposureMode.includes('continuous')) adv.push({ exposureMode: 'continuous' });
     if (adv.length) await track.applyConstraints({ advanced: adv }).catch(() => {});
-    log.info('camera', track.getSettings ? JSON.stringify(track.getSettings()) : 'started');
+    const settings = track.getSettings ? track.getSettings() : {};
+    S.cameraFacing = settings.facingMode || '';
+    log.info('camera', JSON.stringify(settings));
   }
 
   S.gate = new Gate(v);
@@ -304,6 +440,10 @@ async function startScanning() {
   keepAwake();
   paintMeta();
   setHint('Hold the page still — it will capture on its own', '');
+  if (S.cameraFacing && S.cameraFacing !== 'environment') {
+    /* Pointing the wrong way: name it, do not silently produce blurry pages. */
+    setHint('That is the front camera — turn the phone round for sharp pages', 'warn');
+  }
   startLoop();
   log.ok('scanning started');
 
@@ -497,12 +637,18 @@ async function updatePendingChip() {
   try {
     const items = await idbAll(S.db, 'queue');
     const n = items.length;
-    if (n > 0) {
-      setConn('warn', `${n} waiting`);
-      if (S.conn && S.conn.open) S.conn.send({ t: 'queue', pending: n });
-    } else if (S.conn && S.conn.open) {
-      setConn('ok', 'Connected');
+    const live = S.conn && S.conn.open;
+    if (live) {
+      if (n > 0) {
+        setConn('warn', `${n} waiting`);
+        try { S.conn.send({ t: 'queue', pending: n }); } catch { /* closing */ }
+      } else {
+        setConn('ok', 'Connected');
+      }
+      return;
     }
+    if (n > 0) setConn('err', `${n} saved on this phone`);
+    else if (S.connState === 'reconnecting') setConn('warn', 'Reconnecting');
   } catch { /* ignore */ }
 }
 
@@ -604,9 +750,11 @@ async function keepAwake() {
   }
 }
 
-/* retry the queue periodically while the tab is alive */
+/* Keep-alive: push the queue when connected, otherwise make sure a retry is pending. */
 setInterval(() => {
-  if (document.visibilityState === 'visible' && S.conn && S.conn.open) flushQueue();
+  if (document.visibilityState !== 'visible') return;
+  if (S.conn && S.conn.open) { flushQueue(); return; }
+  if (S.code && !S.reconnectTimer) scheduleReconnect('keep-alive');
 }, 8000);
 
 /* handles for the headed test harness */

@@ -118,6 +118,10 @@ HISTORY.md        What broke, what was learned
   landing page's CSS confetti, which pauses on hidden tabs and never runs on the scanner.
 - **Dark mode out of the box.** Follows the OS, with a manual Auto/Light/Dark override that
   the device remembers.
+- **Survives the laptop.** The archive, every page's reading status and the destination queues
+  live in IndexedDB, and a reloaded or reopened host resumes its **old session code**, so
+  phones reconnect without anyone touching them. Phones watch a heartbeat, retry with backoff
+  and keep every capture on the device until the host acks it.
 - **Installable, and honest offline.** A manifest plus a network-first service worker give an
   offline shell without ever serving yesterday's page while the site is online.
 - **The archive is the work queue.** Text recognition reads whatever is still `pending` on

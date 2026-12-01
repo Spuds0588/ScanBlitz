@@ -30,6 +30,8 @@ let code = null;
 let sessionActive = false;
 let startedAt = null;
 let elapsedTimer = null;
+/* { code, startedAt, active, endedAt } — persisted so a reload can reopen the same peer */
+let runState = null;
 
 /* conn.peer -> station record */
 const stationsByPeer = new Map();
@@ -89,6 +91,17 @@ async function boot() {
     paintGallery();
   }
   updateStartState();
+
+  runState = await archive.loadRunState();
+  if (runState && runState.active) {
+    log.info('last session was still live', runState.code || '(no code)', '·', archive.pages.length, 'pages');
+  }
+  const stillToRead = archive.pages.filter((p) => p.ocrStatus === 'pending').length;
+  if (stillToRead && !(runState && runState.active)) {
+    $('#start-hint').textContent = `${stillToRead} saved page${stillToRead === 1 ? '' : 's'} still need${stillToRead === 1 ? 's' : ''} reading. Starting a session picks them up.`;
+    log.info('pages waiting for text', stillToRead);
+  }
+  await maybeAutoResume();
 
   window.addEventListener('beforeunload', () => {
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -168,6 +181,7 @@ function wireSetup() {
       paintFolder({ state: 'granted', name: dir.name });
       updateStartState();
       toast(`Saving to “${dir.name}”`);
+      if (!sessionActive) await maybeAutoResume();
     } catch (e) {
       if (e && e.name === 'AbortError') { log.info('folder pick cancelled'); return; }
       log.error('folder pick failed', e);
@@ -180,6 +194,7 @@ function wireSetup() {
     if (ok) {
       paintFolder({ state: 'granted', name: archive.dir.name });
       updateStartState();
+      if (!sessionActive) await maybeAutoResume();
     } else {
       paintFolder({ state: 'prompt', name: archive.pendingHandle ? archive.pendingHandle.name : 'folder' });
       toast('Permission is still needed.');
@@ -313,17 +328,25 @@ function renderQr(url) {
   }
 }
 
-async function startSession() {
+async function startSession(opts = {}) {
+  const resume = !!opts.resume;
   archive.collection = readForm();
   if (!archive.writable) throw new Error('Choose a save folder first.');
   await archive.saveSessionMeta();
 
   $('#start-session').disabled = true;
-  $('#start-session').textContent = 'Opening session…';
+  $('#start-session').textContent = resume ? 'Reopening session…' : 'Opening session…';
 
-  const res = await openPeer({ code: randomCode(), log });
+  /* A resumed session keeps its old code, so `sb-CODE` is the same PeerJS id and every
+     phone that is already retrying finds this laptop again on its own. */
+  const wanted = resume && runState && runState.code ? runState.code : randomCode();
+  const res = await openPeer({ code: wanted, log });
   peer = res.peer;
   code = res.code;
+  if (resume && wanted !== code) {
+    log.warn('old code was unavailable; phones need the new one', code);
+    toast(`The old code was busy — this session is now ${code}. Show the new QR.`, 7000);
+  }
 
   peer.on('connection', onConnection);
   peer.on('disconnected', () => {
@@ -333,7 +356,9 @@ async function startSession() {
   peer.on('error', (e) => log.error('peer error', e && e.type ? e.type : e));
 
   sessionActive = true;
-  startedAt = Date.now();
+  startedAt = resume && runState && runState.startedAt ? runState.startedAt : Date.now();
+  runState = { code, startedAt, active: true, endedAt: null };
+  await archive.saveRunState(runState);
 
   $('#setup').hidden = true;
   $('#live').hidden = false;
@@ -363,7 +388,44 @@ async function startSession() {
     });
   }
 
+  if (resume) {
+    const waiting = archive.pages.filter((p) => p.ocrStatus === 'pending').length;
+    log.ok('session resumed', code, '·', archive.pages.length, 'pages ·', waiting, 'still to read');
+  }
   log.ok('session live', 'code', code);
+}
+
+/**
+ * A refresh, a crash, a closed lid: if the last session was still live, reopen it with the
+ * same code so phones reconnect by themselves. The archive, the reading queue and the
+ * destination queues are all in IndexedDB, so the pages are back before this runs.
+ */
+async function maybeAutoResume() {
+  if (!runState || !runState.active) return false;
+
+  if (!archive.writable) {
+    /* The folder handle is remembered but its permission is not — resume waits for the tap. */
+    $('#start-hint').textContent = archive.pendingHandle
+      ? 'Click “Re-allow folder” and the last session picks itself back up.'
+      : 'Choose the save folder again to pick the last session back up.';
+    log.info('resume is waiting on folder permission');
+    return false;
+  }
+
+  const waiting = archive.pages.filter((p) => p.ocrStatus === 'pending').length;
+  try {
+    await startSession({ resume: true });
+    destinations.pumpAll();
+    toast(`Session resumed — ${code}. Phones rejoin on their own.`, 4500);
+    log.ok('auto-resumed with', waiting, 'pages still waiting for text');
+    return true;
+  } catch (e) {
+    log.error('auto-resume failed', e);
+    $('#start-session').disabled = false;
+    $('#start-session').textContent = 'Start session';
+    $('#start-hint').textContent = 'The last session could not reopen. Check the network, then start it again.';
+    return false;
+  }
 }
 
 function startElapsed() {
@@ -900,6 +962,10 @@ async function endSession() {
   if (!ok) return;
 
   sessionActive = false;
+  if (runState) {
+    runState = { ...runState, active: false, endedAt: new Date().toISOString() };
+    archive.saveRunState(runState).catch((e) => log.warn('run state save failed', e));
+  }
   clearInterval(elapsedTimer);
   try { if (peer) peer.destroy(); } catch { /* already gone */ }
   peer = null;

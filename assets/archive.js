@@ -110,6 +110,26 @@ export class Archive {
     }
   }
 
+  /* -- run state --------------------------------------------------- *
+   * What a reload, a crash or a closed lid needs to put the party back together: the
+   * session code (so phones can find the same peer id again), when it started, and
+   * whether it was still live. Pages and their ocrStatus already live in `pages`.
+   */
+  async saveRunState(state) {
+    const db = await this.db();
+    await idbPut(db, 'kv', state, 'run');
+  }
+
+  async loadRunState() {
+    try {
+      const db = await this.db();
+      return (await idbGet(db, 'kv', 'run')) || null;
+    } catch (e) {
+      this.log.warn('run state read failed', e);
+      return null;
+    }
+  }
+
   /* -- folder ------------------------------------------------------ */
   static fsSupported() {
     return typeof window.showDirectoryPicker === 'function';

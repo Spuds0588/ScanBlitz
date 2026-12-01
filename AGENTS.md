@@ -245,7 +245,37 @@ of* that folder. Never invert that direction.
 
 ---
 
-## 11. Landing page voice and the brand mark
+## 11. Sessions survive the laptop — durability and the link
+
+The host laptop will be refreshed, crash, or have its lid closed mid-party. None of that may
+cost a page, a reading job, or a phone's place in the session.
+
+- **State lives in IndexedDB before it lives in memory.** `pages` (with `ocrStatus`,
+  `ocrText`, `piiFlags`), the destination queues (`kv` → `destinations`), the collection
+  (`kv` → `session`) and the run (`kv` → `run`: `code`, `startedAt`, `active`).
+- **A live run auto-resumes on boot.** `maybeAutoResume()` reopens the session under the
+  **same code**, so the PeerJS id `sb-CODE` is unchanged and phones that are already
+  retrying find the laptop again with no one touching anything. If the folder handle lost
+  its permission it waits for the one-tap re-grant, then resumes. Ending a session on
+  purpose sets `active:false`; closing the tab or crashing never does — that is the case
+  being recovered from.
+- **The reading queue is not a queue.** OCR work is derived from `ocrStatus` (§2.7), so a
+  refresh in the middle of a sweep just means the resumed session reads the rest.
+- **Resuming may load the engine.** A cold page still must not pull 4 MB (§4), but a session
+  that is genuinely resuming is a session start and may.
+- **The phone is always the dialler; the host only listens.** That is what makes a host
+  restart recoverable, and nothing on the host may ever dial a phone.
+- **Reconnect is loud, bounded and honest.** The phone watches `conn.close`, `peer.error`,
+  `peer-unavailable`, a 5 s ping/pong heartbeat (14 s of silence = dead link), `online` /
+  `offline` and `visibilitychange`; retries back off 1/2/4/8/15 s with 0–400 ms of jitter so
+  a roomful of phones never stampedes the signalling server; and the status chip says what is
+  actually happening ("Reconnecting in 4s", "2 saved on this phone") — it is `aria-live`.
+  Captures keep landing in IndexedDB throughout and flush on the next `welcome`, which carries
+  `resumeDocId` so the volunteer keeps their document.
+
+---
+
+## 12. Landing page voice and the brand mark
 
 The product name in copy is **ScanBlitz**; the thing a user runs is a **scanning party**.
 That phrase is deliberate — it tells a volunteer this is social and quick, not a chore.
