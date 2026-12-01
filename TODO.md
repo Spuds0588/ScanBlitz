@@ -108,6 +108,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
       illustration (holder arm, multi-port charger, coiled cable), drawn in-house so there
       is no stock licence to carry; gear buttons say "Find one on Amazon" with a
       hand-drawn smile-arrow pointer (2026-12-01)
+- [x] Phone hero CTA: on a touch device without `showDirectoryPicker` the one button becomes
+      "Ask a friend to host" and shares the page (share sheet → clipboard → prompt).
+      `?cta=share` forces it for testing (2026-12-01)
+- [x] Footer: GitHub mark + "Open source on GitHub" linking to the repo (2026-12-01)
+- [x] PWA: `manifest.json`, `sw.js` (network-first, same-origin only), 192/512/maskable
+      icons, apple-touch-icon and standalone meta, registered from `index.html` (2026-12-01)
+- [ ] Check the installed app on a real phone (manifest parse, standalone window, offline
+      shell) — only a desktop Chromium check has been done
 - [ ] Real affiliate/referral tags on the three gear links, plus the "As an Amazon
       Associate" disclosure line (placeholder search URLs today)
 - [ ] Animated setup walkthrough on the landing page — deferred on purpose: the battery

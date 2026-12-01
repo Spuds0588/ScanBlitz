@@ -222,10 +222,12 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   named in the paragraph underneath, so the headline stays short. The headline fills the
   column (sized in container units, capped in rem) and is centred, with the lede and the
   single CTA centred under it — no eyebrow above it and no caption under the button.
-- **One front door.** The home page has exactly one call to action, *Start a Scanning Party*,
-  pointing at `host.html`. Worker and scanner pages are reachable from the host flow and
-  from the FAQ, never as equal choices on the landing page. A visitor should never have to
-  decide what role they are before they understand the idea.
+- **One front door, two labels.** The home page has exactly one call to action, *Start a
+  Scanning Party*, pointing at `host.html`; on a phone that cannot host it becomes *Ask a
+  friend to host* (see the phone rule below) and no second button appears. Worker and
+  scanner pages are reachable from the host flow and from the FAQ, never as equal choices
+  on the landing page. A visitor should never have to decide what role they are before they
+  understand the idea.
 - **The mark is the idea.** The party hat from SVG Repo (`svg/296775/party-hat`, CC0, no
   attribution required), restyled to the palette: amber hat and brim, a white band, mint
   streamers. It is cropped around the hat and inset into the brand badge, because the
@@ -251,6 +253,15 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
 - **Gear art is drawn in-house.** Three inline SVGs in `index.html`, 2 px stroke,
   `currentColor`, `aria-hidden`, matching the flow icons. Stock icons were tried first; the
   usable ones carried attribution and did not match the line weight.
+- **Phones get their own door.** Hosting needs the File System Access API, which no mobile
+  browser ships, so on a touch device without `showDirectoryPicker` the hero button reads
+  *Ask a friend to host* and shares the page (`navigator.share`, clipboard fallback). A
+  desktop browser that merely lacks the API (Safari, Firefox) keeps the normal button — the
+  host page tells it what it needs. `?cta=share` forces the phone button for testing.
+- **PWA.** `manifest.json`, `sw.js` and `assets/icon-192/512/maskable-512`. The worker is
+  network-first and same-origin only: it must never intercept PeerJS, Tesseract or any CDN,
+  and it must never serve yesterday's HTML from cache while the site is online. Registered
+  from `index.html` only; scope is the whole site.
 - **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer
   engines), `sitemap.xml`, and JSON-LD on `index.html`. Keep FAQ answers on the page and
   in the JSON-LD identical — never let them drift.

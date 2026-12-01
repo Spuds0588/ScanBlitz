@@ -5,6 +5,25 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — phones get a different door, open source, PWA
+
+A phone cannot host: the archive needs `showDirectoryPicker`, which no mobile browser
+ships. On a coarse-pointer device without it, the hero button now reads "Ask a friend to
+host" and shares the page (`navigator.share`, clipboard, then a prompt with the URL). It is
+still one button, and a desktop browser that merely lacks the API (Safari, Firefox) keeps
+the normal CTA — the host page explains what it needs. `?cta=share` forces the phone
+variant so it can be checked from a laptop.
+
+The footer gained the GitHub mark and "Open source on GitHub" pointing at the repo; the
+separate "Source" link folded into it.
+
+PWA: `manifest.json` (standalone, deep-green theme, 192/512 plus a maskable 512 rendered
+from `icon.svg` in headless Chrome), `sw.js` (network-first, same-origin only — it never
+touches the PeerJS/Tesseract CDNs and never serves stale HTML while online), `rel="manifest"`
+and the Apple meta tags, registered from `index.html` only.
+
+---
+
 ## 2026-12-01 (wrap-up) — script heading, gear illustrations, Amazon pointers
 
 The home page's one button now reads "Start a Scanning Party" — the verb reads as an

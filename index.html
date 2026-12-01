@@ -36,6 +36,12 @@
 <link rel="alternate" type="text/plain" href="llms.txt" title="ScanBlitz summary for AI assistants">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="application-name" content="ScanBlitz">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ScanBlitz">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <link rel="stylesheet" href="assets/theme.css">
 
@@ -172,9 +178,49 @@
 </script>
 
 <script type="module">
-  import { applyStoredTheme, initThemeButton } from './assets/core.js';
+  import { applyStoredTheme, initThemeButton, toast } from './assets/core.js';
   applyStoredTheme();
   initThemeButton(document.getElementById('theme-btn'));
+
+  // A phone cannot host: the archive needs the File System Access API, which is
+  // desktop-only. On a touch device that lacks it, the one button shares the page with a
+  // laptop instead of opening a door the device cannot walk through.
+  const cta = document.getElementById('hero-cta');
+  const canHost = typeof window.showDirectoryPicker === 'function';
+  const touchOnly = window.matchMedia('(pointer: coarse)').matches;
+  // ?cta=share forces the phone button on a desktop, so it can be checked without a phone.
+  const forceShare = new URLSearchParams(location.search).get('cta') === 'share';
+  window.__SB_CTA = { canHost, touchOnly, forced: forceShare };
+  if (cta && (!canHost || forceShare) && (touchOnly || forceShare)) {
+    document.getElementById('hero-cta-label').textContent = 'Ask a friend to host';
+    cta.removeAttribute('href');
+    cta.setAttribute('role', 'button');
+    cta.setAttribute('tabindex', '0');
+    const share = async () => {
+      const url = new URL('./', location.href).href;
+      const text = 'Host a ScanBlitz scanning party on a laptop: it turns a room of phones into a document scanner.';
+      if (navigator.share) {
+        try { await navigator.share({ title: 'ScanBlitz', text, url }); return; } catch { /* dismissed */ }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('Link copied — send it to a laptop.');
+      } catch {
+        // No share sheet and no clipboard permission: hand them the link to copy by hand.
+        window.prompt('Copy this link and open it on a laptop:', url);
+      }
+    };
+    cta.addEventListener('click', share);
+    cta.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); share(); }
+    });
+  }
+
+  // Offline shell + install prompt. Registered from the landing page only; the scope is the
+  // whole site, so host and scanner ride along once it is installed.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* file:// or blocked */ });
+  }
 
   // Pause the landing-page confetti while the tab is hidden (battery budget).
   const confettiPieces = document.querySelectorAll('.confetti i');
@@ -363,6 +409,12 @@
   .faq__q p { padding: 0 16px 15px; }
 
   footer { margin-top: 46px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+  .footer__gh {
+    display: inline-flex; align-items: center; gap: 9px;
+    min-height: var(--tap); font-weight: 650; color: var(--ink-2);
+  }
+  .footer__gh:hover { color: var(--ink); }
+  .footer__gh svg { flex: 0 0 auto; }
 
   @media (max-width: 420px) {
     .hero__cta .btn--xl { max-width: none; }
@@ -397,9 +449,9 @@
       accounts, no cloud, nothing to install.
     </p>
     <div class="hero__cta">
-      <a class="btn btn--primary btn--xl" href="host.html">
+      <a class="btn btn--primary btn--xl" id="hero-cta" href="host.html">
         <img class="btn__mark" src="assets/icon.svg" width="26" height="26" alt="">
-        Start a Scanning Party
+        <span id="hero-cta-label">Start a Scanning Party</span>
       </a>
     </div>
   </section>
@@ -567,11 +619,14 @@
   </section>
 
   <footer>
+    <a class="footer__gh" href="https://github.com/Spuds0588/ScanBlitz">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.99 5.24.99 11.5c0 4.86 3.15 8.98 7.52 10.44.55.1.75-.24.75-.53 0-.26-.01-1.13-.02-2.05-3.06.66-3.71-1.3-3.71-1.3-.5-1.28-1.22-1.62-1.22-1.62-1-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.68 2.57 1.2 3.2.92.1-.71.38-1.2.69-1.47-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.92 0 0 .92-.29 3.02 1.13a10.5 10.5 0 0 1 2.75-.37c.93 0 1.87.13 2.75.37 2.1-1.42 3.02-1.13 3.02-1.13.6 1.52.22 2.64.11 2.92.7.77 1.13 1.75 1.13 2.95 0 4.23-2.58 5.16-5.03 5.43.4.34.75 1.01.75 2.04 0 1.47-.01 2.66-.01 3.02 0 .29.2.64.76.53a11.02 11.02 0 0 0 7.51-10.44C23.01 5.24 18.27.5 12 .5z"/></svg>
+      Open source on GitHub
+    </a>
     <p class="small dimmer">
       ScanBlitz · free, no accounts, nothing in the cloud.
       Built by <a href="https://github.com/Spuds0588" rel="me">Corey Burns</a>
       · <a href="https://www.linkedin.com/in/coreytburns/" rel="me">LinkedIn</a>
-      · <a href="https://github.com/Spuds0588/ScanBlitz">Source</a>
     </p>
   </footer>
 
