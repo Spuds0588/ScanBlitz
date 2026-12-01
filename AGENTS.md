@@ -113,6 +113,10 @@ Many volunteers are elderly, disabled, or gloved. This is a hard requirement, no
 - **Never rely on colour alone.** Pair every state with a word and a shape/glyph.
 - **No hover-only affordances.** Everything reachable by tap. `:focus-visible` outlines are
   always visible and never removed without a replacement.
+- **Icon-only is the exception, not the rule.** Exactly one control earns it: the colour-scheme
+  toggle, a borderless 20 px sun / moon / half-circle in the header corner. It keeps the 56×56
+  hit area and carries its state in `aria-label` and `title` ("Colour scheme: light. Tap to
+  change."). Everything else gets a word.
 - **No typing required on the phone.** Names are host-assigned (`Swift-Owl-04`). Never ask a
   volunteer to type an ID, a name, or a password on a phone.
 - **Announce state changes** with `aria-live="polite"` on the status line.
