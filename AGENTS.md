@@ -238,13 +238,19 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   ink accents, the CTA and step arrows; mint for accent text on dark and for the format
   chips (on the light tint); amber only as a **fill or marker** (step numbers, the FAQ
   glyph, confetti, the hat), never as text on white, where it lands near 2:1 contrast.
-- **Type:** system stack for everything; the one exception is the hero headline, set in
+- **Type:** system stack for everything, with two exceptions, both display headings in
   **Caveat** (self-hosted, SIL OFL, licence in `assets/fonts/OFL.txt`, so the landing page
-  makes no third-party requests). Handwriting is a display face only: never set body copy,
-  controls or the scanner UI in it — the volunteers this serves are often elderly, and
-  cursive body text is a legibility tax.
+  makes no third-party requests): the hero headline and the "How it works" heading. Those
+  are the only two. Handwriting is a display face: never set body copy, controls or the
+  scanner UI in it — the volunteers this serves are often elderly, and cursive body text is
+  a legibility tax.
 - **Gear links are honest.** They are plain Amazon *search* links until real referral
-  links arrive; when tags are added, add the Associate disclosure at the same time.
+  links arrive, labelled "Find one on Amazon" with a hand-drawn smile-arrow mark (a
+  destination pointer, not Amazon's logo asset). When tags are added, swap in the approved
+  Associates button graphics and add the disclosure in the same change.
+- **Gear art is drawn in-house.** Three inline SVGs in `index.html`, 2 px stroke,
+  `currentColor`, `aria-hidden`, matching the flow icons. Stock icons were tried first; the
+  usable ones carried attribution and did not match the line weight.
 - **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer
   engines), `sitemap.xml`, and JSON-LD on `index.html`. Keep FAQ answers on the page and
   in the JSON-LD identical — never let them drift.

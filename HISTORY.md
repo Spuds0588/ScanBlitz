@@ -5,6 +5,26 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (wrap-up) — script heading, gear illustrations, Amazon pointers
+
+"How a scanning party works" is now "How it works" and set in Caveat — the second and
+last place handwriting is allowed: display headings only, deep green, `clamp(2.1rem,
+3.9vw, 3.1rem)`.
+
+Each gear card opens with a 2 px line illustration in the page's own icon style: a clamped
+holder arm with the phone over the desk, a four-port charger with a phone on the end of its
+cable, and a coiled cable between two plugs with a length arrow. I checked SVG Repo first;
+the closest charger match is CC Attribution (another licence to carry in a static repo) and
+nothing matched a gooseneck clamp, so I drew all three inline. They inherit `currentColor`,
+so they follow the palette into dark mode, and they are `aria-hidden` — the headings name
+the products.
+
+The gear buttons read "Find one on Amazon" and carry a small hand-drawn smile-arrow. It is
+a destination pointer, not Amazon's logo; when the Associate tags go in, replace it with the
+approved button graphics from the Associates dashboard and add the disclosure then.
+
+---
+
 ## 2026-12-01 (wrap-up) — a fuller hero, less small print, OCR on by default
 
 The hero fills the column now: the headline is sized in container units

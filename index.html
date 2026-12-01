@@ -283,6 +283,15 @@
 
   .section { margin-top: 46px; }
   .section > h2 { font-size: 1.24rem; letter-spacing: -0.01em; }
+  /* the one display heading below the hero: handwriting, same face as the h1 */
+  .section > h2.h-hand {
+    font-family: var(--hand);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 3.9vw, 3.1rem);
+    line-height: 1.02;
+    letter-spacing: 0;
+    color: var(--accent);
+  }
   .section__sub { margin-top: 8px; max-width: 58ch; }
 
   /* Four squares in one row at every width: the row itself is the explanation of
@@ -336,7 +345,9 @@
     grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   }
   .gear .card { display: grid; align-content: start; gap: 8px; }
+  .gear__art { width: 100%; max-width: 150px; height: auto; color: var(--accent); }
   .gear .btn { justify-self: start; }
+  .btn__amazon { flex: 0 0 auto; }
 
   .faq { display: grid; gap: 10px; margin-top: 18px; max-width: 780px; }
   .faq__q { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
@@ -394,7 +405,7 @@
   </section>
 
   <section class="section" aria-labelledby="how-h">
-    <h2 id="how-h">How a scanning party works</h2>
+    <h2 id="how-h" class="h-hand">How it works</h2>
     <p class="section__sub small muted">Four steps, about five minutes of setup.</p>
 
     <div class="flow">
@@ -465,21 +476,56 @@
          and add the Associate disclosure line at the end of this section. -->
     <div class="gear">
       <article class="card">
+        <svg class="gear__art" viewBox="0 0 96 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 50h76"/>
+          <path d="M33 50v8h15v-8"/>
+          <circle cx="40.5" cy="54" r="2.2"/>
+          <path d="M40 50C40 42 30 42 31 35c1-7 13-7 12-11"/>
+          <rect x="26" y="4" width="30" height="20" rx="4"/>
+          <circle cx="47" cy="14" r="2"/>
+          <path d="M37 20.5h8"/>
+        </svg>
         <h3>Phone holder arm</h3>
         <p class="small muted">A padded clamp arm holds a phone flat above the page — the difference between holding still for an hour and sitting back.</p>
-        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=gooseneck+phone+holder+clamp" target="_blank" rel="noopener nofollow">Find one</a>
+        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=gooseneck+phone+holder+clamp" target="_blank" rel="noopener nofollow">
+          <svg class="btn__amazon" viewBox="0 0 32 14" width="30" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.2c5.4 6.6 20.4 6.8 26.6-1"/><path d="M28.9 5.4l-6.2-.7 1.7 5.5z" fill="currentColor" stroke="none"/></svg>
+          Find one on Amazon
+        </a>
       </article>
 
       <article class="card">
+        <svg class="gear__art" viewBox="0 0 96 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="14" y="20" width="34" height="26" rx="3"/>
+          <path d="M14 30h-7M14 37h-7"/>
+          <rect x="20" y="26" width="8" height="3.4" rx="1.2"/>
+          <rect x="32" y="26" width="8" height="3.4" rx="1.2"/>
+          <rect x="20" y="34" width="8" height="3.4" rx="1.2"/>
+          <rect x="32" y="34" width="8" height="3.4" rx="1.2"/>
+          <path d="M48 32c10 0 13 4 13 9"/>
+          <rect x="57" y="41" width="16" height="20" rx="3"/>
+          <path d="M61 45h8"/>
+        </svg>
         <h3>Multi-port USB charger</h3>
         <p class="small muted">Four to six phones will drain their batteries. One 65 W multi-port charger keeps the whole table alive from a single wall socket.</p>
-        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=multi+port+usb+c+charger+65w" target="_blank" rel="noopener nofollow">Find one</a>
+        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=multi+port+usb+c+charger+65w" target="_blank" rel="noopener nofollow">
+          <svg class="btn__amazon" viewBox="0 0 32 14" width="30" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.2c5.4 6.6 20.4 6.8 26.6-1"/><path d="M28.9 5.4l-6.2-.7 1.7 5.5z" fill="currentColor" stroke="none"/></svg>
+          Find one on Amazon
+        </a>
       </article>
 
       <article class="card">
+        <svg class="gear__art" viewBox="0 0 96 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="16" width="7" height="10" rx="2"/>
+          <path d="M11 21h5c0-6 8-6 8 0s8 6 8 0 8-6 8 0 8 6 8 0h30"/>
+          <rect x="78" y="16" width="7" height="10" rx="2"/>
+          <path d="M12 44h72M12 44l4-3M12 44l4 3M84 44l-4-3M84 44l-4 3"/>
+        </svg>
         <h3>Long charging cables</h3>
         <p class="small muted">Short cables never reach across a table. A few 10 ft USB-C and Lightning cables let phones stay plugged in while they scan.</p>
-        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=10+ft+usb+c+cable+lightning+3+pack" target="_blank" rel="noopener nofollow">Find one</a>
+        <a class="btn btn--quiet" href="https://www.amazon.com/s?k=10+ft+usb+c+cable+lightning+3+pack" target="_blank" rel="noopener nofollow">
+          <svg class="btn__amazon" viewBox="0 0 32 14" width="30" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.2c5.4 6.6 20.4 6.8 26.6-1"/><path d="M28.9 5.4l-6.2-.7 1.7 5.5z" fill="currentColor" stroke="none"/></svg>
+          Find one on Amazon
+        </a>
       </article>
     </div>
   </section>

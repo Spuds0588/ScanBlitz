@@ -104,6 +104,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
       has been done)
 - [x] SEO/AEO: canonical, OG/Twitter cards, 1200×630 `assets/og.png`, `llms.txt`,
       `sitemap.xml`, JSON-LD (`WebApplication` + `HowTo` + `FAQPage`)
+- [x] "How it works" heading set in Caveat; each gear card has an inline 2 px line
+      illustration (holder arm, multi-port charger, coiled cable), drawn in-house so there
+      is no stock licence to carry; gear buttons say "Find one on Amazon" with a
+      hand-drawn smile-arrow pointer (2026-12-01)
 - [ ] Real affiliate/referral tags on the three gear links, plus the "As an Amazon
       Associate" disclosure line (placeholder search URLs today)
 - [ ] Animated setup walkthrough on the landing page — deferred on purpose: the battery
