@@ -140,6 +140,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ---
 
 ## Product follow-ups (not scheduled)
+- [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
+      nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real
+      hardware, and check the ack arrives once and only once
 - [ ] Drop the `Beta` chip (landing header + host top bar) and the `llms.txt` status line
       when the owner calls the release stable
 - [ ] Host-side "Split document here" / "Merge documents" correction UI

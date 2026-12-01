@@ -5,6 +5,40 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (later) — the first live run nacked pages it had already saved
+
+Two findings, one of them serious.
+
+**A page could be saved, acked, and then nacked.** `commitPage` sent the ack and then painted
+the gallery and leaderboard inside the same `try`. `paintLeaderboard` sorted with
+`a.name.localeCompare(...)`, and a station whose page arrives before its `hello` frame has
+`name: null` — so the sort threw, the commit fell into its `catch`, and a page that was
+already on disk got a `nack` (which makes the phone re-upload it) and never entered the OCR
+queue. Fixed three ways: the sort is null-safe, `commitPage` assigns the station name up
+front, and everything after the ack runs in its own `try` — a presentation bug must never
+nack a page. This was the real cause of the "page 4 stayed pending" symptom all along; the
+sweep rewrite below had been quietly recovering from it.
+
+**The OCR pump now reads the archive, not a queue.** `ocrQueue` is gone: `pumpOcr` takes
+anything with `ocrStatus: 'pending'`, in capture order, with an `attempted` guard so a page
+whose write never lands cannot spin the loop, and a 15 s watchdog that re-runs only while
+pages are actually pending. Defence in depth against exactly the abort above, and it means a
+page that fails to be read for any reason is retried instead of forgotten.
+
+**Verified after the fix, on the production origin in a fresh profile with real Tesseract
+from the CDN:** four pages acked, four read; `ssn/dob/confidential` on the credit letter and
+`medical/confidential` on the ledger card, `reviewCleared:false` for both; the public CSV
+holding 2 of 4 rows with neither flagged page leaking into it; three PDFs, none skipped; the
+backup folder holding all four images and all three manifests; recorded byte counts matching
+disk with a JPEG EOI on every file; zero error-level log entries.
+
+**Testing note for the next person:** GitHub Pages serves assets with `max-age=600`, and it
+is not the service worker's cache — a tab that loaded `host.js` once keeps the old module for
+up to ten minutes after a deploy. Check a deploy in a fresh profile (or wait it out), or you
+will "confirm" a fix that never ran. That cost one live round trip.
+
+---
+
 ## 2026-12-01 (night) — labelled a public beta, and shipped
 
 The app says what stage it is at: a `Beta` chip beside the wordmark in the landing header and
