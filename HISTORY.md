@@ -5,6 +5,33 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (one more again) — the model that describes the picture
+
+**A vision model for the sheets OCR cannot read.** Art prints, maps and blueprints were
+stuck as `graphic` with nothing but a material word and a citation flag. `assets/vlm.js` now
+asks any OpenAI-compatible server on this laptop (Ollama, LM Studio, llama.cpp) for one or two
+sentences about a `graphic` page: what it is, and the caption, legend or plate line exactly as
+printed. Nothing is uploaded, there is no account and no key, and the model is asked never to
+guess a name, a place or a date it cannot read. It is off by default; when it is on, the host
+sends graphic pages one at a time after the ack, only when the organizer has named an address
+and a model. The description is stored on the page (`caption`, `captionBy`) and shows under the
+sheet in the gallery and the viewer, is included in search, and is exported in a `caption`
+column (15 columns now). A refusal, a timeout or a CORS refusal from a local endpoint becomes
+`captionStatus: 'error'` on that page — shown as a failed count — never a retry loop, and a text
+page is never sent.
+
+**Verified through a real HTTP round trip** with a stub OpenAI server: a line-art print read
+2 words and became `graphic`, the pump POSTed the page (model `stub-vl`, our system prompt, a
+downscaled base64 JPEG), the reply was cleaned and stored with `captionStatus: 'done'`, the
+line read `Describing pictures: 2 done · via stub-vl`, and the CSV carried the caption for the
+print and an empty cell for a typed page, which was never sent. With the endpoint moved to a
+dead port, that print became `error`, the line said `1 failed`, and nothing was retried.
+
+**Not verified with a real model**, and not yet seen in a browser with a running Ollama (CORS via
+`OLLAMA_ORIGINS` is documented but untested here). Both are in `TODO.md`.
+
+---
+
 ## 2026-12-01 (one more) — the print with no caption
 
 **Almost every graphic carries its own citation.** An engraving has a plate line, a map a

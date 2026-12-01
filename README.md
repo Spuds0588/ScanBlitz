@@ -87,6 +87,14 @@ engraving, the legend of a map and the dimensions on a blueprint end up in the r
 search. Forty labels never turn a map into a document, though: a colour-heavy or ink-heavy
 sheet stays `graphic` however many words the reader found on it.
 
+A bigger picture is handled by a local vision model instead: switch on *Describe pictures
+with a local model* in setup, name an OpenAI-compatible address on this laptop (Ollama, LM
+Studio, llama.cpp) and a model, and the host sends it the `graphic` pages one at a time —
+no account, no key, nothing uploaded. It writes one or two sentences, transcribes any
+caption it can read, and never invents a name; the text shows under the sheet in the
+gallery and viewer, is searchable, and travels in a `caption` column. A model that is not
+running, refuses, or does not allow this origin is an error on that page, not a retry loop.
+
 A sheet with no readable text at all is rare, and it is flagged rather than guessed at:
 `needsCitation` is set for it, the gallery says `no text · cite`, the header counts how many
 need a citation, and the CSV has a `needsCitation` column. Open `viewer.html` and search

@@ -13,6 +13,7 @@ import {
   classifyPage, refineMaterial,
 } from './archive.js';
 import { detectFaces } from './faces.js';
+import { captionBlob } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
@@ -94,6 +95,10 @@ async function boot() {
   }
   paintFaceLine();
   if (archive.collection.facesEnabled) pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
+  paintCaptionLine();
+  if (archive.collection.vlm && archive.collection.vlm.enabled) {
+    pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
+  }
   updateStartState();
 
   runState = await archive.loadRunState();
@@ -128,6 +133,14 @@ function fillForm() {
   $('#opt-pii').checked = c.piiEnabled !== false;
   $('#opt-ocr').checked = !!c.ocrEnabled;
   if ($('#opt-faces')) $('#opt-faces').checked = !!c.facesEnabled;
+  const vlm = c.vlm || {};
+  if ($('#opt-vlm')) {
+    $('#opt-vlm').checked = !!vlm.enabled;
+    $('#vlm-url').value = vlm.baseUrl || '';
+    $('#vlm-model').value = vlm.model || '';
+    if ($('#vlm-brief-input')) $('#vlm-brief-input').value = vlm.brief || '';
+    paintVlmFields();
+  }
   $('#col-next').value = c.nextEventUrl || '';
 }
 
@@ -140,8 +153,25 @@ function readForm() {
     piiEnabled: $('#opt-pii').checked,
     ocrEnabled: $('#opt-ocr').checked,
     facesEnabled: $('#opt-faces') ? $('#opt-faces').checked : false,
+    vlm: {
+      enabled: $('#opt-vlm') ? $('#opt-vlm').checked : false,
+      baseUrl: (($('#vlm-url') && $('#vlm-url').value || '').trim()
+        || DEFAULT_COLLECTION.vlm.baseUrl).replace(/\/+$/, ''),
+      model: (($('#vlm-model') && $('#vlm-model').value) || '').trim(),
+      brief: (($('#vlm-brief-input') && $('#vlm-brief-input').value) || '').trim(),
+    },
     nextEventUrl: ($('#col-next').value || '').trim(),
   };
+}
+
+function paintVlmFields() {
+  const on = $('#opt-vlm') ? $('#opt-vlm').checked : false;
+  const box = $('#vlm-settings');
+  const brief = $('#vlm-brief');
+  if (box) box.hidden = !on;
+  if (brief) brief.hidden = !on;
+  paintCaptionLine();
+  paintCaptionLine();
 }
 
 function updateStartState() {
@@ -175,7 +205,8 @@ function paintFolder(restore) {
 
 function wireSetup() {
   $('#col-title').addEventListener('input', updateStartState);
-  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces', '#col-next']
+  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces',
+    '#opt-vlm', '#vlm-url', '#vlm-model', '#vlm-brief', '#col-next']
     .forEach((sel) => {
       const el = $(sel);
       if (!el) return;
@@ -185,6 +216,15 @@ function wireSetup() {
         if (sel === '#opt-faces') {
           paintFaceLine();
           pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
+        }
+        if (sel === '#opt-vlm' || sel === '#vlm-model' || sel === '#vlm-url') {
+          paintVlmFields();
+          queueCaptions()
+            .then((n) => {
+              if (n) log.info('queued', n, 'pictures to describe');
+              return pumpCaptions();
+            })
+            .catch((e) => log.warn('caption pump failed', e && e.message));
         }
       });
     });
@@ -672,6 +712,9 @@ async function commitPage(conn, meta, buffer) {
       thumb,
       sha,
       ...(look || {}),
+      captionStatus: look && look.material === 'graphic' && archive.collection.vlm.enabled
+        ? 'pending'
+        : 'off',
       stationId: st.id,
       volunteerName: st.name || assignedName(st),
       capturedAt: meta.capturedAt,
@@ -710,6 +753,7 @@ async function commitPage(conn, meta, buffer) {
     paintLeaderboard();
     if (archive.collection.ocrEnabled) enqueueOcr();
     if (archive.collection.facesEnabled) pumpFaces().catch((err) => log.warn('face pump failed', err && err.message));
+    if (archive.collection.vlm.enabled) pumpCaptions().catch((err) => log.warn('caption pump failed', err && err.message));
   } catch (e) {
     log.error('post-save UI failed', pageId, e);
     if (archive.collection.ocrEnabled) { try { enqueueOcr(); } catch { /* logged above */ } }
@@ -878,6 +922,93 @@ function wirePeople() {
   });
 }
 
+/* ------------------------------------------------------------------ *
+ * describing the pictures — a local vision model writes the text OCR cannot
+ *
+ * Same shape as the OCR and face pumps: work derived from `captionStatus` on the archive,
+ * after the ack, one page at a time, on the host only. Only `material === 'graphic'`
+ * pages are sent, because a text page already has its words. Off until the organizer
+ * switches it on and names a model; a CORS refusal from a local endpoint is reported as
+ * what it is rather than retried into a wall.
+ * ------------------------------------------------------------------ */
+let captionsRunning = false;
+
+function pendingCaptions() {
+  const vlm = archive.collection.vlm || {};
+  if (!vlm.enabled || !vlm.model) return [];
+  return archive.pages.filter((p) => !p.repeatOf && p.captionStatus === 'pending');
+}
+
+function captionCount() {
+  return archive.pages.filter((p) => p.caption).length;
+}
+
+function paintCaptionLine() {
+  const el = $('#caption-line');
+  if (!el) return;
+  const vlm = archive.collection.vlm || {};
+  if (!vlm.enabled) { el.textContent = 'Describing pictures is off for this job.'; return; }
+  if (!vlm.model) { el.textContent = 'Describing pictures: no model named yet — add one in setup.'; return; }
+  const queued = pendingCaptions().length;
+  const failed = archive.pages.filter((p) => p.captionStatus === 'error').length;
+  el.textContent = `Describing pictures: ${captionCount()} done${queued ? ` · ${queued} queued` : ''}`
+    + `${failed ? ` · ${failed} failed` : ''} · via ${vlm.model}`;
+}
+
+/** Mark every graphic sheet without a description, e.g. when the switch is turned on late. */
+async function queueCaptions() {
+  const vlm = archive.collection.vlm || {};
+  if (!vlm.enabled) return 0;
+  let n = 0;
+  for (const p of archive.pages) {
+    if (p.repeatOf || p.material !== 'graphic' || p.caption) continue;
+    if (p.captionStatus === 'done' || p.captionStatus === 'error') continue;
+    await archive.updatePage(p.pageId, { captionStatus: 'pending' });
+    n++;
+  }
+  return n;
+}
+
+async function pumpCaptions() {
+  const vlm = archive.collection.vlm || {};
+  if (captionsRunning || !vlm.enabled || !vlm.model) return;
+  if (!archive.dir) return;
+  if (!pendingCaptions().length) { paintCaptionLine(); return; }
+  captionsRunning = true;
+  try {
+    for (;;) {
+      const rec = pendingCaptions()[0];
+      if (!rec) break;
+      const blob = await pageBlob(archive, rec).catch(() => null);
+      if (!blob) {
+        if (!archive.dir) break;
+        await archive.updatePage(rec.pageId, { captionStatus: 'skipped' });
+        continue;
+      }
+      await archive.updatePage(rec.pageId, { captionStatus: 'running' });
+      paintCaptionLine();
+      try {
+        const text = await captionBlob(blob, {
+          baseUrl: vlm.baseUrl, model: vlm.model, brief: vlm.brief,
+        });
+        await archive.updatePage(rec.pageId, {
+          caption: text, captionStatus: 'done', captionBy: vlm.model,
+        });
+        log.info('described', rec.pageId, text.slice(0, 80));
+      } catch (e) {
+        await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: vlm.model });
+        log.warn('could not describe', rec.pageId, e && e.message);
+      }
+      paintCaptionLine();
+      paintGallery();
+      await sleep(20);
+    }
+  } finally {
+    captionsRunning = false;
+    paintCaptionLine();
+  }
+}
+
 function liveWorker() {
   for (const st of stationsByPeer.values()) {
     if (st.role === 'worker' && st.conn && st.conn.open && st.state === 'live') return st;
@@ -964,6 +1095,11 @@ async function pumpOcr() {
            and that text is the citation. A graphic with none at all is rare, and the only
            honest response is to ask a person for one. */
         needsCitation: material === 'graphic' && words < 5,
+        /* A sheet that turns out to be a picture, and never had a description yet. */
+        ...(material === 'graphic' && archive.collection.vlm.enabled
+          && !rec.caption && rec.captionStatus !== 'done'
+          ? { captionStatus: 'pending' }
+          : {}),
       });
 
       /* Now the text can answer the question the pixels could not: is this the same page
@@ -984,6 +1120,9 @@ async function pumpOcr() {
 
       paintStats();
       paintGallery();
+      if (archive.collection.vlm.enabled && material === 'graphic') {
+        pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
+      }
       if (flags.length) log.info('page flagged for review', rec.pageId, flags.map((f) => f.id).join(','));
       paintOcrLine();
       await sleep(40);
@@ -1203,6 +1342,7 @@ function paintGallery() {
         ${badge}
         ${img}
         <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}${p.material === 'graphic' ? ' · image' : ''}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
+        ${p.caption ? `<div class="thumb__cap">${escapeHtml(p.caption.length > 120 ? p.caption.slice(0, 118) + '…' : p.caption)}</div>` : ''}
         ${(p.faces || []).length ? `<div class="thumb__faces">${(p.faces || []).map((f) => {
           const name = f.personId ? archive.personName(f.personId) : '';
           return `<button type="button" class="facechip${name ? ' facechip--named' : ''}" data-page="${escapeHtml(p.pageId)}" data-face="${escapeHtml(f.faceId)}">${escapeHtml(name || 'Who is this?')}</button>`;
@@ -1398,5 +1538,5 @@ async function runExport(kind) {
 /* expose a couple of handles for the headed test harness */
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
-  paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, logs: allLogs,
+  paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, pumpCaptions, logs: allLogs,
 };

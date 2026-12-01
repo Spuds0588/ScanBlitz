@@ -452,6 +452,14 @@ white page with lines of type — so the failures to avoid are all downstream.
   gallery shows `no text · cite`, the count line says how many, and the CSV carries a
   `needsCitation` column of `yes`. Never invent a caption for a sheet; never set the flag when
   OCR was off, because then nobody knows.
+- **A local model describes what OCR cannot.** With describing switched on, the host sends only
+  `graphic` pages, one at a time after the ack, to an OpenAI-compatible vision server on
+  127.0.0.1 (Ollama, LM Studio, llama.cpp — no account, no key, nothing uploaded). The prompt
+  asks for one or two plain sentences, transcribes a legible caption or legend exactly, and
+  never guesses a name, a place or a date. The model is stored with the text (`captionBy`), the
+  description shows under the sheet in the gallery and viewer, is included in search, and is
+  exported in a `caption` column. A refusal or a timeout is an error on that page, never a
+  retry loop; a CORS refusal from a local endpoint is reported as what it is.
 - **Text dedupe cannot see graphics.** Two shots of the same print have no words to compare
   and are not deduplicated; that needs the feature-matching item in `TODO.md`, not a looser
   threshold here.

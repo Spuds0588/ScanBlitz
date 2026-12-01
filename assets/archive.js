@@ -22,6 +22,14 @@ export const DEFAULT_COLLECTION = {
   piiEnabled: true,
   ocrEnabled: true,
   facesEnabled: false,   // detection only, off by default (§4: no model for a disabled feature)
+  /* A local vision model describes the sheets OCR cannot read. Off by default; the
+     endpoint is any OpenAI-compatible server on this laptop. */
+  vlm: {
+    enabled: false,
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    model: '',
+    brief: '',
+  },
   nextEventUrl: '',
 };
 
@@ -648,6 +656,10 @@ export class Archive {
       /* Set after OCR: a graphic sheet with no readable text at all is the rare case that
          needs a person to write the citation. */
       needsCitation: false,
+      /* One sentence from a local vision model, for the pages a text reader cannot read. */
+      caption: '',
+      captionStatus: 'off',
+      captionBy: '',
       inkCoverage: capture.inkCoverage || 0,
       colourfulness: capture.colourfulness || 0,
       spread: capture.spread || 0,
@@ -828,7 +840,8 @@ h2{font-size:1rem;margin:26px 0 8px}
 .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
 figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 figure img{width:100%;display:block}
-figcaption{padding:4px 6px;font-size:.7rem;color:var(--mut);font-family:ui-monospace,Menlo,monospace}
+    figcaption{padding:4px 6px;font-size:.7rem;color:var(--mut);font-family:ui-monospace,Menlo,monospace}
+    .vcap{margin:0;padding:0 6px 6px;font-size:.75rem;color:var(--ink);line-height:1.35}
 .flag{color:#8a5a00}
 @media (prefers-color-scheme:dark){.flag{color:#f0c267}}
 .shot{position:relative;display:block}
@@ -913,7 +926,9 @@ a{color:inherit}
         + '<figcaption>p' + String(p.seq).padStart(4,'0')
         + (p.material === 'graphic' ? ' · image' : '')
         + (p.needsCitation ? ' <span class="flag">no text</span>' : '')
-        + flag + '</figcaption></figure>';
+        + flag + '</figcaption>'
+        + (p.caption ? '<p class="vcap">' + esc(p.caption) + '</p>' : '')
+        + '</figure>';
     }).join('');
     return '<div class="doc"><strong>' + esc(id) + '</strong>'
       + '<div class="mut">' + pages.length + ' page' + (pages.length===1?'':'s') + '</div>'
@@ -994,7 +1009,7 @@ a{color:inherit}
     Array.prototype.forEach.call(document.querySelectorAll('#out figure'), function(fig){
       var p = pageById(fig.id.replace(/^pg-/, ''));
       var names = p && p.faces ? p.faces.map(function(f){ return pName[f.personId] || ''; }).join(' ') : '';
-      var hay = ((p && p.ocrText) || '') + ' ' + names + ' ' + ((p && p.material) || '');
+      var hay = ((p && p.ocrText) || '') + ' ' + ((p && p.caption) || '') + ' ' + names + ' ' + ((p && p.material) || '');
       var hit = !needle || hay.toLowerCase().indexOf(needle) >= 0;
       fig.style.display = hit ? '' : 'none';
       if (hit) shown++;
@@ -1106,7 +1121,8 @@ export async function exportPdfs(archive, log, onProgress = null) {
 /** Dublin Core CSV, the shape Internet Archive and Omeka both accept. */
 export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
   const cols = ['identifier', 'title', 'creator', 'date', 'description', 'subject',
-    'coverage', 'rights', 'type', 'format', 'source', 'language', 'relation', 'needsCitation'];
+    'coverage', 'rights', 'type', 'format', 'source', 'language', 'relation', 'needsCitation',
+    'caption'];
 
   const q = (v) => {
     const s = v == null ? '' : String(v);
@@ -1143,6 +1159,7 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
       'en',
       p.relativePath,
       p.needsCitation ? 'yes' : '',
+      p.caption || '',
     ].map(q).join(','));
   }
   return rows.join('\r\n') + '\r\n';

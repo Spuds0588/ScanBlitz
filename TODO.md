@@ -61,6 +61,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Flag a graphic sheet with no readable text: `needsCitation`, gallery badge, header count, CSV column
 - [ ] A citation/caption field per page so the flag can be satisfied inside the app
 - [ ] Clear `needsCitation` from the gallery once a citation is written elsewhere
+- [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
+- [ ] Try a real model behind Ollama (e.g. qwen3-vl) on a crate of prints and tune the prompt
+- [ ] Clear a `caption` from the gallery, and re-run one page after a model or address change
 - [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
 - [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings
 - [ ] Detect map vs art print vs diagram (needs a model or a stronger layout test; today both are `graphic`)
