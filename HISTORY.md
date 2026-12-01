@@ -5,6 +5,53 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (evening) — destinations: a live mirror, and cloud adapters that wait honestly
+
+Phase 3 is done, and Phase 2 is scaffolded right up to the line where an app registration
+is required. New `assets/targets.js`: the save folder stays the primary archive and every
+extra destination is a target that copies out of it, with its own queue, its own ack state
+and its own backoff (3/10/30/90/180 s, then `failed` plus a Retry button). Queues persist in
+IndexedDB, so a reload resumes mid-copy; a job caught `writing` returns to `queued`.
+
+- **Backup folder** (Phase 3) — a second directory handle: USB stick, SD card, or a folder
+  inside a desktop sync app. Copies land live as pages are acked, and `archive.jsonl`,
+  `archive-data.js` and `viewer.html` are re-copied whenever the host rewrites them, so the
+  backup opens on its own from `file://`. That sync-folder trick is also the honest
+  zero-OAuth answer to Phase 2.
+- **Google Drive / OneDrive** (Phase 2) — real classes with the right scopes (`drive.file`,
+  app folder), but `ready` is false and their jobs sit in `waiting — waiting for app
+  registration`. Nothing pretends to upload, and the UI never shows a Connect button that
+  cannot work. The missing piece is the token exchange and the upload body.
+
+**Bug the test run found, worth the entry:** OCR left page 4 of 4 stuck at `pending` for
+ever. The job was in the queue, the engine reported ready, and no job ever ran — a drain
+race between the loop's last `await` and an enqueue. `pumpOcr` now re-kicks itself when the
+set is non-empty after a run, and warns instead of silently dropping a job whose page is
+unknown. Re-queueing that page on the fixed build read it cleanly (215 chars, conf 95), and
+a fresh page pushed through the normal path finished without help.
+
+**On the document set.** Local-AI-Test-Bench has none: its tree is the runner, two notes and
+a WASM vendor directory, and `git log --all --name-only` has never contained an image or a
+PDF. So the fixtures were drawn instead — five 1240×1754 JPEG pages on a canvas with known
+text: a 1924 probate petition and its inventory (clean), a 1961 credit letter carrying an SSN
+and a date of birth, a `CONFIDENTIAL` medical record, and a filing-fee receipt. Anything that
+reads "SSN" in those pages is the fixture, not a person.
+
+**Verified in Chrome, with real assets and OPFS standing in for a chosen folder:** five pages
+acked with byte counts matching disk and JPEG SOI/EOI on every file; real Tesseract weights
+producing 94–95% confidence text; PII flags `ssn,dob,confidential` on the letter and
+`medical,confidential` on the record, both with `reviewCleared:false`; the Dublin Core CSV in
+public mode holding 3 of 5 rows (both flagged pages excluded) while the full one holds 5;
+three PDFs, `Doc-0001.pdf` verified back at 2 pages with the right title and page size; the
+backup folder holding all five images plus the three manifests; a simulated drive error
+retrying on its own and finishing `1/1` while the backup stayed `5/5`; the end-of-session
+summary listing every destination; and zero error-level log lines.
+
+**Not verified:** a real USB stick, any actual cloud upload, the worker-laptop OCR branch
+(still needs a second machine), and `viewer.html` was not opened in a browser this round.
+
+---
+
 ## 2026-12-01 (wrap-up) — phones get a different door, open source, PWA
 
 A phone cannot host: the archive needs `showDirectoryPicker`, which no mobile browser

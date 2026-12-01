@@ -67,14 +67,29 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ---
 
-## Phase 2 — Direct cloud push adapters  (not started)
-- [ ] Google Drive `drive.file` scope, decoupled post-session upload queue
-- [ ] OneDrive equivalent
-- [ ] Desktop-sync-folder path documented as the zero-OAuth alternative
+## Phase 2 — Direct cloud push adapters
+- [x] Decoupled upload queue that never holds a capture: copies run behind the disk write
+      and the phone is acked first (`assets/targets.js`)
+- [x] Google Drive adapter scaffolded with the `drive.file` scope — jobs park as
+      "waiting for app registration", nothing pretends to upload
+- [x] OneDrive adapter scaffolded with the app-folder scope, same parking behaviour
+- [x] Desktop-sync-folder path documented as the zero-OAuth alternative (a backup folder
+      inside the Drive/OneDrive desktop sync app; `AGENTS.md` §10)
+- [ ] Google Drive: OAuth popup + resumable upload body (`CloudTarget.write`, then flip
+      `ready`) — **blocked: client id**
+- [ ] OneDrive: same, against the app folder — **blocked: app registration**
 
-## Phase 3 — Multi-target storage redundancy  (not started)
-- [ ] Mirror writes to a second directory handle (external USB)
-- [ ] Independent per-target retry queue with its own ack state
+## Phase 3 — Multi-target storage redundancy
+- [x] Mirror writes to a second directory handle (external USB / SD card / sync folder),
+      live as pages are acked
+- [x] Independent per-target retry queue with its own ack state, backoff 3/10/30/90/180 s,
+      a manual Retry, and persistence in IndexedDB so a reload resumes mid-copy
+- [x] Manifests re-copied to the backup (`archive.jsonl`, `archive-data.js`, `viewer.html`)
+      via `Archive.onManifestWritten`, so the backup opens on its own from `file://`
+- [x] Verified with a five-page fixture run: real OCR, PII flags, CSV gate, PDFs, mirror,
+      a simulated drive error retried independently (HISTORY 2026-12-01 destinations)
+- [ ] Real USB stick on the target machine (only an OPFS handle was used so far)
+- [ ] Restore practise: open the backup folder on a second machine and check `viewer.html`
 
 ---
 

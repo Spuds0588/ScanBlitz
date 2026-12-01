@@ -11,6 +11,7 @@ import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl,
 } from './archive.js';
+import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
 
@@ -18,6 +19,10 @@ const $ = (sel) => document.querySelector(sel);
 
 const log = new Logger('HOST');
 const archive = new Archive(log);
+/* Extra destinations: one live folder mirror, plus the cloud adapters that wait for
+   their app registrations. Each keeps its own queue, so none can stall a capture. */
+const destinations = new DestinationManager(archive, log);
+for (const t of defaultTargets()) destinations.add(t);
 
 /* session state */
 let peer = null;
@@ -72,6 +77,12 @@ async function boot() {
   paintFolder(restore);
   fillForm();
   wireSetup();
+
+  destinations.onChange = paintDestinations;
+  archive.onManifestWritten = () => destinations.mirrorManifest();
+  await destinations.restore();
+  paintDestinations();
+  paintMirrorButtons();
 
   if (archive.pages.length) {
     log.info('resuming with', archive.pages.length, 'indexed pages');
@@ -193,6 +204,77 @@ function wireSetup() {
   $('#export-csv').addEventListener('click', () => runExport('csv'));
   $('#export-jsonl').addEventListener('click', () => runExport('jsonl'));
   $('#share-btn').addEventListener('click', shareImpact);
+  wireDestinations();
+}
+
+/* ------------------------------------------------------------------ *
+ * destinations (backup folder + cloud adapters)
+ * ------------------------------------------------------------------ */
+function wireDestinations() {
+  const target = destinations.get('backup');
+
+  $('#pick-mirror').addEventListener('click', async () => {
+    try {
+      const dir = await target.pick(await destinations.db(), log);
+      if (dir) {
+        toast(`Backing up to “${dir.name}”`);
+        paintDestinations();
+        paintMirrorButtons();
+      }
+    } catch (e) {
+      log.error('backup folder failed', e);
+      toast('Could not use that backup folder.');
+    }
+  });
+
+  $('#regrant-mirror').addEventListener('click', async () => {
+    const ok = await target.regrant(log);
+    if (ok) {
+      paintDestinations();
+      paintMirrorButtons();
+    } else {
+      toast('Permission is still needed for the backup folder.');
+    }
+  });
+
+  $('#dest-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-retry]');
+    if (!btn) return;
+    const n = await destinations.retry(btn.dataset.retry);
+    toast(n ? `Retrying ${n} page${n === 1 ? '' : 's'}` : 'Nothing to retry');
+    paintDestinations();
+  });
+}
+
+function paintMirrorButtons() {
+  const target = destinations.get('backup');
+  const btn = $('#regrant-mirror');
+  if (!target || !btn) return;
+  btn.hidden = !target.pending;
+}
+
+function paintDestinations() {
+  const box = $('#dest-list');
+  if (!box) return;
+  box.innerHTML = destinations.targets.map((t) => {
+    const c = t.counts();
+    const total = t.jobs.length;
+    const pill = !total ? 'pill'
+      : c.failed ? 'pill pill--warn'
+        : c.done === total ? 'pill pill--ok'
+          : c.waiting === total ? 'pill pill--warn' : 'pill';
+    const retry = c.failed
+      ? `<button class="btn btn--quiet small" type="button" data-retry="${t.id}">Retry ${c.failed}</button>`
+      : '';
+    return `<div class="dest">
+      <div class="row row--between" style="gap:8px">
+        <strong>${escapeHtml(t.label)}</strong>
+        <span class="${pill}">${escapeHtml(t.summary())}</span>
+      </div>
+      <div class="small dimmer">${escapeHtml(t.note)}</div>
+      ${retry}
+    </div>`;
+  }).join('');
 }
 
 /* ------------------------------------------------------------------ *
@@ -490,6 +572,10 @@ async function commitPage(conn, meta, buffer) {
     st.lastSeen = Date.now();
     st.pending = Math.max(0, st.pending - 1);
 
+    /* Copies to the other destinations queue behind the disk write and never hold the
+       ack: the page is safe the moment the save folder has it. */
+    destinations.enqueue(rec);
+
     /* The ack means "safely on disk". The phone keeps its copy until it sees this. */
     conn.send({ t: 'ack', pageId, docId: rec.docId, seq: rec.seq, path: rec.relativePath });
 
@@ -549,7 +635,8 @@ async function pumpOcr() {
     const pageId = ocrQueue.values().next().value;
     ocrQueue.delete(pageId);
     const rec = archive.pages.find((p) => p.pageId === pageId);
-    if (!rec) continue;
+    if (!rec) { log.warn('ocr job for an unknown page', pageId); continue; }
+    log.debug('ocr job start', pageId);
 
     let res = null;
     try {
@@ -588,6 +675,9 @@ async function pumpOcr() {
 
   ocrRunning = false;
   paintOcrLine();
+  // A page queued while the last iteration was finishing would otherwise sit in the set
+  // with no runner and never leave `pending` (seen on 2026-12-01, page 4 of 4).
+  if (ocrQueue.size) setTimeout(() => pumpOcr(), 0);
 }
 
 async function runLocally(rec) {
@@ -775,6 +865,10 @@ async function endSession() {
   cueEnd();
 
   log.ok('session ended after', archive.pages.length, 'pages');
+  const left = destinations.pending();
+  if (left) log.info(left, 'page copies still queued for other destinations');
+  await destinations.flush();
+  paintDestinations();
   showSummary();
 }
 
@@ -801,7 +895,11 @@ function showSummary() {
       Written to <strong>${escapeHtml(archive.dir ? archive.dir.name : 'downloads')}</strong>:
       <code>images/</code>, <code>archive.jsonl</code>, <code>archive-data.js</code>, <code>viewer.html</code>.
       Open <code>viewer.html</code> directly — no server needed.
-    </p>`;
+    </p>
+    ${destinations.targets.map((t) => `<div class="row row--between small" style="padding:4px 0;border-top:1px solid var(--line-soft)">
+      <span>${escapeHtml(t.label)}</span>
+      <span class="dimmer">${escapeHtml(t.summary())}</span>
+    </div>`).join('')}`;
 
   const note = $('#export-note');
   if (flagged) {
@@ -870,4 +968,4 @@ async function runExport(kind) {
 }
 
 /* expose a couple of handles for the headed test harness */
-window.__SB = { archive, log, stationsByPeer, logs: allLogs };
+window.__SB = { archive, log, stationsByPeer, destinations, commitPage, enqueueOcr, logs: allLogs };

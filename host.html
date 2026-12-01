@@ -55,6 +55,9 @@
 
   #summary-body .statgrid { margin-bottom: 6px; }
   .ocr-line { font-size: 0.8rem; color: var(--ink-3); }
+  .dest { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .dest:last-of-type { border-bottom: 0; }
+  .dest .btn { justify-self: start; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -162,6 +165,23 @@
             This browser cannot write to a folder. Use Chrome or Edge on the desktop for the Host.
             Captures would have nowhere to land.
           </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>Destinations</h2>
+          <span class="small dimmer">copies, not the original</span>
+        </div>
+        <p class="small muted" style="margin-bottom:12px">
+          Every page is written to the save folder first and copied here after. Each
+          destination keeps its own queue and its own retry, so a slow stick or an
+          unplugged drive cannot block a capture.
+        </p>
+        <div id="dest-list" class="stack-s"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="pick-mirror" type="button">Choose backup folder…</button>
+          <button class="btn btn--quiet" id="regrant-mirror" type="button" hidden>Re-allow backup folder</button>
         </div>
       </div>
 

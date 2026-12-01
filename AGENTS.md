@@ -212,7 +212,36 @@ Never `pkill -f chrome` — that kills the user's real browser. Always match the
 
 ---
 
-## 10. Landing page voice and the brand mark
+## 10. Destinations — the archive is not one folder any more
+
+The save folder chosen in setup is the primary archive and `Archive` writes it first.
+Everything else is a **target** in `assets/targets.js`, and a target only ever copies *out
+of* that folder. Never invert that direction.
+
+- **A copy can never block a capture.** `commitPage` acks the phone as soon as the primary
+  write closes; copies queue behind it. A dead USB stick or an unconfigured cloud account
+  costs a warning line, never a dropped page and never a stalled image.
+- **Every target owns its queue and its ack state**, persisted in IndexedDB (`kv` →
+  `destinations`) and resumed on reload; a job caught mid-`writing` goes back to `queued`.
+  Backoff is 3 s → 10 s → 30 s → 90 s → 180 s, then `failed` with a manual **Retry**. One
+  target failing must never touch another's queue.
+- **A target that is not ready parks its jobs** in `waiting` with a reason shown in the UI.
+  It does not retry into a wall and it does not fake success. That is how Google Drive and
+  OneDrive ship: `CloudTarget.ready` is false until an installed adapter sets it.
+- **No half-installed OAuth.** When the registrations land, the token exchange and upload
+  body go into `CloudTarget.write` and `ready` flips. Until then the UI must never offer a
+  Connect button that cannot work.
+- **The zero-OAuth answer is the backup folder.** A second directory handle can point at a
+  USB stick, an SD card, or a folder inside the Google Drive / OneDrive desktop sync app.
+  Say so in the setup card; it is the recommended path for anyone who would rather not
+  authorize anything.
+- **The backup is complete, not partial.** Images land as copies arrive, and the three
+  generated manifests are re-copied whenever the host rewrites them
+  (`Archive.onManifestWritten`), so the backup opens on its own with `file://`.
+
+---
+
+## 11. Landing page voice and the brand mark
 
 The product name in copy is **ScanBlitz**; the thing a user runs is a **scanning party**.
 That phrase is deliberate — it tells a volunteer this is social and quick, not a chore.

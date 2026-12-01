@@ -65,6 +65,8 @@ export class Archive {
     this._db = null;
     this._viewerDirty = false;
     this._viewerTimer = null;
+    /* Set by the host: lets extra destinations copy the generated manifests too. */
+    this.onManifestWritten = null;
   }
 
   /* -- mutex ------------------------------------------------------- */
@@ -327,6 +329,12 @@ export class Archive {
       await vw.close();
     });
     this.log.debug('manifest + viewer written', this.pages.length);
+
+    if (typeof this.onManifestWritten === 'function') {
+      Promise.resolve()
+        .then(() => this.onManifestWritten())
+        .catch((e) => this.log.warn('manifest fan-out failed', e));
+    }
   }
 
   async clearIndex() {
