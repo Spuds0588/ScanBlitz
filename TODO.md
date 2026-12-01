@@ -45,9 +45,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Tap-target floor asserted in the harness (96 px primary, 56 px others)
 - [x] Build + push to `main`, verify the production URL
 - [ ] Real phone on real Wi-Fi (iOS Safari + Android Chrome) — **not yet done**
-- [x] Host-side duplicate detection: SHA-256 for a re-sent capture, OCR-text similarity for a re-shot page
+- [x] Host-side duplicate detection: SHA-256 for a re-sent capture, OCR-text similarity proposes a re-shot page
+- [x] Repeat candidates need a human: "Same page" / "Keep both" in the gallery; nothing leaves the exports until clicked
+- [x] Boilerplate guard: number tokens (dates, amounts, case numbers) must match, so two contracts off one template are not flagged
+- [ ] Thresholds checked against real volunteer captures — they come from drawn fixtures and synthetic OCR noise
 - [ ] Deduplicate photos with no text — needs feature matching (ORB/AKAZE), not a coarse hash
-- [ ] Threshold check on real volunteer captures: 0.82 was measured on drawn fixtures only
+- [ ] Let the organizer bulk-confirm candidates ("all same page" / "all keep") once there are enough to be tedious
 
 ---
 

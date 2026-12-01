@@ -24,7 +24,7 @@ lands on one laptop's disk. No installs, no accounts, no server, no uploads.
 | 4 | Volunteer phone | Tap **Start scanning** once. Then just place pages and turn them. |
 | 5 | Volunteer phone | A sharp, steady page captures itself and **chimes** — that sound means *turn the page*. |
 | 6 | Host laptop | Pages appear live, ranked by accepted pages, written straight to disk. |
-| 7 | Host laptop | **End session** → multi-page PDFs, Dublin Core CSV, `archive.jsonl`. Repeats are flagged, not exported. |
+| 7 | Host laptop | **End session** → multi-page PDFs, Dublin Core CSV, `archive.jsonl`. Possible repeats are flagged for a one-tap decision. |
 
 Optional: other laptops open **Join as a worker** and enter the same code to share the
 text-recognition load.
@@ -52,12 +52,14 @@ text-recognition load.
 
 A page that arrives twice is kept, never deleted. The **same capture** arriving again — a
 phone that lost its ack and re-sent — is matched on the bytes, written to `duplicates/` and
-recorded on the page it repeats, so `archive.jsonl` accounts for every file on disk. A
-**re-shot page** is caught after text recognition: if the recognised words are the same as a
-page already in the archive, the newer one is marked `repeatOf`, and the PDFs, the viewer and
-the CSV leave it out. Documents that merely look alike stay separate — a lookalike deed
-measured 0.37 against the 0.82 threshold. Photos carry no text, so two shots of the same
-photograph are not deduplicated.
+recorded on the page it repeats, so `archive.jsonl` accounts for every file on disk.
+
+A **re-shot page** is only ever *proposed*. If the recognised words match an earlier page on
+the numbers (dates, amounts, case numbers) and on the long words, the gallery marks it
+`possible repeat` and offers **Same page** and **Keep both**. Until someone clicks, the page
+stays in the PDFs, the viewer and the CSV: a contract off the same template differs by three
+fields, and it must never disappear from the exports on its own. Photos carry no text, so two
+shots of the same photograph are not deduplicated.
 
 ### Where else the pages go
 

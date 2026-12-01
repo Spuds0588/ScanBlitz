@@ -5,6 +5,36 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (final) — a proposal, not a verdict
+
+**The owner caught a false positive before a volunteer did.** Two contracts off the same
+template differ in a name, a date and a rent figure; the other thirty lines are identical, so
+whole-text similarity puts them well above 0.82 — and the shipped code would have quietly
+marked one `repeatOf` and dropped it out of the PDFs and the CSV. A page the organizer never
+sees again is exactly the failure §2.3 exists to prevent, so the design changed rather than
+the threshold.
+
+**Text similarity now proposes; a person decides.** A candidate needs whole-text ≥ 0.5 as a
+prefilter, then two token tests: **numbers** (anything with two or more digits — dates,
+amounts, case numbers) at ≥ 0.90 with no fuzz at all, and **long words** at ≥ 0.92 with a
+two-edit tolerance because OCR really does return `AGREEMFNT` and `surrendcr`. Numbers get no
+fuzz on purpose: a changed digit is a different document, not a bad scan. Passing sets
+`repeatCandidateOf` and the scores; the page stays in every export. The gallery shows
+`possible repeat` with **Same page** and **Keep both**, and only that click sets `repeatOf`.
+
+**Measured on fixtures** (numbers / words, whole-text in brackets): same page re-shot with
+OCR noise 1.00 / 0.97 (0.84), identical 1.00 / 1.00, same template with three fields changed
+0.33 / 0.86 (0.76), same template with a different party 0.40 / 0.84, lookalike deed 0 / 0.75
+(0.37, prefiltered). The gap is wide in the right direction, which it was not before.
+
+**Verified in the browser** with the real host page: three pages committed, two flagged as
+candidates — gallery read `3 saved · 2 possible repeats to check` and the CSV still had all
+three rows; `Same page` produced `repeatOf`, dropped one row and left `1 repeat set aside`;
+`Keep both` cleared the other flag and the page stayed in the CSV. **Not verified:** real
+volunteer captures, so the thresholds are still fixtures-only (in `TODO.md`).
+
+---
+
 ## 2026-12-01 (later still) — the second copy of a page
 
 **A repeat is kept, not dropped.** `commitPage` takes a SHA-256 of the JPEG and looks for

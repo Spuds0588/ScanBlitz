@@ -9,7 +9,7 @@ import {
 } from './core.js';
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
-  exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findTextDuplicate,
+  exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
 } from './archive.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
@@ -796,11 +796,19 @@ async function pumpOcr() {
       });
 
       /* Now the text can answer the question the pixels could not: is this the same page
-         as one already in the archive? Mark it, and keep it out of the exports. */
-      const sameText = findTextDuplicate(archive.pages, res.text, { exceptId: rec.pageId });
-      if (sameText) {
-        await archive.updatePage(rec.pageId, { repeatOf: sameText.pageId });
-        log.info('repeat page recognised from its text', rec.pageId, 'repeats', sameText.pageId);
+         as one already in the archive? It only ever raises a question — a person decides —
+         because boilerplate contracts differ by three fields and would otherwise be
+         hidden from the exports without anyone noticing. */
+      const cand = findRepeatCandidate(archive.pages, res.text, { exceptId: rec.pageId });
+      if (cand) {
+        await archive.updatePage(rec.pageId, {
+          repeatCandidateOf: cand.page.pageId,
+          repeatScore: +cand.score.toFixed(3),
+          repeatNumbers: +cand.numbers.toFixed(3),
+          repeatWords: +cand.words.toFixed(3),
+        });
+        log.info('possible repeat, needs a look', rec.pageId, 'looks like', cand.page.pageId,
+          cand.score.toFixed(2), 'numbers', cand.numbers.toFixed(2), 'words', cand.words.toFixed(2));
       }
 
       paintStats();
@@ -870,6 +878,16 @@ function dupCount() {
   );
 }
 
+/** Pages flagged as *possible* repeats — still in the exports until someone confirms. */
+function candidateCount() {
+  return archive.pages.filter((p) => p.repeatCandidateOf && !p.repeatOf).length;
+}
+
+/** Copies held beside the archive because their bytes arrived twice. */
+function exactDupCount() {
+  return archive.pages.reduce((a, p) => a + (p.duplicates || []).length, 0);
+}
+
 function paintStats() {
   if ($('#stat-pages')) {
     $('#stat-pages').textContent = archive.pages.length;
@@ -909,9 +927,44 @@ function paintLeaderboard() {
   }).join('');
 }
 
+async function onGalleryClick(e) {
+  const confirmBtn = e.target.closest('[data-dup-confirm]');
+  const keepBtn = e.target.closest('[data-dup-keep]');
+  if (!confirmBtn && !keepBtn) return;
+  const btn = confirmBtn || keepBtn;
+  const pageId = confirmBtn ? confirmBtn.dataset.dupConfirm : keepBtn.dataset.dupKeep;
+  const page = archive.pages.find((p) => p.pageId === pageId);
+  if (!page) return;
+  btn.disabled = true;
+  try {
+    if (confirmBtn && page.repeatCandidateOf) {
+      const of = page.repeatCandidateOf;
+      await archive.updatePage(pageId, { repeatOf: of, repeatCandidateOf: null });
+      log.info('repeat confirmed by hand', pageId, 'repeats', of);
+      toast('Set aside — it stays on disk but leaves the exports.');
+    } else {
+      await archive.updatePage(pageId, {
+        repeatCandidateOf: null, repeatScore: null, repeatNumbers: null, repeatWords: null,
+      });
+      log.info('both pages kept', pageId);
+      toast('Both pages kept.');
+    }
+    paintStats();
+    paintGallery();
+  } catch (err) {
+    log.error('repeat decision failed', err);
+    toast('Could not update that page.');
+    btn.disabled = false;
+  }
+}
+
 function paintGallery() {
   const box = $('#gallery');
   if (!box) return;
+  if (!box.dataset.wired) {
+    box.dataset.wired = '1';
+    box.addEventListener('click', onGalleryClick);
+  }
   const empty = $('#gallery-empty');
   const count = $('#gallery-count');
 
@@ -924,8 +977,12 @@ function paintGallery() {
   if (empty) empty.hidden = true;
   if (count) {
     const dups = dupCount();
+    const cands = candidateCount();
     const size = fmtBytes(archive.pages.reduce((a, p) => a + (p.bytes || 0), 0));
-    count.textContent = `${archive.pages.length} saved${dups ? ` · ${dups} repeat${dups === 1 ? '' : 's'} set aside` : ''} · ${size}`;
+    count.textContent = `${archive.pages.length} saved`
+      + `${dups ? ` · ${dups} repeat${dups === 1 ? '' : 's'} set aside` : ''}`
+      + `${cands ? ` · ${cands} possible repeat${cands === 1 ? '' : 's'} to check` : ''}`
+      + ` · ${size}`;
   }
 
   const byDoc = new Map();
@@ -942,14 +999,28 @@ function paintGallery() {
       const url = thumbUrls.get(p.pageId);
       const flagged = (p.piiFlags || []).length > 0 && !p.reviewCleared;
       const repeat = !!p.repeatOf;
+      const candidate = !!p.repeatCandidateOf && !repeat;
       const img = url
         ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
         : '<div style="height:100%;display:grid;place-items:center;color:var(--ink-3);font-size:.75rem">saved</div>';
+      const badge = flagged
+        ? '<span class="thumb__flag">review</span>'
+        : repeat
+          ? `<span class="thumb__flag thumb__flag--repeat" title="Same page as ${escapeHtml(p.repeatOf)}">repeat</span>`
+          : candidate
+            ? `<span class="thumb__flag" title="${Math.round((p.repeatScore || 0) * 100)}% of the words match ${escapeHtml(p.repeatCandidateOf)}">possible repeat</span>`
+            : '';
+      const acts = candidate
+        ? `<div class="thumb__acts">
+             <button type="button" data-dup-confirm="${escapeHtml(p.pageId)}">Same page</button>
+             <button type="button" data-dup-keep="${escapeHtml(p.pageId)}">Keep both</button>
+           </div>`
+        : '';
       return `<figure class="thumb${flagged ? ' thumb--pii' : ''}" style="margin:0">
-        ${flagged ? '<span class="thumb__flag">review</span>'
-          : repeat ? `<span class="thumb__flag thumb__flag--repeat" title="Same page as ${escapeHtml(p.repeatOf)}">repeat</span>` : ''}
+        ${badge}
         ${img}
         <figcaption class="thumb__tag"><span>p${String(p.seq).padStart(4, '0')}</span><span>${escapeHtml((p.volunteerName || '').split('-')[0])}</span></figcaption>
+        ${acts}
       </figure>`;
     }).join('');
     const total = byDoc.get(docId).length;
@@ -1050,9 +1121,17 @@ function showSummary() {
       <code>images/</code>, <code>archive.jsonl</code>, <code>archive-data.js</code>, <code>viewer.html</code>.
       Open <code>viewer.html</code> directly — no server needed.
     </p>
-    ${dupCount() ? `<p class="small" style="margin-top:8px">
-      ${dupCount()} repeat page${dupCount() === 1 ? ' was' : 's were'} kept in <code>duplicates/</code> —
-      nothing was thrown away, and the PDFs, the viewer and the CSV leave them out.
+    ${exactDupCount() ? `<p class="small" style="margin-top:8px">
+      ${exactDupCount()} cop${exactDupCount() === 1 ? 'y' : 'ies'} of the same capture
+      ${exactDupCount() === 1 ? 'is' : 'are'} kept in <code>duplicates/</code> — nothing was thrown away.
+    </p>` : ''}
+    ${archive.pages.some((p) => p.repeatOf) ? `<p class="small" style="margin-top:8px">
+      ${archive.pages.filter((p) => p.repeatOf).length} page${archive.pages.filter((p) => p.repeatOf).length === 1 ? ' was' : 's were'}
+      confirmed as a repeat and left out of the exports.
+    </p>` : ''}
+    ${candidateCount() ? `<p class="small" style="margin-top:8px">
+      ${candidateCount()} page${candidateCount() === 1 ? '' : 's'} may repeat another and ${candidateCount() === 1 ? 'is' : 'are'}
+      <strong>still in the exports</strong> — decide in the gallery.
     </p>` : ''}
     ${destinations.targets.map((t) => `<div class="row row--between small" style="padding:4px 0;border-top:1px solid var(--line-soft)">
       <span>${escapeHtml(t.label)}</span>
@@ -1126,4 +1205,7 @@ async function runExport(kind) {
 }
 
 /* expose a couple of handles for the headed test harness */
-window.__SB = { archive, log, stationsByPeer, destinations, commitPage, enqueueOcr, logs: allLogs };
+window.__SB = {
+  archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
+  paintGallery, paintStats, paintLeaderboard, logs: allLogs,
+};

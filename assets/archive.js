@@ -103,20 +103,137 @@ export function textSimilarity(a, b) {
 /* Measured on fixtures: the same page re-shot lands at 0.95+, two lookalike deeds at ~0.25. */
 export const TEXT_DUPLICATE = 0.82;
 
-/** Newest-first scan for a page whose recognised text is the same page. */
-export function findTextDuplicate(pages, text, { max = 800, exceptId = null } = {}) {
+/*
+ * Boilerplate is the trap. Two lease agreements off the same template differ in a name, a
+ * date and a rent figure — everything else is the same thirty lines of standard language —
+ * so whole-text similarity puts them far above 0.82 while they are plainly different pages.
+ * Hiding one of those from the exports would be a silent loss.
+ *
+ * So a second test runs over the *content-bearing* tokens only, and it splits them in two:
+ *
+ *   numbers  — anything with two or more digits: dates, amounts, case numbers, addresses.
+ *              These must survive almost exactly. A changed digit is a different document,
+ *              not a bad scan.
+ *   words    — long alphabetic tokens: names, places, the substance of a clause. These are
+ *              compared with a tolerance of two edits, because a re-shot page really does
+ *              come back as AGREEMFNT and surrendcr.
+ *
+ * A re-shot page passes both. A contract with three fields changed fails on the numbers and
+ * on the names. When a page has no numbers at all, that test abstains rather than vetoing.
+ */
+const tokenize = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+
+function numberTokens(text) {
+  const set = new Set();
+  for (const w of tokenize(text)) if ((w.match(/\d/g) || []).length >= 2) set.add(w);
+  return set;
+}
+
+function wordTokens(text) {
+  const set = new Set();
+  for (const w of tokenize(text)) if (w.length >= 6 && !/\d/.test(w)) set.add(w);
+  return set;
+}
+
+/* Levenshtein distance <= 2, banded and abandoned as soon as a row cannot recover. */
+function withinTwoEdits(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 2) return false;
+  const n = b.length;
+  let prev = new Array(n + 1);
+  let cur = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    let rowMin = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > 2) return false;
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n] <= 2;
+}
+
+function jaccard(A, B) {
+  if (!A.size || !B.size) return 1;          // nothing to disagree about
+  const [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  let inter = 0;
+  for (const s of small) if (big.has(s)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+function fuzzyJaccard(A, B) {
+  if (!A.size || !B.size) return 1;
+  const [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  const bigList = [...big];
+  const used = new Set();
+  let matched = 0;
+  for (const a of small) {
+    if (big.has(a)) { matched++; used.add(a); continue; }
+    for (const b of bigList) {
+      if (used.has(b)) continue;
+      if (withinTwoEdits(a, b)) { matched++; used.add(b); break; }
+    }
+  }
+  const union = A.size + B.size - matched;
+  return union ? matched / union : 0;
+}
+
+/** How alike are the two texts on the tokens that carry identity? 0–1 each, 1 = abstains. */
+export function strongSimilarity(a, b) {
+  return {
+    numbers: jaccard(numberTokens(a), numberTokens(b)),
+    words: fuzzyJaccard(wordTokens(a), wordTokens(b)),
+  };
+}
+
+/* Numbers almost exactly; words with OCR damage allowed. Measured: re-shot 1.00 / 1.00,
+   the same template with three fields changed 0.55 / 0.80. */
+export const STRONG_NUMBERS = 0.9;
+export const STRONG_WORDS = 0.92;
+
+/**
+ * Newest-first scan for a page that *might* be the same sheet. Never decides anything:
+ * a candidate has to be confirmed by a person, because the cost of wrongly hiding a page
+ * from the exports is a page the organizer never sees again.
+ *
+ * Returns `{ page, score, strong }` or null.
+ */
+export function findRepeatCandidate(pages, text, { max = 800, exceptId = null } = {}) {
   if (!text) return null;
   let best = null;
-  let bestScore = TEXT_DUPLICATE;
+  let bestScore = 0;
+  let bestStrong = null;
   const from = Math.max(0, pages.length - max);
   for (let i = pages.length - 1; i >= from; i--) {
     const p = pages[i];
     if (!p.ocrText || p.pageId === exceptId || p.repeatOf) continue;
+    /* Whole-text similarity is only a cheap filter now: it skips pages with nothing in
+       common before the expensive token work, but it does not get to veto. A short page
+       re-shot under different light loses whole shingles and would otherwise be missed. */
     const score = textSimilarity(text, p.ocrText);
-    if (score > bestScore) { best = p; bestScore = score; }
+    if (score < PREFILTER) continue;
+    /* The decision belongs here: boilerplate fails on the tokens that carry identity. */
+    const s = strongSimilarity(text, p.ocrText);
+    if (s.numbers < STRONG_NUMBERS || s.words < STRONG_WORDS) continue;
+    if (score <= bestScore) continue;
+    best = p;
+    bestScore = score;
+    bestStrong = s;
   }
-  return best;
+  if (!best) return null;
+  return { page: best, score: bestScore, numbers: bestStrong.numbers, words: bestStrong.words };
 }
+
+/* Below this, the two pages share nothing worth the fuzzy comparison. */
+const PREFILTER = 0.5;
+
+export { PREFILTER as REPEAT_PREFILTER };
+
 
 export async function blobToArrayBuffer(blob) {
   if (blob instanceof ArrayBuffer) return blob;

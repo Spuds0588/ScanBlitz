@@ -43,18 +43,29 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
    records, never from a side queue: anything still `pending` gets read, in capture order.
    A side queue can lose a page (it did, twice, on 2026-12-01) and a page nobody reads is
    invisible to the organizer.
-8. **A repeat page is kept and held out of the exports.** Nothing captured is ever deleted.
-   The **same capture** arriving twice (a phone that lost its ack and re-sent, a queue
-   flushed after a reconnect) is matched by a SHA-256 of the bytes and written to
-   `duplicates/<docId>/`, outside `images/`; the page it repeats records the copy in its
-   `duplicates[]`, so `archive.jsonl` still accounts for every byte on disk. A **re-shot
-   page** — different bytes, same sheet — is caught after OCR: 5-word shingle similarity
-   over `TEXT_DUPLICATE` (0.82) sets `repeatOf` on the newer page, and the PDFs, the viewer
-   and the CSV skip it. Do not reintroduce an image hash for this: measured on fixtures, a
-   lookalike deed with the same layout sat **7 bits** apart while the same page re-shot 6 px
-   over sat **49**, so a perceptual hash answers the question backwards. Text is the signal.
-   A consequence to state plainly: photos carry no text, so two shots of the same photograph
-   are not deduplicated.
+8. **A repeat is kept, and nothing is hidden without a person's say-so.** Nothing captured is
+   ever deleted, and nothing is quietly dropped from the deliverables either.
+   - The **same capture** arriving twice (a phone that lost its ack and re-sent, a queue
+     flushed after a reconnect) is matched by a SHA-256 of the bytes and written to
+     `duplicates/<docId>/`, outside `images/`. The page it repeats records the copy in its
+     `duplicates[]`, so `archive.jsonl` still accounts for every byte on disk. That match is
+     exact, so the copy is the one thing kept out of the exports automatically.
+   - A **re-shot page** is only ever *proposed*. After OCR, `findRepeatCandidate` needs all
+     of: whole-text shingle similarity ≥ 0.5 (a cheap prefilter, not a decision), number
+     tokens (two or more digits — dates, amounts, case numbers) ≥ 0.90, and long-word tokens
+     ≥ 0.92 with a two-edit tolerance for OCR damage. It then sets `repeatCandidateOf` plus
+     the scores, and the page **stays in the PDFs, the viewer and the CSV**. The gallery shows
+     "possible repeat" with **Same page** and **Keep both**; only that click sets `repeatOf`
+     and takes the page out of the exports.
+   - Boilerplate is why. Two leases off one template differ in a name, a date and a rent
+     figure; whole-text similarity alone puts them far above 0.82 and would hide a real page.
+     Measured on fixtures: re-shot 1.00 numbers / 0.97 words, three fields changed 0.33 / 0.86,
+     another party entirely 0.40 / 0.84.
+   - Do not reintroduce an image hash: a lookalike deed with the same layout sat **7 bits**
+     apart while the same page re-shot 6 px over sat **49**, so a perceptual hash answers the
+     question backwards. Text is the signal.
+   - State the limit plainly: photos carry no text, so two shots of the same photograph are
+     not deduplicated.
 
 ---
 
@@ -291,18 +302,23 @@ cost a page, a reading job, or a phone's place in the session.
 
 Two questions, two answers, and neither of them throws a page away (§2.8).
 
-| Question | Test | Where it fires |
+| Question | Test | Who decides |
 | --- | --- | --- |
-| Is this the same capture again? | SHA-256 of the JPEG bytes | `commitPage`, before anything is painted |
-| Is this the same page shot twice? | 5-word shingle Jaccard on OCR text, ≥ 0.82 | after OCR finishes, on `updatePage` |
+| Is this the same capture again? | SHA-256 of the JPEG bytes | automatic — it is exact |
+| Might this be the same sheet? | prefilter ≥ 0.5, numbers ≥ 0.90, words ≥ 0.92 (two-edit tolerance) | a person, in the gallery |
+| Is it really a repeat? | the **Same page** button | a person — this is what sets `repeatOf` |
 
-The first is exact and cheap; it catches the lost-ack re-send. The second is approximate and
-needs text; it catches the gate re-arming and two volunteers covering one stack. A page found
-by text is marked `repeatOf: <pageId>` — it keeps its image, its record and its own OCR text,
-but the PDFs, the viewer and the Dublin Core CSV leave it out, and the Host gallery flags it.
-Measured separation on fixtures: re-shot page 1.000, lookalike deed 0.371, unrelated document
-0.000. Pages under 25 recognised words are never called duplicates — a blank sheet would
-otherwise match every other blank sheet.
+The exact test catches the lost-ack re-send and costs one digest. The text test can only raise
+a question, because the failure modes are asymmetric: a false positive hides a page the
+organizer never sees again, while a false negative costs one duplicate in a PDF. So the
+candidate keeps its place in every export until a human confirms, and `Keep both` clears the
+flag. Pages under 25 recognised words are never candidates — a blank sheet would otherwise
+match every other blank sheet.
+
+Measured on fixtures (numbers / words): re-shot page 1.00 / 0.97, same template with three
+fields changed 0.33 / 0.86, same template with different parties 0.40 / 0.84, lookalike deed
+(whole-text 0.37, prefiltered). That gap is the whole design: the words that change in a
+contract are the tokens that say which contract it is.
 
 ---
 

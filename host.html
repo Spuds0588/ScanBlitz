@@ -50,6 +50,14 @@
     background: var(--warn-bg); color: var(--warn);
   }
   .thumb__flag--repeat { background: var(--surface-2); color: var(--ink-2); }
+  .thumb__acts { display: flex; gap: 6px; margin-top: 6px; }
+  .thumb__acts button {
+    flex: 1 1 0; min-height: 40px; padding: 4px 8px; font-size: 0.74rem; font-weight: 650;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
+    color: var(--ink); cursor: pointer;
+  }
+  .thumb__acts button:hover { border-color: var(--accent); }
+  .thumb__acts button:disabled { opacity: 0.55; cursor: default; }
   .docgroup { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--surface); }
   .docgroup + .docgroup { margin-top: 12px; }
   .docgroup__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
