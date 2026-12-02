@@ -5,6 +5,33 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twelfth round) — ending a session takes two answers when volunteers are connected
+
+- **Asked for:** "require a double confirm if volunteers are still connected before finishing a
+  session."
+- **The gap:** *End session* asked one question and never looked at who was in the room, so the
+  host could end a session with five phones mid-page from a single click.
+- **Now:** the first question is unchanged (*End this session?*, with the count of pages still
+  uploading when there are any). If `liveVolunteers()` finds stations that are still connected,
+  a second question follows — "5 volunteers are still connected" with
+  "Volunteer-01, Volunteer-02, Volunteer-03 and 2 more" and a true sentence about what happens
+  (saved pages stay, anything on a phone waits there) — whose confirm is *Disconnect them all
+  and end* in the danger colour and whose cancel is *Keep the session open*. Singular reads
+  "1 volunteer is still connected · Volunteer-01 is connected…"; four or more names become
+  "three names and N more".
+- **Nothing is torn down before both answers.** The teardown (`sessionActive = false`,
+  `peer.destroy()`, timers, `cueEnd()`) still sits after the questions, so backing out of the
+  second leaves the session and its stations untouched — checked.
+- **Measured** in a headed browser against a live session with fabricated live stations: with 1
+  station the second dialog read "1 volunteer is still connected" and its confirm carried
+  `btn--danger`; with 5 it read "5 volunteers are still connected" and named the first three
+  plus "and 2 more"; cancelling it left the live view up, no summary and the station still in
+  the map; with every station marked left, one question ended the session and showed the
+  summary; with a volunteer present, two yes answers ended it and showed the summary.
+- **Not tested with real phones on the signalling server** — the stations were fabricated in
+  the page, so what a real connection does when the host tears down mid-page (the phone shows
+  its "session ended" banner and keeps its outbox) is unchanged code, not re-driven here.
+
 ## 2026-12-02 (eleventh round) — rights is a row of buttons, not a dropdown
 
 - **Reported:** "I don't like dropdowns from a UX perspective" — replace them with buttons, show

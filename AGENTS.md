@@ -380,6 +380,15 @@ cost a page, a reading job, or a phone's place in the session.
   closes the summary, hides the live view, clears the code pill and the station list, and
   repaints the start screen with the folder still chosen and the pages still on disk. Ending a
   session ends the *session*, never the archive.
+- **Ending a session asks twice when people are still in the room.** The first question is
+  "are you done?" (it names any pages still uploading, because those stay queued on the phones).
+  If `liveVolunteers()` finds stations whose connection is still open, a second question names
+  how many and who — "5 volunteers are still connected · Volunteer-01, Volunteer-02,
+  Volunteer-03 and 2 more" — and its button says *Disconnect them all and end* in the danger
+  colour, with *Keep the session open* as the way back. Two separate taps: a laptop open on a
+  table takes stray clicks, and one stray click should not empty a room mid-page. Backing out
+  of the second question leaves the session exactly as it was (nothing is torn down before both
+  answers are in: no `sessionActive = false`, no `peer.destroy()`).
 - **Export is its own button, open at any time.** `Export` in the top bar opens a dialog with
   the three exports (PDFs, Dublin Core CSV, `archive.jsonl`); the summary keeps one
   *Export pages…* that opens the same dialog. The export dialog is the only place that holds

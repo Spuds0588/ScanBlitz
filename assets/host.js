@@ -2536,13 +2536,18 @@ function paintGallery() {
 /* ------------------------------------------------------------------ *
  * confirm dialog
  * ------------------------------------------------------------------ */
-function askConfirm({ title, body, confirmLabel = 'Continue' }) {
+function askConfirm({ title, body, confirmLabel = 'Continue', cancelLabel = 'Cancel', danger = false }) {
   const dlg = $('#confirm-dialog');
   $('#confirm-title').textContent = title;
   $('#confirm-body').textContent = body;
   const yes = $('#confirm-yes');
   const no = $('#confirm-no');
   yes.textContent = confirmLabel;
+  no.textContent = cancelLabel;
+  /* A question that disconnects people is not a normal "continue": it is drawn as the
+     dangerous choice, in a different colour, with a button that says what will happen. */
+  yes.classList.toggle('btn--danger', !!danger);
+  yes.classList.toggle('btn--primary', !danger);
 
   return new Promise((resolve) => {
     const done = (v) => {
@@ -2564,6 +2569,20 @@ function askConfirm({ title, body, confirmLabel = 'Continue' }) {
 /* ------------------------------------------------------------------ *
  * end session
  * ------------------------------------------------------------------ */
+/** Phones and helper laptops that are connected right now, as opposed to ones that left. */
+function liveVolunteers() {
+  return [...stationsByPeer.values()].filter((s) => s.state === 'live' && s.conn && s.conn.open);
+}
+
+/** "Volunteer-01, Volunteer-02 and 2 more" — enough names to recognise the room. */
+function nameList(stations) {
+  const names = stations.map((s) => s.name || 'a phone');
+  if (names.length <= 3) {
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  }
+  return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+}
+
 async function endSession() {
   const pending = [...stationsByPeer.values()].reduce((a, s) => a + (s.pending || 0), 0);
 
@@ -2573,8 +2592,34 @@ async function endSession() {
       ? `${pending} page${pending === 1 ? '' : 's'} are still uploading from phones. Ending now leaves them queued on those phones — they can rejoin the same session later.`
       : 'Phones will be disconnected. Pages already saved stay in your folder.',
     confirmLabel: pending > 0 ? 'End anyway' : 'End session',
+    cancelLabel: 'Keep scanning',
   });
   if (!ok) return;
+
+  /* A second question when people are still in the room. The first one asks "are you done?";
+     this one asks "you are about to cut off N volunteers mid-page". Two separate taps, because
+     a stray click on a laptop on a table should not empty the room. */
+  const live = liveVolunteers();
+  if (live.length) {
+    const who = nameList(live);
+    const stillOk = await askConfirm({
+      title: live.length === 1
+        ? '1 volunteer is still connected'
+        : `${live.length} volunteers are still connected`,
+      body: `${who} ${live.length === 1 ? 'is' : 'are'} connected right now and may be mid-page. `
+        + 'Ending the session disconnects them: pages already saved stay in your folder, and '
+        + 'anything still on a phone waits there until it joins a session again.',
+      confirmLabel: live.length === 1 ? 'Disconnect them and end' : 'Disconnect them all and end',
+      cancelLabel: 'Keep the session open',
+      danger: true,
+    });
+    if (!stillOk) {
+      log.info('end cancelled with', live.length, 'volunteer(s) still connected');
+      toast('Session kept open');
+      return;
+    }
+    log.warn('ending with', live.length, 'volunteer(s) still connected ·', who);
+  }
 
   sessionActive = false;
   setUrlCode(null);
