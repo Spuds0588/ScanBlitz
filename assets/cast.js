@@ -114,14 +114,39 @@ function hello() {
   try { channel.postMessage({ t: 'hello' }); } catch { /* host will come */ }
 }
 
-if (channel) {
-  channel.addEventListener('message', (e) => {
-    const msg = e.data || {};
-    if (msg.t === 'snapshot') paint(msg);
-  });
+/* One snapshot, from either route: an object over BroadcastChannel, or a JSON string over a
+   Presentation connection. */
+function takeMessage(data) {
+  if (!data) return;
+  if (typeof data === 'string') {
+    try { data = JSON.parse(data); } catch { return; }
+  }
+  if (data.t === 'snapshot') paint(data);
+}
+
+if (channel) channel.addEventListener('message', (e) => takeMessage(e.data));
+
+/* A presentation display runs this page on the *other* device — a TV, a second machine — where
+   BroadcastChannel cannot reach the host. The host sends the same snapshot as JSON down the
+   Presentation connection, so a cast screen is fed by this and a popup window by the channel. */
+let connection = null;
+function hookConnection(conn) {
+  if (!conn || connection === conn) return;
+  connection = conn;
+  conn.addEventListener('message', (e) => takeMessage(e.data));
+  conn.addEventListener('close', () => { if (connection === conn) connection = null; });
+}
+
+const receiver = navigator.presentation && navigator.presentation.receiver;
+if (receiver) {
+  receiver.connectionList.then((list) => {
+    for (const c of list.connections) hookConnection(c);
+    list.onconnectionavailable = (e) => hookConnection(e.connection);
+  }).catch(() => { /* not a receiver after all; the channel is the way in */ });
 }
 hello();
-/* Ask again until the host answers: a cast window can be opened before the session. */
+/* Ask again until the host answers: a cast window can be opened before the session. The
+   `hello` is for the popup window; a presentation display is pushed to every second anyway. */
 timer = setInterval(() => {
   if (Date.now() - lastAt > SILENT_MS) {
     say('Waiting for the host…');

@@ -306,12 +306,28 @@ cost a page, a reading job, or a phone's place in the session.
   they live behind their own **Pages** tab (the same `#gallery` element, so nothing in the
   archive code had to move), and the tab carries the page count. Adding a view means adding a
   tab, not another column on the dashboard.
-- **A big screen is a snapshot, not a second connection.** Cast opens `cast.html`; the host
-  posts a small snapshot (`castSnapshot`: code, counts, leaderboard, last six pages as ids,
-  never images) over a same-origin `BroadcastChannel` once a second while that window is open.
-  It never reads the folder, so a cast screen can never hold a page or a write. The channel
-  is created at boot, so a cast window opened first is answered (`hello`), and the interval
-  stops on `window.closed`.
+- **A big screen is a snapshot, not a second connection.** The host posts a small snapshot
+  (`castSnapshot`: code, counts, leaderboard, last six pages as ids, never images) once a
+  second to whatever is showing it. It never reads the folder, so a cast screen can never hold
+  a page or a write.
+- **Cast asks the browser for a display; it does not just open a window.** The owner's words:
+  pressing Cast in production opened a new window instead of looking for a cast source. The
+  button now makes a `PresentationRequest([cast.html])` and calls `start()`, which is what
+  raises the browser's own display picker (TV, second screen, Chromecast), and the request is
+  registered as `navigator.presentation.defaultRequest` at boot so the browser's Cast menu also
+  offers this page. The picker's answers are all handled: a connection attaches and snapshots
+  go down it as JSON strings; `NotFoundError`/`NotSupportedError` (no device) says so and opens
+  the big-screen **window** instead; `AbortError` (picker dismissed) is a no, not a failure; a
+  second press while connected just says "already casting".
+- **Two routes, because the two receivers differ.** A popup window is another window of this
+  browser and is fed by the same-origin `BroadcastChannel` (`hello` at boot answers a window
+  opened first). A presentation display runs `cast.html` on the *other* device, where the
+  channel cannot reach the host, so the same snapshot goes over the `PresentationConnection`
+  and `cast.js` listens on `navigator.presentation.receiver` as well. `postCast()` sends on
+  whichever route is alive, and the one-second loop stops when neither is.
+- **`window.__SB.cast`** exposes the request, the attach, a manual post and the connection, so a
+  headed run can check both branches with a stubbed `start()` and no cast hardware (done
+  2026-12-02: fallback and connected paths both, 5 snapshots over the fake connection).
 - **Reconnect is loud, bounded and honest.** The phone watches `conn.close`, `peer.error`,
   `peer-unavailable`, a 5 s ping/pong heartbeat (14 s of silence = dead link), `online` /
   `offline` and `visibilitychange`; retries back off 1/2/4/8/15 s with 0–400 ms of jitter so

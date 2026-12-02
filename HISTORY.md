@@ -5,6 +5,34 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (sixth round) — Cast actually looks for a display
+
+- **Reported from production:** pressing Cast opened a window and never looked for a cast
+  source. It only ever called `window.open`. It now builds a
+  `PresentationRequest([cast.html])`, registers it as `navigator.presentation.defaultRequest`
+  (so the browser's own Cast menu offers the page too) and calls `start()` on the click, which
+  raises the browser's display picker.
+- **Every answer from the picker is handled:** connected → snapshots go over the
+  `PresentationConnection` as JSON; `NotFoundError` → "No cast display found" and the
+  big-screen window opens instead; `AbortError` → "Cast cancelled", nothing opens; already
+  connected → "Already casting to a display".
+- **`cast.js` listens on two routes.** A popup window is fed by the same-origin
+  `BroadcastChannel` as before; a presentation display cannot see that channel (that page runs
+  on the other device), so the receiver side reads `navigator.presentation.receiver` and paints
+  from the JSON the host sends. One snapshot, two ways in.
+- **Checked in the preview browser at localhost (a secure context counts here — the
+  Presentation API is absent on `http://` origins):** `defaultRequest` is set at boot and is
+  the request instance; with `start()` stubbed to reject `NotFoundError` one press called it
+  once, showed the toast and opened the window; with `start()` stubbed to resolve, one press
+  attached the connection, opened no window, and five snapshots arrived over it in 1.5 s;
+  `cast.html` opened as a plain tab still painted from the channel ("Setup", no code).
+- **Not tested:** a real Chromecast or TV — there is no cast hardware on this machine, so the
+  picker's connected branch was only exercised with a stub connection. Watch for the receiver
+  page needing to be a registered Cast app if the display is a Chromecast rather than a Chrome
+  presentation display.
+
+---
+
 ## 2026-12-02 (fifth round) — the host dashboard, rebuilt to be read from across a table
 
 - **The live view is now a dashboard, not a feed.** Join code at 44–58 px with the QR beside it

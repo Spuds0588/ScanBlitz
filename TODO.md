@@ -66,6 +66,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
 - [x] Run SmolVLM in a headed browser on the bench's verified CPU/WASM path (20–33 s per page, stored page — a 768 px copy was rejected)
 - [x] Cast the dashboard to a big screen (code, QR, counts, leaderboard)
+- [x] Cast asks the browser for a display (`PresentationRequest.start()`, `defaultRequest` for
+      the Cast menu) with the big-screen window as the fallback
+- [ ] Cast to a real Chromecast or TV; if the receiver must be a registered Cast app, decide
+      between a registered receiver and the Chrome presentation-display path
 - [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install
 - [ ] Test on real handwritten pages: the 256M checkpoint describes, it does not transcribe
 - [ ] A "re-describe" / edit action for a caption that is wrong (not just re-run the pipeline)

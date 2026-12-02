@@ -369,6 +369,9 @@ function scanUrl() {
 let castWindow = null;
 let castChannel = null;
 let castTimer = null;
+/** A real Cast/Presentation connection, when the browser found a display to send to. */
+let castConnection = null;
+let castRequest = null;
 
 function castSnapshot() {
   const docs = new Set(archive.pages.map((p) => p.docId));
@@ -403,42 +406,132 @@ function castChannelRef() {
   return castChannel;
 }
 
+/**
+ * Push the snapshot down every cast route that is open.
+ *
+ * BroadcastChannel reaches a second window of this browser. It does *not* reach a
+ * presentation display — that page is running on the other device — so the same snapshot also
+ * goes as JSON over the `PresentationConnection`. Whichever is alive gets it; both is fine.
+ */
 function postCast() {
+  const snap = castSnapshot();
   const ch = castChannelRef();
-  if (!ch) return;
-  try { ch.postMessage(castSnapshot()); } catch (e) { log.warn('cast post failed', e && e.message); }
+  if (ch) {
+    try { ch.postMessage(snap); } catch (e) { log.warn('cast post failed', e && e.message); }
+  }
+  if (castConnection && (castConnection.state === 'connected' || castConnection.state === 'connecting')) {
+    try { castConnection.send(JSON.stringify(snap)); } catch (e) { log.warn('cast send failed', e && e.message); }
+  }
+}
+
+function castUrl() {
+  return new URL('cast.html', location.href).href;
+}
+
+/**
+ * The browser's own cast picker ("Cast to", a second display, a Chromecast).
+ *
+ * Pressing Cast has to *ask for a display*, not just open a window: the laptop is on a table
+ * with a TV across the room, and a popup on the laptop's own screen is not that. So the button
+ * makes a `PresentationRequest` and lets the browser show the picker. The request is also set
+ * as `navigator.presentation.defaultRequest`, which is what puts this page in the browser's
+ * Cast menu, so the same screen can be sent from there as well.
+ *
+ * The popup stays as the fallback: a laptop with no cast device (or a browser without the
+ * Presentation API) still gets the big-screen window, and a cancelled picker just cancels.
+ */
+function ensurePresentationRequest() {
+  if (castRequest) return castRequest;
+  if (typeof window.PresentationRequest !== 'function' || !navigator.presentation) return null;
+  try {
+    castRequest = new window.PresentationRequest([castUrl()]);
+    castRequest.onconnectionavailable = (e) => attachCastConnection(e.connection);
+    /* Offered by the browser's own Cast menu from now on. */
+    navigator.presentation.defaultRequest = castRequest;
+    return castRequest;
+  } catch (e) {
+    log.warn('presentation request unavailable', e && e.message);
+    castRequest = null;
+    return null;
+  }
+}
+
+function attachCastConnection(conn) {
+  if (!conn) return;
+  castConnection = conn;
+  log.ok('casting to a display');
+  const drop = () => {
+    if (castConnection === conn) castConnection = null;
+  };
+  conn.addEventListener('close', drop);
+  conn.addEventListener('terminate', drop);
+  sendCastLoop();
+  postCast();
+}
+
+function sendCastLoop() {
+  if (castTimer) return;
+  castTimer = setInterval(() => {
+    const live = (castWindow && !castWindow.closed) || (castConnection && castConnection.state === 'connected');
+    if (!live) {
+      clearInterval(castTimer);
+      castTimer = null;
+      if (castWindow && castWindow.closed) {
+        castWindow = null;
+        log.info('cast window closed');
+      }
+      return;
+    }
+    postCast();
+  }, 1000);
+}
+
+function openCastWindow() {
+  if (!castChannelRef()) { toast('This browser cannot cast to a second window.', 5000); return; }
+  if (castWindow && !castWindow.closed) { castWindow.focus(); postCast(); return; }
+  castWindow = window.open(castUrl(), 'scanblitz-cast', 'popup,width=1280,height=860');
+  if (!castWindow) {
+    toast('The cast window was blocked. Allow pop-ups for this page, then press Cast again.', 7000);
+    return;
+  }
+  log.ok('cast window opened');
+  postCast();
+  sendCastLoop();
 }
 
 function wireCast() {
   const btn = $('#cast-open');
   if (!btn) return;
+  /* Set up the request while the page is idle so the browser's own Cast menu can offer this
+     screen even if the button is never pressed. */
+  ensurePresentationRequest();
   btn.addEventListener('click', () => {
-    if (!castChannelRef()) { toast('This browser cannot cast.', 5000); return; }
-    if (!castWindow || castWindow.closed) {
-      castWindow = window.open(new URL('cast.html', location.href).href, 'scanblitz-cast',
-        'popup,width=1280,height=860');
-      if (!castWindow) {
-        toast('The cast window was blocked. Allow pop-ups for this page, then press Cast again.', 7000);
+    if (castConnection && castConnection.state === 'connected') {
+      toast('Already casting to a display.', 4000);
+      return;
+    }
+    const req = ensurePresentationRequest();
+    if (!req) { openCastWindow(); return; }
+    let settled = false;
+    req.start().then((conn) => {
+      settled = true;
+      attachCastConnection(conn);
+    }).catch((err) => {
+      if (settled) return;
+      const name = (err && err.name) || '';
+      log.info('cast picker returned', name || err);
+      if (name === 'AbortError') {
+        /* The picker was opened and dismissed: that is a no, not a failure. */
+        toast('Cast cancelled.', 4000);
         return;
       }
-      log.ok('cast window opened');
-      postCast();
-      if (!castTimer) {
-        castTimer = setInterval(() => {
-          if (!castWindow || castWindow.closed) {
-            clearInterval(castTimer);
-            castTimer = null;
-            castWindow = null;
-            log.info('cast window closed');
-            return;
-          }
-          postCast();
-        }, 1000);
+      if (name === 'NotFoundError' || name === 'NotSupportedError') {
+        toast('No cast display found — opening the big screen in a window instead.', 6000);
+      } else {
+        log.warn('cast picker failed; using a window', name, err && err.message);
       }
-    } else {
-      castWindow.focus();
-      postCast();
-    }
+      openCastWindow();
+    });
   });
   window.addEventListener('beforeunload', () => {
     if (castChannel) { try { castChannel.close(); } catch { /* going away */ } }
@@ -2085,4 +2178,11 @@ window.__SB = {
     queue: auditQueue(archive.pages).map((p) => p.pageId),
   }),
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
+  cast: {
+    request: () => castRequest,
+    attach: attachCastConnection,
+    post: postCast,
+    window: () => castWindow,
+    connection: () => castConnection,
+  },
 };
