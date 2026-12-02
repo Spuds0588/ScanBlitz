@@ -46,6 +46,9 @@ let runState = null;
 const stationsByPeer = new Map();
 /* jobId -> {resolve, reject, timer} for worker-laptop OCR jobs */
 const pendingJobs = new Map();
+/* A job whose link died mid-page. The pump must move on, but the answer may still be on its way
+   back — a phone that blipped for two seconds and re-sent its verdict should not lose it. */
+const lateVerdicts = new Map();
 /* pageId -> object URL for gallery thumbs */
 const thumbUrls = new Map();
 
@@ -814,12 +817,18 @@ function onConnection(conn) {
     }
     sink.pending.clear();
     [...pendingJobs.entries()].forEach(([jobId, j]) => {
-      if (j.workerPeer === conn.peer) {
-        clearTimeout(j.timer);
-        pendingJobs.delete(jobId);
-        j.reject(new Error('worker disconnected'));
+      if (j.workerPeer !== conn.peer) return;
+      clearTimeout(j.timer);
+      pendingJobs.delete(jobId);
+      if (j.kind === 'review' && j.pageId) {
+        lateVerdicts.set(jobId, { pageId: j.pageId, by: j.by, at: Date.now() });
       }
+      j.reject(new Error('worker disconnected'));
     });
+    /* ten minutes of grace is plenty for a phone that lost its link mid-answer */
+    for (const [id, v] of lateVerdicts) {
+      if (Date.now() - v.at > 600000) lateVerdicts.delete(id);
+    }
   });
 
   conn.on('error', (e) => log.error('peer error', conn.peer, e && e.message ? e.message : e));
@@ -902,7 +911,21 @@ function handleData(conn, data) {
 
     case 'verdict': {
       const job = pendingJobs.get(data.jobId);
-      if (!job) { log.warn('verdict for unknown job', data.jobId); break; }
+      if (!job) {
+        /* The link dropped while this page was on someone's screen; their answer arrived
+           after the pump had already moved on. It is still a person's answer. */
+        const late = lateVerdicts.get(data.jobId);
+        if (late) {
+          lateVerdicts.delete(data.jobId);
+          log.info('late answer applied', late.pageId, 'from', late.by || 'a laptop');
+          applyAudit(late.pageId, data, late.by)
+            .then(() => paintAuditLine())
+            .catch((e) => log.warn('late answer failed to write', e && e.message));
+          break;
+        }
+        log.warn('verdict for unknown job', data.jobId);
+        break;
+      }
       clearTimeout(job.timer);
       pendingJobs.delete(data.jobId);
       job.resolve({
@@ -1791,9 +1814,13 @@ async function runReviewOnWorker(workerStation, rec) {
     /* A person is reading the page: five minutes, not the one an OCR job gets. */
     const timer = setTimeout(() => {
       pendingJobs.delete(jobId);
+      lateVerdicts.set(jobId, { pageId: rec.pageId, by: workerStation.name, at: Date.now() });
       reject(new Error('nobody answered'));
     }, 300000);
-    pendingJobs.set(jobId, { resolve, reject, timer, workerPeer: workerStation.peerId, kind: 'review' });
+    pendingJobs.set(jobId, {
+      resolve, reject, timer, workerPeer: workerStation.peerId, kind: 'review',
+      pageId: rec.pageId, by: workerStation.name,
+    });
   });
 
   await sendBuffer(workerStation.conn, buf, {
@@ -1807,6 +1834,9 @@ async function runReviewOnWorker(workerStation, rec) {
     words: wordsOf(rec),
     conf: rec.ocrConf || 0,
     reason: auditReason(rec),
+    /* How many pages are waiting in total, so a phone can say "page 3 · 9 left" instead of
+       making its owner guess how much of the stack is left. */
+    left: auditQueue(archive.pages).length,
     flags: (rec.piiFlags || []).map((f) => ({ id: f.id, label: f.label, excerpt: f.excerpt })),
     text: (rec.ocrText || '').replace(/\s+/g, ' ').trim().slice(0, 360),
     look: {

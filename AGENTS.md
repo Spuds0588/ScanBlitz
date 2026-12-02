@@ -701,10 +701,35 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   cut carries `originalPath`; the person reviewing the page is the one who would notice a
   seal row under the cut, and the frame is one click away in `_orig`. Not built as of
   2026-12-02b — the manual pass found the seals case with the file open in a second tab.
+- **The same queue, on a phone.** `check.html` is the mobile half: a volunteer taps **Check
+  pages instead** on the scan start screen and lands on `?host=CODE`. It joins as
+  `{role:'worker', mode:'review'}` — the *same* handshake the review laptop uses — so the host
+  keeps one kind of reviewer and `reviewWorker()`/`pumpReview()`/`applyAudit()` needed no
+  change. A computer is still recommended in the copy ("a laptop is easier for a long stack");
+  the phone is offered, not pushed.
+- **A wizard, with the sheet pinned.** One question at a time and the page stays above the
+  buttons (42% of the viewport; tap to take it full-screen, Escape closes). Question 1 is the
+  material; question 2 — "May the private text above be published?" — appears only when the page
+  carries flags, and both travel in one verdict, so a class answer still cannot clear a flag.
+  "Skip this page" is how a checker holds a page for someone else.
+- **One link at a time.** `connect()` in `check.js` is single-flight with an attempt token —
+  only the newest attempt may finish — because boot, `back online` and the retry timer could all
+  fire inside 300 ms, and each call destroyed the previous peer. Measured before the fix: 60
+  stations in two minutes, each closing 0.2 s after opening. Do not remove the guard.
+- **A late answer still counts.** When a review job's link dies the host keeps it in
+  `lateVerdicts` for ten minutes and applies a verdict that arrives afterwards; the phone keeps
+  its last verdict in an outbox and re-sends it on the next `open`, clearing it when the next page
+  arrives. Losing a person's answer to a two-second Wi-Fi blip is not acceptable.
 - **One decision at a time.** The desk dialog disables its buttons while a write lands and
   re-enables them for the next page; a second click is never silently dropped (both bugs were
   found by the headed test, see HISTORY).
 - **Measured 2026-12-02:** 60 headed-Chrome checks — queue rules, patch semantics, the desk dialog
   on a seeded archive, the laptop card and its `{t:'verdict'}` frames, mode switching, and the
   non-AI `classifyPage` on three bed photographs. **Not exercised:** a live PeerJS handoff between
-  a real Host and a real worker laptop; each end was driven on its own.
+  a real Host and a real worker *laptop*; each end was driven on its own.
+- **Measured 2026-12-02, live:** a real Host session (PeerJS cloud) and `check.html` in a second
+  tab, three pages. Flagged page → two questions, one verdict, host wrote `material: 'text'`,
+  `materialSource: 'manual'`, `materialBy: Volunteer-01`, `reviewCleared: true`. Plain page → one
+  tap, manual graphic. Skip → nothing written, page still queued. **Not exercised:** a real
+  phone, a real network drop mid-page (the outbox and `lateVerdicts` were only driven by stubs),
+  and iOS Safari.

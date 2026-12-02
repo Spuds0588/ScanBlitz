@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
+<title>ScanBlitz — Check pages</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Check pages for the archives: one question at a time, with the page in front of you.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script type="module" src="assets/check.js"></script>
+<style>
+  /* A page for a phone held in two hands while its owner reads a document: the sheet stays on
+     screen, one question sits under it, and every answer is one thumb away. Nothing here
+     animates, and nothing scrolls under a thumb mid-tap. */
+  html, body { min-height: 100%; }
+  body { background: var(--bg); }
+
+  .chk { min-height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; gap: 0; }
+
+  .chk__bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .chk__bar h1 { font-size: 1rem; margin: 0; }
+  .chk__bar .chip { font-size: 0.78rem; }
+
+  /* the sheet, pinned above the question */
+  .chk__stage {
+    position: relative; background: #101314; padding: 8px 8px 10px;
+    display: grid; place-items: center; min-height: 30vh;
+  }
+  #page-img {
+    display: block; max-width: 100%; max-height: 42vh; width: auto; height: auto;
+    border-radius: 6px; background: #fff; cursor: zoom-in;
+  }
+  .chk__stage--empty #page-img { display: none; }
+  .chk__empty {
+    color: #cfd3d2; font-size: 0.92rem; text-align: center; padding: 18px 12px; line-height: 1.35;
+  }
+  /* full-screen look at the sheet, pinned so the question is still one tap away */
+  .chk__stage--zoom {
+    position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 10px;
+    background: #06080a; align-content: start;
+  }
+  .chk__stage--zoom #page-img { max-height: none; max-width: none; width: 100%; cursor: zoom-out; }
+
+  .chk__ask { padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
+  .chk__step { font-size: 0.8rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .chk__q { font-size: 1.22rem; line-height: 1.25; margin: 0; }
+  .chk__why { font-size: 0.9rem; color: var(--ink-2); }
+  .chk__auto { font-size: 0.82rem; color: var(--ink-3); }
+
+  .chk__answers { display: grid; gap: 10px; }
+  .chk__answers .btn {
+    min-height: 64px; text-align: left; padding: 12px 16px; display: grid; gap: 2px;
+    font-size: 1.02rem;
+  }
+  .chk__answers .btn span { font-size: 0.82rem; color: var(--ink-3); font-weight: 500; }
+  .chk__answers .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+  .chk__flags { display: grid; gap: 8px; }
+  .chk__flag { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); }
+  .chk__flag strong { display: block; font-size: 0.85rem; }
+  .chk__flag span { font-size: 0.8rem; color: var(--ink-3); word-break: break-word; }
+
+  .chk__foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .chk__foot .btn { min-height: 48px; }
+  .chk__status { font-size: 0.85rem; color: var(--ink-2); }
+
+  .chk__join { padding: 18px 14px; display: grid; gap: 10px; max-width: 480px; }
+  .chk__join input { letter-spacing: 0.2em; font-family: var(--mono); font-size: 1.3rem; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<div class="chk">
+  <div class="chk__bar">
+    <h1>Checking pages</h1>
+    <span class="grow"></span>
+    <span class="chip chip--warn" id="conn-chip" role="status" aria-live="polite"><span class="dot"></span><span id="conn-text">Connecting</span></span>
+    <button class="btn btn--quiet btn--icon" id="logs-btn" type="button" aria-label="Debug log" aria-expanded="false">⋯</button>
+  </div>
+
+  <section class="chk__join" id="join" hidden>
+    <p class="muted">Enter the code from the host laptop to start checking pages.</p>
+    <form id="join-form" style="display:grid;gap:10px">
+      <label class="label" for="code-input">Session code</label>
+      <input id="code-input" type="text" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" maxlength="6" placeholder="ABC123" inputmode="text">
+      <button class="btn btn--primary btn--xl" type="submit">Join and check pages</button>
+    </form>
+    <a class="small" href="scan.html" id="to-scan">Rather scan pages?</a>
+  </section>
+
+  <section class="chk__stage chk__stage--empty" id="stage" aria-label="The page being checked">
+    <img id="page-img" alt="" hidden>
+    <p class="chk__empty" id="empty">Waiting for the first page from the host…</p>
+  </section>
+
+  <section class="chk__ask" id="ask" hidden>
+    <p class="chk__step" id="step"></p>
+    <h2 class="chk__q" id="q">What is this page?</h2>
+    <p class="chk__why" id="why"></p>
+    <div class="chk__flags" id="flags"></div>
+    <p class="chk__auto" id="auto"></p>
+    <div class="chk__answers" id="answers"></div>
+    <div class="chk__foot">
+      <button class="btn btn--quiet" id="skip" type="button">Skip this page</button>
+      <span class="grow"></span>
+      <span class="chk__status" id="status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+</div>
+
+<!-- ------------------------------------------------------------- debug drawer -->
+<div class="drawer" id="drawer" data-open="0" role="region" aria-label="Debug log">
+  <div class="drawer__head">
+    <strong class="small">Debug log</strong>
+    <span class="grow"></span>
+    <button class="btn btn--quiet small" id="copy-logs" type="button">Copy logs</button>
+    <button class="btn btn--quiet btn--icon" id="drawer-close" type="button" aria-label="Close log">✕</button>
+  </div>
+  <div class="drawer__body" id="drawer-body"></div>
+</div>
+
+</body>
+</html>

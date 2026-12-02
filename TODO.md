@@ -242,6 +242,15 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] A short join link for a laptop that would rather type than scan
 - [ ] Listen to the raised page cue on a real phone at room volume, and check it is not harsh
 
+## Checking pages on a phone  (2026-12-02)
+- [x] Role choice at scan start: **Start scanning** / **Check pages instead**, computer still recommended
+- [x] Wizard checker (`check.html`): sheet pinned, material, privacy question only when flagged, skip
+- [x] Same host protocol as the review laptop; live handoff measured with a real PeerJS session
+- [x] Single-flight `connect()` — the reconnect storm (60 stations / 2 min) is fixed
+- [ ] Real phone hardware and iOS Safari; the headed test was desktop Chrome at a narrow width
+- [ ] A genuine Wi-Fi drop mid-page: the outbox and the host's `lateVerdicts` are only stub-tested
+- [ ] Should a phone checker be able to see the page *after* the host clears it (an undo)? Not built
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real

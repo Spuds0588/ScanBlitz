@@ -3,6 +3,44 @@
 Append-only engineering log. Newest entry at the top. Record what changed, what broke,
 and the one thing you'd tell the next person. Keep entries short and honest.
 
+## 2026-12-02 (ninth round) — checking pages on a phone, one question at a time
+
+- **Asked for:** phones already scan; let them classify and clear private text too, wizard style,
+  with the page still on screen, picked as a role at the start. Keep recommending a computer.
+- **`check.html` + `assets/check.js`:** the mobile half of the review queue. The scan start screen
+  now offers **Start scanning** / **Check pages instead**, and the second opens
+  `check.html?host=CODE` after tearing down the camera peer. The recommendation stays in the copy.
+- **No new host path.** The phone speaks the review laptop's protocol — `{t:'hello', role:'worker',
+  mode:'review'}`, `bin-begin/bin-end` with `kind:'review'`, `{t:'verdict', jobId, pageId,
+  material, checked, skip}` — so `reviewWorker()`, `pumpReview()` and `applyAudit()` are unchanged.
+  The review job's meta gained `left` so the phone can say "3 left".
+- **Wizard:** sheet pinned above the questions (42% of the viewport, tap for full-screen, Escape
+  closes). Question 1 is the material; question 2 appears only for a page with flags, and both
+  answers go in one verdict so a class answer can never clear a flag by itself. Skip = "hold it,
+  ask someone else".
+- **The bug this round found: a reconnect storm.** Boot, `back online` and the retry timer could
+  all call `connect()` within 300 ms; each call destroyed the previous peer, so the connection the
+  UI had just called *Connected* was closed by our own retry — 60 stations in two minutes, each
+  `Volunteer-N`, each `left`, each dead within 200 ms. `connect()` is now single-flight with an
+  attempt token (only the newest may finish), retries start only from the current connection
+  closing, and the visibility/online handlers bail while an attempt is in flight. After: one
+  station, one connection, zero closes over 9 s.
+- **A late answer still counts.** A review job whose link dies is parked in `lateVerdicts` for ten
+  minutes and a verdict arriving afterwards is still applied; the phone holds its last verdict in
+  an outbox and re-sends it on the next `open`, clearing it when the next page arrives.
+- **Measured, real Host + real checker over the PeerJS cloud (two tabs, seeded 3-page archive):**
+  - flagged page: `Question 1 of 2 · page 1 · 3 left`; material tap → question 2 with nothing sent;
+    publish → one verdict `{material:'text', checked:true}`; host wrote `material text`,
+    `materialSource manual`, `materialBy Volunteer-01`, `reviewCleared true`; queue 3 → 2;
+    `2 pages to look at · 1 checked · Volunteer-01 is checking`.
+  - plain page: one tap sent `{material:'graphic', checked:false}`; host wrote it as manual.
+  - skip: `Skipped — the host will ask someone else.` and the page stayed queued with nothing
+    written.
+  - wizard mechanics with a stub link: material-only verdict, two-step verdict, zoom 42% → 96%
+    with Escape closing, a dead link keeping the page ("That answer did not reach the host…").
+- **Not tested:** a real phone (desktop Chrome, narrow viewport), iOS Safari, and a genuine
+  network drop mid-page — the outbox and `lateVerdicts` were driven by stubs, not by pulling Wi-Fi.
+
 ---
 
 ## 2026-12-02 (eighth round) — the host looks like it is working, and the code rides in the URL

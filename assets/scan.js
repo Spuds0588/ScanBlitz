@@ -83,6 +83,12 @@ async function boot() {
 
   wireUi();
 
+  /* The role is chosen here: scanning needs a camera, checking only needs the code. A phone
+     whose camera will not open can still help with the checking, so this is offered before
+     the camera checks — and the option lives on the same start screen, not behind another. */
+  const hostParam = new URL(location.href).searchParams.get('host');
+  if (hostParam) enableCheck(hostParam);
+
   if (!window.isSecureContext) {
     fatal('This page must be opened over HTTPS (or localhost) for the camera to work.');
     return;
@@ -92,7 +98,6 @@ async function boot() {
     return;
   }
 
-  const hostParam = new URL(location.href).searchParams.get('host');
   if (!hostParam) {
     $('#code-form').hidden = false;
     $('#steps').hidden = true;
@@ -120,6 +125,7 @@ function wireUi() {
     e.preventDefault();
     const v = ($('#code-input').value || '').trim().toUpperCase();
     if (v.length < 4) { toast('Enter the 6-character code'); return; }
+    enableCheck(v);
     $('#code-form').hidden = true;
     $('#start-note').textContent = 'Connecting…';
     await connect(v).catch((err) => {
@@ -133,6 +139,17 @@ function wireUi() {
       log.error('start failed', e);
       toast(e && e.message ? e.message : 'Camera could not start.');
     });
+  });
+
+  /* The other half of the job: check the pages instead of making them. A separate page, because
+     it needs the whole screen for the sheet and has no camera pipeline at all. */
+  $('#check-btn').addEventListener('click', () => {
+    const code = $('#check-btn').dataset.code || S.code || '';
+    if (!code) { toast('Enter the session code first.'); return; }
+    const url = new URL('check.html', location.href);
+    url.searchParams.set('host', code);
+    try { if (S.peer) S.peer.destroy(); } catch { /* leaving anyway */ }
+    location.assign(url.href);
   });
 
   $('#new-doc').addEventListener('click', newDocument);
@@ -171,6 +188,14 @@ function wireUi() {
     log.warn('network gone — captures stay on this phone');
     setConn('err', 'Offline — pages stay on this phone');
   });
+}
+
+/** The code is known: checking pages is possible on this phone, camera or no camera. */
+function enableCheck(code) {
+  const btn = $('#check-btn');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.dataset.code = String(code || '').toUpperCase();
 }
 
 function fatal(msg) {
