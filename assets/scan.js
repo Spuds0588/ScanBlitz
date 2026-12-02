@@ -37,6 +37,8 @@ const S = {
   flushing: false,
   gate: null,
   loop: null,
+  stiller: null,       // ImageCapture, when this browser can take a real still
+  torch: false,
   wakeLock: null,
   db: null,
   acks: new Map(),      // pageId -> { resolve, reject, timer }
@@ -160,6 +162,14 @@ function wireUi() {
 
   $('#new-doc').addEventListener('click', newDocument);
   $('#capture').addEventListener('click', () => capture('manual'));
+  const light = $('#light-btn');
+  if (light) {
+    light.addEventListener('click', async () => {
+      const on = await setTorch(!S.torch);
+      if (!on) return;
+      try { localStorage.setItem(TORCH_KEY, S.torch ? '1' : '0'); } catch { /* private mode */ }
+    });
+  }
   $('#finish-btn').addEventListener('click', finish);
   $('#done-close').addEventListener('click', finishAndLeave);
   $('#share-btn').addEventListener('click', shareImpact);
@@ -466,6 +476,70 @@ function sendName() {
   try { S.conn.send({ t: 'name', name: S.name || null }); } catch { /* closing */ }
 }
 
+/**
+ * The lens's flash, for a page on a table in a dim room.
+ *
+ * The owner's two live books were photographed at a frame mean of 124–134 and measured a paper
+ * level (95th percentile) of 182 — no white anywhere in the frame — and no page read. A light
+ * on the page is the difference between a readable page and noise. It is offered only when the
+ * lens reports the capability, remembered between visits, and switched on by default because
+ * the failure it prevents is silent.
+ */
+const TORCH_KEY = 'sb-torch';
+
+function videoTrack() {
+  const v = $('#cam');
+  const s = v && v.srcObject;
+  return s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+}
+
+function canTorch(track = videoTrack()) {
+  const caps = track && track.getCapabilities ? track.getCapabilities() : null;
+  if (!caps) return false;
+  return caps.torch === true || (Array.isArray(caps.torch) && caps.torch.length > 0);
+}
+
+function torchStored() {
+  try { return localStorage.getItem(TORCH_KEY); } catch { return null; }
+}
+
+/** Show the light button only where it can do something, and say which state it is in. */
+function paintTorch() {
+  const b = $('#light-btn');
+  if (!b) return;
+  const able = canTorch();
+  b.hidden = !able;
+  if (!able) return;
+  b.setAttribute('aria-pressed', S.torch ? 'true' : 'false');
+  const label = $('#light-label');
+  if (label) label.textContent = S.torch ? 'Light on' : 'Light off';
+}
+
+async function setTorch(on) {
+  const t = videoTrack();
+  if (!t || !t.applyConstraints) return false;
+  try {
+    await t.applyConstraints({ advanced: [{ torch: !!on }] });
+    S.torch = !!on;
+    paintTorch();
+    log.info('light', S.torch ? 'on' : 'off');
+    return true;
+  } catch (e) {
+    log.warn('the lens refused the light', e && e.name ? e.name : e);
+    return false;
+  }
+}
+
+/** A still-photo taker for this track, when the browser has one. */
+function makeStiller(track) {
+  if (!track || typeof window.ImageCapture !== 'function') return null;
+  try {
+    const ic = new window.ImageCapture(track);
+    if (ic && typeof ic.takePhoto === 'function') return ic;
+  } catch { /* this lens has no still capture */ }
+  return null;
+}
+
 /** What is in the field right now, trimmed and bounded. */
 function nameField() {
   const el = $('#name-input');
@@ -478,7 +552,12 @@ function nameField() {
  * whatever the browser offers rather than failing the whole start.
  */
 async function openCamera(deviceId) {
-  const size = { width: { ideal: 2560 }, height: { ideal: 1440 } };
+  /* Ask for the biggest still the lens will offer, in the sensor's own 4:3.
+     Measured on the owner's two live books: the old request (2560×1440) came back as
+     1440×2560 — a *video* frame, since the stored pages are 1350×2400 — and not one page of
+     either book read at any confidence. A 12 MP still is three times the pixels across a line
+     of type, and the camera's still pipeline is sharper than its video encoder. */
+  const size = { width: { ideal: 4032 }, height: { ideal: 3024 } };
   const want = deviceId
     ? { deviceId: { exact: deviceId }, ...size }
     : { facingMode: { ideal: 'environment' }, ...size };
@@ -549,6 +628,8 @@ async function switchCamera(deviceId) {
        settings, and the picker compares against what `enumerateDevices` listed. */
     S.cameraId = deviceId;
     const track = stream.getVideoTracks()[0];
+    S.stiller = makeStiller(track);
+    if (S.torch && canTorch(track)) await setTorch(true); else paintTorch();
     try { localStorage.setItem(CAM_KEY, S.cameraId); } catch { /* private mode */ }
     log.info('camera switched to', track && track.label ? track.label : S.cameraId);
     setHint('Camera changed — hold the page still', '');
@@ -642,6 +723,13 @@ async function startScanning() {
     S.cameraFacing = settings.facingMode || '';
     S.cameraId = settings.deviceId || '';
     log.info('camera', JSON.stringify(settings));
+    S.stiller = makeStiller(track);
+    /* Lit by default: an unlit page is the failure that reads as "the app cannot read anything". */
+    if (canTorch(track)) {
+      const stored = torchStored();
+      if (stored === null || stored === '1') await setTorch(true);
+    }
+    paintTorch();
   }
 
   S.gate = new Gate(v);
@@ -723,23 +811,45 @@ function setConn(kind, text) {
 /* ------------------------------------------------------------------ *
  * capture
  * ------------------------------------------------------------------ */
+/**
+ * The page, as a JPEG at most `MAX_LONG_EDGE` on its long side.
+ *
+ * A real still comes first when the browser has `ImageCapture`: the preview we watch is a video
+ * frame, and on a 1080p/1440p stream a line of book type is a few pixels tall. A lens that
+ * refuses (dim light, no autofocus lock) falls back to the preview for that page and the next,
+ * rather than failing the capture.
+ */
 async function grabJpeg() {
   const v = $('#cam');
-  const vw = v.videoWidth;
-  const vh = v.videoHeight;
+  let src = null;
+  if (S.stiller) {
+    try {
+      const photo = await S.stiller.takePhoto();
+      if (photo && photo.size) src = await createImageBitmap(photo);
+    } catch (e) {
+      log.debug('still photo refused, using the preview frame', e && e.name ? e.name : e);
+      S.stiller = null;
+    }
+  }
+  const vw = src ? src.width : v.videoWidth;
+  const vh = src ? src.height : v.videoHeight;
   if (!vw || !vh) return null;
 
-  const scale = Math.min(1, MAX_LONG_EDGE / Math.max(vw, vh));
-  const w = Math.round(vw * scale);
-  const h = Math.round(vh * scale);
+  try {
+    const scale = Math.min(1, MAX_LONG_EDGE / Math.max(vw, vh));
+    const w = Math.round(vw * scale);
+    const h = Math.round(vh * scale);
 
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { alpha: false, willReadFrequently: false });
-  ctx.drawImage(v, 0, 0, w, h);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { alpha: false, willReadFrequently: false });
+    ctx.drawImage(src || v, 0, 0, w, h);
 
-  return await new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', JPEG_Q));
+    return await new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', JPEG_Q));
+  } finally {
+    if (src && src.close) src.close();
+  }
 }
 
 async function capture(source) {

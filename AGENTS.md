@@ -719,6 +719,24 @@ white page with lines of type — so the failures to avoid are all downstream.
   photographs carry 25+ junk tokens under 55 confidence**, so the old "fewer than 25 words" test was
   answering "not a photo" for nearly every page; the reads that were real measured 82 and 84
   (`testbed/report.md`, third pass). Do not delete the gate to make a count look better.
+- **The capture is a video frame unless the lens is asked for a still.** Measured on the owner's two
+  live books (2026-12-02): the app asked for 2560×1440, the phone answered 1440×2560, and the stored
+  pages are 1350×2400 — a preview frame. **20 of 20 pages read as noise** (confidence 23–32, word
+  counts 320–613 of junk) while a stored fixture page in the same folder read at **confidence 95** in
+  the same tab seconds later. `openCamera` now asks for 4032×3024 (4:3, the sensor's own shape) and
+  `grabJpeg` prefers `ImageCapture.takePhoto()` before falling back to the preview; both log what
+  they got. Neither has been run against a real phone yet — say so when reporting it.
+- **A page in a dim room is the normal case, so light it.** Those same 20 pages measured a frame mean
+  of 124–134 and a **paper level (95th percentile) of 153–182** — no white anywhere in the frame —
+  against 211–255 on the bed photographs that actually read. The phone switches the lens's torch on at
+  start wherever the hardware reports it (remembered in `sb-torch`, with a 56 px *Light on / Light
+  off* button, hidden on lenses without a flash), and the gate carries `paper` so `guidance()` can say
+  *"The page is dark — add light, or turn the flash on"* instead of *"Hold still"*. The level is a
+  sentence, never a veto: a photograph of something dark is still a page somebody wants.
+- **The CSV never exports text the reader did not stand behind.** `description` used `ocrText`
+  directly; on the two live books that put **33,963 characters of noise** into a catalogue field.
+  It uses `readableText(p)` now, so those pages export an empty description instead of invented text.
+
 - **No pre-processing before Tesseract.** Greyscale + tone stretch was measured on eight bed pages
   and is a wash (confidence median 0, words down on six of eight), and a row-profile deskew found 0°
   on the 35° pages in both a ±12° and a ±40° window. Tesseract 5 already binarises. If prep is ever

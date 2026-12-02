@@ -429,3 +429,62 @@ would reject a large share of the pages the classifier gets right.
 single word, while the same reader recovers a fixture page perfectly. The captures differ from the
 bed in a way these measurements do not capture — perspective, curvature, distance, or the sheet
 occupying part of a dim frame — and the next step is to look at one of them rather than infer.
+
+---
+
+# Fifth pass — 2026-12-02f: the real books end to end (OCR, crop, metadata, search)
+
+Session `4CTJYY` and its predecessor: `Doc-0004` (12 pages, picture book) and `Doc-0005` (8, text
+book), 24 pages in the archive in total. Every experiment below ran in the production host tab
+against the stored pages, with the archive's own modules imported there.
+
+## OCR attempts on the stored pages
+
+| treatment | page 1 conf / words | page 3 conf / words |
+| --- | --- | --- |
+| stored frame | 28 / 613 | 24 / 468 |
+| 2%–50% percentile tone stretch | 27 / 354 | 25 / 507 |
+| 2× upscale | 30 / 553 | 29 / 852 |
+| crop to the bright region | 27 / 509 | 26 / 576 |
+| that crop, 1.6× | 28 / 813 | 28 / 838 |
+| **control**: stored fixture page, same tab | **95 / 79 (the right words)** | — |
+
+The control is the point: the engine, the module and the folder path all work. These photographs
+carry no recoverable text at any of five treatments.
+
+## Crop
+
+`findPageBox` on six pages: every one `fills the frame` (mask share 0.56–0.87, box share 1.00,
+fill 0.56–0.87, Otsu 115–119). With no white paper the bright blob spans the whole frame, so there
+is nothing to cut and the frame is stored whole — which is what the guard is for. One page in the
+picture book (`Doc-0004` page 12) did crop, 14.1% removed.
+
+## Classification
+
+20 of 20 `text`, ink 0.87–0.97, colour 0.009–0.038, spread ~1.0, row gap 0. Word-shape share
+0.033–0.071 — the band of the Cyrillic will (0.071) and the handwritten notes (0.027), not of the
+pages that read (0.400, 0.452). A `mixed` abstention rule (pixel `graphic`, ink ≥ 0.8, confidence
+under 55) was scored on the 48-page labelled set: **42 correct against 45**, and it fixes none of
+the three existing misses. Not shipped.
+
+## Metadata
+
+`buildDublinCoreCsv` over the 24 pages: `type` Text (right for book pages), `subject` the collection
+title, `creator` the volunteer, `description` **33,963 characters of noise** — the raw `ocrText` at
+confidence 24–28. Changed to `readableText(p)`, so those pages now export an empty description. A
+two-row test in a headed tab confirms the split: noise page empty, an 84-confidence page keeps
+`COUNTY OF TRAVIS TEXAS DEED OF SALE`.
+
+## Searchability
+
+Total tokens the generated viewer's search can see across the 24 real pages: **23**, all from one
+fixture page at confidence 95. Before the READ_CONF gate existed the same archive indexed 11,479
+tokens — every one of them noise. So the gate works, and the archive remains unsearchable because
+nothing was read: search quality cannot be evaluated until a page reads.
+
+## What changed because of this pass
+
+`openCamera` asks for 4032×3024 and `grabJpeg` prefers `ImageCapture.takePhoto`; the phone lights the
+page (torch, remembered, hidden where unsupported); the gate measures paper level and asks for light
+below 190; the CSV stops exporting unread text. All four are in the phone/host code path, none has
+been tried on a real phone yet.

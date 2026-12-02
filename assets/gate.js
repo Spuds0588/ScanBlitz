@@ -37,6 +37,7 @@ export class Gate {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true, alpha: false });
 
     this.grey = new Float32Array(GW * GH);
+    this.hist = new Uint32Array(256);
     this.prevGrey = null;
     this.refGrey = null;      // the frame we captured — used for page-turn detection
     this.armed = true;
@@ -61,15 +62,29 @@ export class Gate {
     const g = this.grey;
     let sum = 0;
     let glare = 0;
+    const hist = this.hist;
+    hist.fill(0);
     for (let i = 0, p = 0; i < g.length; i++, p += 4) {
       // Rec. 709 luma, integer-ish for speed
       const y = (d[p] * 54 + d[p + 1] * 183 + d[p + 2] * 19) >> 8;
       g[i] = y;
       sum += y;
+      hist[y]++;
       if (y >= 250) glare++;
     }
     const bright = sum / g.length;
     const glareRatio = glare / g.length;
+
+    /* Paper level: the 95th percentile of the frame. A page that is actually lit has white on it;
+       the owner's two live books never exceeded 182, and every page of both read as noise. This is
+       a hint, not a veto — a photograph of something dark is still a page somebody wants. */
+    let acc = 0;
+    let paper = 255;
+    const five = g.length * 0.05;
+    for (let v = 255; v >= 0; v--) {
+      acc += hist[v];
+      if (acc >= five) { paper = v; break; }
+    }
 
     // Variance of the 4-neighbour Laplacian: the standard cheap focus measure.
     let lsum = 0;
@@ -106,7 +121,7 @@ export class Gate {
     if (glareRatio > this.o.glareMax) { ok = false; reasons.push('glare'); }
     if (stab > this.o.stabMax) { ok = false; reasons.push('moving'); }
 
-    this.last = { sharp, bright, glareRatio, stab, ok, reasons };
+    this.last = { sharp, bright, glareRatio, stab, paper, ok, reasons };
     return this.last;
   }
 
@@ -183,8 +198,18 @@ export class Gate {
  * Human-readable guidance for the overlay. One short instruction, never a code.
  * @param {{ok:boolean, reasons:string[]}} s
  */
+/* Measured: the pages that read (confidence 55+) sit at a paper level of 211–255; the 20 pages
+   of the owner's two live books, none of which yielded a word, sat at 153–182. 190 is between
+   the two populations, and the sentence it produces only asks for a light — it blocks nothing. */
+export const DIM_PAPER = 190;
+
 export function guidance(s) {
   if (!s) return 'Point the phone at the page';
+  /* A frame can pass every threshold and still be too dim to read: mean 130 passed the 52 floor
+     on 20 pages that carried no white at all. Say it plainly, and say what to do. */
+  if (typeof s.paper === 'number' && s.paper < DIM_PAPER) {
+    return 'The page is dark — add light, or turn the flash on';
+  }
   if (s.ok) return 'Hold still';
   const r = s.reasons[0];
   if (r === 'blurry') return 'Move closer, then hold still';

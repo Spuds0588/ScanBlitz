@@ -5,6 +5,42 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (forty-fifth round) — the real books, the test bed, and what a page is worth
+
+The owner asked for the two books they scanned and the 194-photograph bed to be run again end to end:
+OCR, parsing, cutting, cropping, the metadata, and the searchability of the result.
+
+- **OCR: 0 of 20 real pages.** `Doc-0004` (12 pages, a picture book) and `Doc-0005` (8, a text-heavy
+  book) finished at confidence 23–32. Nothing helped: a 2%–50% percentile tone stretch (27/25 on two
+  pages), a 2× upscale (30/29), a crop to the bright region (27/26), the same crop upscaled 1.6×
+  (28/28). The control — a stored fixture page from the same folder, same module, same tab — read
+  **79 words at confidence 95**. The engine is fine; the photographs are not legible.
+- **Why: the phone stores a video frame.** The stored pages are **1350×2400**, which is a 1440×2560
+  preview frame downscaled to the 2400 long edge — the app had asked for 2560×1440. A 1440p video
+  frame in a dim room is soft, noisy and half the pixels of a still. Two changes: ask for 4032×3024
+  (4:3) and take a real still through `ImageCapture` before falling back to the preview.
+- **Cropping never had a chance, and that is correct behaviour.** `findPageBox` rejected all six pages
+  tried, every one with `fills the frame` (mask share 0.56–0.87, box share 1.00): with no white paper
+  the Otsu blob spans the whole frame. A crop that removes nothing is a re-encode for free, so the
+  frame was stored whole. Nothing to tune here until the capture is brighter.
+- **Classification: 20 of 20 `text`, and that is defensible.** Word-shape share 0.033–0.071 puts them
+  with the Cyrillic will (0.071) and the handwritten notes (0.027) rather than with the pages that
+  read (0.40, 0.45) — and the bed shows correctly-read pages carrying exactly this noise, so the
+  classifier is not the thing to change. A `mixed` abstention (very inked frame + unsure read) was
+  measured on the 48-page labelled set: it costs 3 correct calls and fixes none, so it was **not**
+  shipped.
+- **The gate could not tell.** Frame mean 124–134 sails past the 52 floor. It now measures the paper
+  level (95th percentile): 153–182 on these pages against 211–255 on the bed pages that read, and
+  `guidance()` asks for light below 190. The phone also lights the page itself where the lens can.
+- **Metadata: the CSV was writing noise into `description`** — 33,963 characters across the 20 pages,
+  e.g. `4 : i " Rex “ p n Be . w 1 LS Se Veg`. It uses `readableText` now (READ_CONF, §14), so those
+  pages export an empty description; `type` stays `Text` because the material verdict is `text`, which
+  is right for a book page even when the read failed.
+- **Searchability: effectively zero, and the gate is not the cause.** The 24-page real archive holds
+  **23 searchable tokens** in total (one fixture page at confidence 95); the five pages of the earlier
+  fixture session carry text with no `ocrConf`, so the READ_CONF gate hides them too — an imported
+  folder with text but no confidence is not searchable. Worth a note in TODO rather than a patch now.
+
 ## 2026-12-02 (forty-fourth round) — the second book, and a name that arrived too late
 
 - **The owner scanned a text-heavy book** into the new session (code 4CTJYY, `Doc-0005`, 8 pages,

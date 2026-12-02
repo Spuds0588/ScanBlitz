@@ -1492,7 +1492,11 @@ export function buildDublinCoreCsv(archive, { publicOnly = false } = {}) {
       `${p.docId} page ${p.seq}`,
       p.volunteerName || '',
       (p.capturedAt || '').slice(0, 10),
-      (p.ocrText || '').slice(0, 1200).replace(/\s+/g, ' '),
+      /* Only text the reader stood behind (§14's READ_CONF gate). Measured on the owner's two live
+         books: 20 pages of pure noise at confidence 24–28 were being written into `description`,
+         so a catalogue would have indexed `4 : i " Rex “ p n Be` as the page's content. A blank
+         description is honest; invented text is not. */
+      readableText(p).slice(0, 1200).replace(/\s+/g, ' '),
       [archive.collection.title || '', ...people].filter(Boolean).join('; '),
       p.docId,
       archive.collection.rights || '',
