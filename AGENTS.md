@@ -446,9 +446,10 @@ cost a page, a reading job, or a phone's place in the session.
   progress bar, the retry button and the log already say what it said.
 - **The host has to look like it is working, because the owner could not tell.** Reported from
   production: "I didn't see the host laptop running the model or parsing any of the documents."
-  The dashboard's health card is now **Reading pages** — a real progress bar, `N of M read` in
-  the head, `N queued · N failed · about 2 min left`, the page in the reader right now
-  (`Reading p0014 · phys-0193 · 3s`), and the reader's own state: *downloading … 62%*, *ready on
+  The dashboard's health card is **Reviewing pages** (owner, 2026-12-02 — “reading” described the
+  machine, and the card tracks the job a person sees through) — a real progress bar, `N of M
+  reviewed` in the head, `N queued · N failed · about 2 min left`, the page in the reader right now
+  (`Reviewing p0014 · phys-0193 · 3s`), and the reader's own state: *downloading … 62%*, *ready on
   this laptop*, *off for this session (setup switch)*, or *failed to load — <reason>*. The bar
   counts **reads that landed**, so 100% never means "all nine tried"; a failure has its own line
   and its own button.
@@ -457,6 +458,14 @@ cost a page, a reading job, or a phone's place in the session.
     `paintStats()`, after every page, and once a second while a sweep is running (for the elapsed
     seconds on the current page).
   - **The ETA comes from the last twelve pages actually read,** not from a fixed guess.
+  - **With automatic parsing off, the card hands out the reviewer's job.** `paintManualReview()`
+    shows a block under the progress line — “4 of 4 pages still need a person to check them.” — with
+    *Copy reviewer link* and *Print sheet*, both for the **checking** role (§15), because when nothing
+    reads by machine every page is a person's job. The count is pages without `auditAt` (a person
+    answered its questions), **not** `reviewCleared`, which the private-text audit sets for pages
+    that have nothing to clear — the first version counted that and reported zero. The audit line
+    underneath says “Hand the link out, or open the pages here” instead of “Nothing to look at by
+    hand”, which contradicted the block above it.
   - **One loader.** `ensureReader()` is a single shared promise: the session start, a page that
     arrives before the engine is ready, and the retry button all wait on the same download.
 - **A missing reader is not a failed page.** `runLocally` throws an error tagged `engine`, and

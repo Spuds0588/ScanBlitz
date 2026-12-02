@@ -47,6 +47,12 @@
   #read-bar-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 240ms ease; }
   .read-line { font-size: 0.82rem; line-height: 1.28; color: var(--ink-2, var(--ink)); margin: 0; }
   .read-line--dim { color: var(--ink-3); }
+  .manual {
+    display: grid; gap: 10px; margin-top: 12px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  }
+  /* A class rule outranks the built-in hidden rule, so say it again. */
+  .manual[hidden] { display: none; }
 
   /* Rights is a row of buttons, not a dropdown: five statements nobody knows by heart, and the
      chosen one has to be readable at a glance. Picking one hides the other four so the setup
@@ -423,18 +429,27 @@
         <div class="dash__health">
           <div class="card">
             <div class="card__head">
-              <h2>Reading pages</h2>
+              <h2>Reviewing pages</h2>
               <span class="row" style="gap:6px">
-                <span class="pill pill--live" id="read-pill" aria-live="polite">0 of 0 read</span>
+                <span class="pill pill--live" id="read-pill" aria-live="polite">0 of 0 reviewed</span>
                 <span class="pill" id="elapsed-pill">0:00</span>
               </span>
             </div>
-            <div class="read-bar" id="read-bar" role="progressbar" aria-label="Pages read"
+            <div class="read-bar" id="read-bar" role="progressbar" aria-label="Pages reviewed"
                  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span id="read-bar-fill"></span>
             </div>
             <p class="read-line" id="ocr-line"></p>
             <p class="read-line read-line--dim" id="read-now"></p>
+            <!-- Automatic parsing off: the pages are not read by a machine at all, so the card
+                 stops talking about a reader and hands out the reviewer's own link and sheet. -->
+            <div class="manual" id="manual-review" hidden>
+              <p class="read-line" id="manual-line" style="margin:0"></p>
+              <div class="row" style="gap:8px; flex-wrap:wrap">
+                <button class="btn btn--quiet" id="manual-copy" type="button">Copy reviewer link</button>
+                <button class="btn btn--quiet" id="manual-print" type="button">Print sheet</button>
+              </div>
+            </div>
             <p class="read-line read-line--dim" id="faces-line" hidden></p>
             <div class="row" style="justify-content:space-between; align-items:center; margin-top:10px; gap:10px">
               <p class="read-line read-line--dim" id="audit-line" style="margin:0">Nothing to look at by hand</p>

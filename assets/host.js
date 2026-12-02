@@ -1694,7 +1694,7 @@ function paintOcrLine() {
   /* The bar is reads that landed. A failed page is reported on its own line instead of being
      counted as progress, so 100% never means "all nine tried". */
   const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
-  pill.textContent = `${c.done} of ${c.total} read`;
+  pill.textContent = `${c.done} of ${c.total} reviewed`;
   const fill = $('#read-bar-fill');
   if (fill) fill.style.width = `${pct}%`;
   const bar = $('#read-bar');
@@ -1709,18 +1709,20 @@ function paintOcrLine() {
     ? ` · ${helpers === 1 ? '1 lending laptop' : `${helpers} lending laptops`}`
     : '';
   $('#ocr-line').textContent = !archive.collection.ocrEnabled
-    ? 'Nothing is being read: text recognition is off for this session.'
+    ? 'Automatic parsing is off for this session — a person checks each page.'
     : !c.total
-      ? 'No pages yet — reading starts the moment one lands on disk.'
+      ? 'No pages yet — reviewing starts the moment one lands on disk.'
       : (c.pending || c.error)
         ? `${bits.join(' · ')}${eta ? ` · ${eta}` : ''}${tapNote}`
-        : `All ${c.done} page${c.done === 1 ? '' : 's'} read${tapNote}`;
+        : `All ${c.done} page${c.done === 1 ? '' : 's'} reviewed${tapNote}`;
+
+  paintManualReview();
 
   const now = $('#read-now');
   if (now) {
     if (readCurrent && ocrRunning) {
       const secs = Math.max(0, Math.round((Date.now() - readCurrent.at) / 1000));
-      now.textContent = `Reading p${String(readCurrent.seq).padStart(4, '0')} · ${readCurrent.docId} · ${secs}s`;
+      now.textContent = `Reviewing p${String(readCurrent.seq).padStart(4, '0')} · ${readCurrent.docId} · ${secs}s`;
     } else if (!archive.collection.ocrEnabled) {
       now.textContent = '';
     } else if (c.pending && ocrEngineState === 'error') {
@@ -1730,7 +1732,7 @@ function paintOcrLine() {
     } else if (c.error) {
       now.textContent = `${c.error} page${c.error === 1 ? '' : 's'} could not be read — Try again re-queues them.`;
     } else if (c.total) {
-      now.textContent = 'Every page has been read.';
+      now.textContent = 'Every page has been reviewed.';
     } else {
       now.textContent = '';
     }
@@ -2087,9 +2089,13 @@ function paintAuditLine() {
   /* Open even with an empty queue while a session runs: the dialog is also where the checking link
      and its QR are handed out, and an organizer may want that before there is anything to review. */
   if (btn) btn.disabled = !queue.length && !sessionActive;
+  /* With automatic parsing off the reviewer block above already says how many pages are waiting,
+     so this line must not answer "nothing to look at by hand" underneath it. */
   el.textContent = (queue.length
     ? `${queue.length} page${queue.length === 1 ? '' : 's'} to look at`
-    : 'Nothing to look at by hand')
+    : !archive.collection.ocrEnabled && archive.pages.length
+      ? 'Hand the link out, or open the pages here'
+      : 'Nothing to look at by hand')
     + `${privateOnes ? ` · ${privateOnes} with private text` : ''}`
     + `${checked ? ` · ${checked} checked` : ''}`
     + `${laptop ? ` · ${laptop.name} is checking` : ''}`;
@@ -2512,6 +2518,31 @@ function trendReset() {
   TREND.last = 0;
   if (TREND.timer) { clearInterval(TREND.timer); TREND.timer = null; }
   paintTrend();
+}
+
+/*
+ * Automatic parsing off: nothing reads the pages by machine, so every page is a person's job. The
+ * card stops talking about a reader and says how many are left, with the reviewer's own link and
+ * sheet — the checking job, which asks one question per page (AGENTS §15).
+ */
+function paintManualReview() {
+  const box = $('#manual-review');
+  if (!box) return;
+  const off = !archive.collection.ocrEnabled;
+  /* `auditAt` is "a person answered the questions for this page" (applyAudit writes it), which is
+     not the same as `reviewCleared` — that one is the private-text audit and is set for pages with
+     nothing to clear. */
+  const left = archive.pages.filter((p) => !p.auditAt).length;
+  box.hidden = !(off && left > 0);
+  if (box.hidden) return;
+  const line = $('#manual-line');
+  if (line) {
+    line.textContent = left === 1
+      ? '1 page still needs a person to check it.'
+      : `${left} of ${archive.pages.length} pages still need a person to check them.`;
+  }
+  /* The audit line below this block must agree with it, and it only knows about the audit queue. */
+  paintAuditLine();
 }
 
 function paintLeaderboard() {
@@ -3178,6 +3209,15 @@ function wireShare() {
     if (!btn) continue;
     btn.addEventListener('click', (e) => copyText(roleLink(role, code), e.currentTarget));
   }
+
+  /* The reviewer's link, handed out from the Reviewing card when the machine is not reading. */
+  const manualCopy = $('#manual-copy');
+  if (manualCopy) manualCopy.addEventListener('click', (e) => copyText(roleLink('check', code), e.currentTarget));
+  const manualPrint = $('#manual-print');
+  if (manualPrint) manualPrint.addEventListener('click', () => {
+    if (!code) { toast('Start a session first — the sheet needs its code.'); return; }
+    window.open(joinUrl('check'), '_blank', 'noopener');
+  });
 
   /* One print button per job, in that job's own row: the organizer knows which sheet they want,
      and asking them again in a dialog was one tap too many (owner, 2026-12-02). Each opens the

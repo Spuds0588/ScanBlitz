@@ -5,6 +5,27 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-ninth round) — it is the reviewing card now
+
+- **Owner:** call the card *Reviewing pages*, and when automatic parsing is off, list the pages that
+  need a person and offer the reviewer's copy-link / print buttons there.
+- **Renamed through the card, not just the title:** `Reviewing pages`, `0 of 4 reviewed`,
+  `Reviewing p0003 · doc · 3s`, “Every page has been reviewed.”, and the off state now says
+  “Automatic parsing is off for this session — a person checks each page.”
+- **New block under the progress line, only when parsing is off and pages are waiting:**
+  “4 of 4 pages still need a person to check them.” with *Copy reviewer link* and *Print sheet*,
+  both pointing at the **checking** job (`#check` / `join.html?role=check`). Measured headed with
+  `window.open` stubbed: the print button opened `…&role=check&print=1&title=Riverside+local+history`.
+- **The count is `auditAt`, not `reviewCleared`.** The first version counted `!p.reviewCleared` and
+  reported nothing at all, because the private-text audit sets that flag on pages that have nothing
+  to clear — four pages, all “cleared”, none ever seen by a person. `auditAt` is “somebody answered
+  the questions for this page”, which is what the reviewer link is for.
+- **The audit line was contradicting it:** “Nothing to look at by hand” sat directly under “4 pages
+  need a person”. With parsing off it now reads “Hand the link out, or open the pages here”, and
+  `paintManualReview()` repaints that line so the two cannot drift.
+- Not seen: the card with a mixed queue (some pages already checked) — only the all-unchecked case
+  was run, because the check flow needs a second device.
+
 ## 2026-12-02 (thirty-eighth round) — print from the row you mean
 
 - **Owner:** put a print button on each role in the dashboard, opening the relevant printable.
