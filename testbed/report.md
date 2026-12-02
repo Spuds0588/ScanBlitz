@@ -240,3 +240,82 @@ cleared. Fixed (`await ofh.createWritable()`); the manual run above then kept 4 
   over 18 lines is 400+ characters, which no map or photograph has produced in this bed.
 - **Give the review dialog the frame when a page was cut.** The person is already looking at
   the page; the seals are one click away in `_orig`.
+
+---
+
+# Third pass — 2026-12-02c: does preparation help the reader, and what should count as text
+
+Two questions, both asked of the real modules in one headed Chromium served from the repo over
+`127.0.0.1`: does pre-processing the page before Tesseract buy anything, and should the app trust
+words the reader was not sure of.
+
+## Preparation before OCR — measured, not shipped
+
+Eight bed pages (three SmartDoc-QA at 35° rotation, two DocPTBench newspapers, three Commons
+documents), each run three ways through `recognize()`: the stored page as the host reads it today,
+then greyscale + a 0.5% percentile tone stretch, then the same with a deskew pass.
+
+| page | crop | skew found | raw words / conf | grey words / conf | grey + deskew |
+| --- | --- | --- | --- | --- | --- |
+| smartdocqa d1 (r35, blur 10) | yes | 0° | 828 / 19 | 148 / 22 | 148 / 22 |
+| smartdocqa d10 (r35, blur 10) | yes | 0° | 506 / 16 | 96 / 28 | 96 / 28 |
+| smartdocqa d11 (r35) | yes | 0° | 288 / 34 | 252 / 30 | 252 / 30 |
+| docptbench newspaper A | no | 3° | 1153 / 54 | 1126 / 59 | 1137 / **63** |
+| docptbench newspaper B | yes | 0° | 1112 / 20 | 1100 / 19 | 1100 / 19 |
+| commons account book 1770 | yes | 0° | 614 / 32 | 427 / 31 | 427 / 31 |
+| commons Albornoz 1533 | no | 0° | 390 / 37 | 309 / 32 | 309 / 32 |
+| commons Nobel testament | yes | 0° | 1 / 60 | 1 / 57 | 1 / 57 |
+
+**It does not pay.** Confidence moved by −5 to +9 (median 0, and it fell on three of eight); words
+fell on six of eight, by 5% on the dense pages and by up to 80% on the noisy ones. Tesseract 5
+already binarises with its own Otsu, so a grey pass mostly re-encodes the page: the 1153-word
+newspaper lost 27 words and gained 5 confidence, which is a wash, and the account book lost a third
+of its words. The one clear win is the newspaper at +9 confidence on the deskewed variant.
+
+**The deskew never found the angle it was built for.** A row-profile variance search over ±12° (the
+volunteer range) reported 0° on all three pages the manifest says are rotated 35°, and opening the
+window to ±40° with a centre-cropped profile — so the dark corner wedges of a rotated sheet cannot
+dominate the histogram — also reported 0° (d1 828/19 → 148/22, d10 506/16 → 96/28, both unchanged).
+Two estimators, no angle. So no pre-processing was added to `recognize()`: an unproven 3–4 s per
+page, on every page, for a stage that costs 16 s already, is not a trade to make on a volunteer's
+laptop.
+
+## What counts as text — shipped
+
+The first run's finding 4 is worse than it looked. Over the whole 194-page bed:
+
+| | pages |
+| --- | --- |
+| confidence ≥ 55 | **7** |
+| confidence < 55 | 187 |
+| **confidence < 55 _and_ 25+ "words"** | **182** |
+| confidence < 55 and under 25 words | 5 |
+
+So the word test that everything downstream used — "fewer than 25 words, so it might be a photo" —
+was reading junk on 182 of 194 pages. It suppressed the face detector on almost every photograph,
+and the repeat test compared those junk strings with each other.
+
+`READ_CONF = 55` now gates the text, in `archive.js` (`readableText`, `readableWords`) and in the
+places that act on words:
+
+- `photoLike()` — a page only vetoes a detector run on words the reader was sure of;
+- `findRepeatCandidate()` — neither the page being tested nor the candidate may be a noise read,
+  so a person is not asked to adjudicate two pages of `GES E5SEXBES`;
+- the folder viewer's search — junk text is no longer searchable (`>= 55` inside the generated
+  viewer);
+- `auditPatch().needsCitation` — a picture with no *readable* words still gets its citation flag.
+
+Checked in the browser against the real modules: a 900-token page at confidence 26 reports 0
+readable words, passes `photoLike`, produces no repeat candidate even against itself, and gets the
+citation flag; the same tokens at confidence 82 report 900 words, fail `photoLike`, and need no
+citation. `host.html` boots clean with the new import chain (0 console errors).
+
+## Still not separable
+
+The 48-page labelled set from the second pass re-scored with the shipped rules: 45 of 48 again. The
+three misses are unchanged and none of them is a threshold to nudge — the Nobel triptych (one word
+on the panel the cut kept), the notes page at 77 words / 18 lines against the 80-word dense rule,
+and the Cyrillic will at 14 words / confidence 30. Of these, only the 77-word page is within reach
+of a rule change, and the map control sits at 60 words / 19 lines with a similar character count
+(234 against 228), so any rule that catches one catches the other. The shape of the cut, not the
+word count, is what separates them — OCR the frame for shape rather than the cut.

@@ -184,6 +184,28 @@ export function refineMaterial(base, {
   return 'graphic';
 }
 
+/**
+ * The confidence below which the reader's words are noise, not a reading.
+ *
+ * Measured over the 194-photograph bed: median confidence **26**, and **182 of 194 pages carry
+ * 25+ "words" under this bar** — strings like `| SESE GES E5SEXBES SESE s Ear Ean dats scs 2 GO`.
+ * Counting those as text suppressed the face detector on almost every photograph, fed the same
+ * noise to the repeat test, and put junk in the folder viewer's search. The reads that were
+ * real measured 82 and 84; the noise sat at 16–37 (`testbed/report.md`).
+ */
+export const READ_CONF = 55;
+
+/** The page's text, but only when the reader could stand behind it. */
+export function readableText(p) {
+  if (!p || p.ocrStatus !== 'done') return '';
+  return (p.ocrConf || 0) >= READ_CONF ? (p.ocrText || '') : '';
+}
+
+/** Recognised words that count — zeros for a read the reader is not sure of. */
+export function readableWords(p) {
+  return readableText(p).split(/\s+/).filter(Boolean).length;
+}
+
 /** Dublin Core `type`, from what the sheet looks like. */
 export function dcmiType(material) {
   if (material === 'graphic') return 'Still Image';
@@ -206,7 +228,10 @@ export function photoLike(p) {
   if (!p || p.repeatOf) return false;
   if (p.material === 'text' || p.material === 'blank') return false;
   if (p.ocrStatus !== 'done') return true;      // OCR off or still reading: the pixels decide
-  return (p.ocrText || '').split(/\s+/).filter(Boolean).length < 25;
+  /* Only words the reader stood behind can veto a detector run. Measured on the bed: 182 of
+     194 photographs carried 25+ junk tokens at a median confidence of 26, so this test used to
+     answer "not a photo" for almost every page (`testbed/report.md`, finding 4). */
+  return readableWords(p) < 25;
 }
 
 /* ------------------------------------------------------------------ *
@@ -373,8 +398,11 @@ export const STRONG_WORDS = 0.92;
  *
  * Returns `{ page, score, strong }` or null.
  */
-export function findRepeatCandidate(pages, text, { max = 800, exceptId = null } = {}) {
-  if (!text) return null;
+export function findRepeatCandidate(pages, text, { max = 800, exceptId = null, conf = 100 } = {}) {
+  /* Neither side of the comparison may be noise. A junk read can match another junk read on
+     its digits alone, and the cost of that is a person being asked to adjudicate a page they
+     never needed to see. */
+  if (!text || conf < READ_CONF) return null;
   let best = null;
   let bestScore = 0;
   let bestStrong = null;
@@ -382,6 +410,7 @@ export function findRepeatCandidate(pages, text, { max = 800, exceptId = null } 
   for (let i = pages.length - 1; i >= from; i--) {
     const p = pages[i];
     if (!p.ocrText || p.pageId === exceptId || p.repeatOf) continue;
+    if ((p.ocrConf || 0) < READ_CONF) continue;
     /* Whole-text similarity is only a cheap filter now: it skips pages with nothing in
        common before the expensive token work, but it does not get to veto. A short page
        re-shot under different light loses whole shingles and would otherwise be missed. */
@@ -1305,7 +1334,10 @@ a{color:inherit}
     Array.prototype.forEach.call(document.querySelectorAll('#out figure'), function(fig){
       var p = pageById(fig.id.replace(/^pg-/, ''));
       var names = p && p.faces ? p.faces.map(function(f){ return pName[f.personId] || ''; }).join(' ') : '';
-      var hay = ((p && p.ocrText) || '') + ' ' + ((p && p.caption) || '') + ' ' + names + ' ' + ((p && p.material) || '');
+      /* Search only the reads the reader was sure of: a page whose OCR confidence is under 55
+         carries junk, and finding "GES E5SEXBES" in it is not a search result. */
+      var sure = p && ((p.ocrConf || 0) >= 55) ? (p.ocrText || '') : '';
+      var hay = sure + ' ' + ((p && p.caption) || '') + ' ' + names + ' ' + ((p && p.material) || '');
       var hit = !needle || hay.toLowerCase().indexOf(needle) >= 0;
       fig.style.display = hit ? '' : 'none';
       if (hit) shown++;

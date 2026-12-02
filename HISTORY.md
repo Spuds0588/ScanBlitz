@@ -5,6 +5,34 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (forty-first round) — the test bed answers two more questions
+
+- **Asked to push the on-device parsing and prep with the bed.** Two runs, both through the real
+  modules in one headed Chromium, both recorded in `testbed/report.md` (third pass).
+- **Preparation before OCR does not pay.** Eight bed pages (three at 35°, two newspapers, three
+  Commons) read raw, then greyscale + percentile tone stretch, then with a deskew pass. Confidence
+  moved between −5 and +9 with a median of 0 and fell on three of eight; words fell on six of eight
+  (a 1,153-word newspaper → 1,126, a 614-word account book → 427). Tesseract already binarises with
+  its own Otsu, so the grey pass mostly re-encodes. **Not shipped.**
+- **The deskew never found the angle.** Row-profile variance over ±12° returned 0° on all three
+  35°-rotated pages; opened to ±40° with the profile taken from the centre (so the dark corner
+  wedges of a rotated sheet cannot dominate) it still returned 0°. Two estimators, no angle — so
+  there is no automatic deskew, and the 3–4 s per page it would have cost is not spent.
+- **Shipped the thing the bed actually proved: `READ_CONF = 55`.** Over all 194 pages, **182 carry
+  25+ tokens below 55 confidence** — so the "fewer than 25 words, so it may be a photo" test was
+  reading junk nearly everywhere, suppressing the detector on almost every photograph and feeding
+  the repeat test noise. `readableText`/`readableWords` now gate `photoLike`, both sides of
+  `findRepeatCandidate`, the generated viewer's search and `auditPatch().needsCitation`. The reads
+  that were real measured 82 and 84; the noise sat at 16–37.
+- Re-scored the 48-page labelled set with the shipped rules: **45 of 48 again**. The three misses
+  (Nobel triptych, 77-word notes page, Cyrillic will) are not thresholds to nudge; the 77-word page
+  and the 60-word map control are 234 and 228 characters, so the cut's shape — not the count — is
+  what separates them.
+- Verified: pure-function assertions in the browser against the real modules (a 900-token page at
+  confidence 26 vs 82 through all four call sites), `host.html` boots with the new import chain and
+  0 console errors. Not verified: a full 194-page re-run with the gate (the numbers above are from
+  the recorded first-run rows), and no real face-detection run — the bed still has no portraits.
+
 ## 2026-12-02 (fortieth round) — a worklog in the folder, and where the bytes actually live
 
 - **Owner's concern:** too much sitting in browser storage for pages nobody has parsed yet, and RAM

@@ -15,6 +15,8 @@
    text, and the record keeps who said so (`auditBy`); the detector never decides it.
 */
 
+import { readableWords } from './archive.js';
+
 /** The words a person sees for a material id. */
 export function materialLabel(id) {
   const m = MATERIALS.find((x) => x.id === id);
@@ -125,8 +127,10 @@ export function auditPatch(p, {
   patch.materialAt = at;
   if (checked || !(p.piiFlags || []).length) patch.reviewCleared = true;
 
-  /* A picture with no words at all is the rare sheet that needs a written citation. */
-  patch.needsCitation = pick.id === 'graphic' && wordsOf(p) < 5;
+  /* A picture with no words at all is the rare sheet that needs a written citation. Junk from a
+     reader that was not sure (`ocrConf` under 55) is not words — the bed's photographs carry
+     hundreds of such tokens, and treating them as text quietly stopped this flag firing. */
+  patch.needsCitation = pick.id === 'graphic' && readableWords(p) < 5;
   if (pick.id === 'graphic' && captioning && !p.caption) patch.captionStatus = 'pending';
   return patch;
 }

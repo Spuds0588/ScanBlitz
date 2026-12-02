@@ -1937,7 +1937,7 @@ async function pumpOcr() {
          as one already in the archive? It only ever raises a question — a person decides —
          because boilerplate contracts differ by three fields and would otherwise be
          hidden from the exports without anyone noticing. */
-      const cand = findRepeatCandidate(archive.pages, res.text, { exceptId: rec.pageId });
+      const cand = findRepeatCandidate(archive.pages, res.text, { exceptId: rec.pageId, conf: res.confidence });
       if (cand) {
         await archive.updatePage(rec.pageId, {
           repeatCandidateOf: cand.page.pageId,

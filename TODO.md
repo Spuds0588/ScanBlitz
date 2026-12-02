@@ -469,6 +469,16 @@ Google Books, postcards, prints.
       question; add a ping timeout (the phone already pings) and drop the station.
 - [ ] **Duplicate station names.** Two bulk tabs are both "Bulk upload", so the confirm sentence reads
       "Bulk upload, Volunteer-02, Bulk upload and 1 more". Number the joiners.
+- [ ] **Auto-deskew needs a real estimator.** Row-profile variance answered 0° on all three
+      35°-rotated bed pages, at ±12° and again at ±40° with a centre-cropped profile. Measure a Hough
+      or gradient-orientation estimate on the same pages before shipping any rotation in `recognize`.
+- [ ] **Read the frame for shape, not the cut.** The 77-word notes page fails the dense rule that the
+      60-word map control sits beside (234 vs 228 characters). The frame read 147 words on the page
+      that the cut read at 77.
+- [x] **A read under 55 confidence is not text.** `READ_CONF` gates `photoLike`, the repeat test, the
+      viewer's search and the citation flag; 182 of 194 bed pages carried junk over the old 25-word bar.
+- [ ] **Re-run the whole bed with the confidence gate in place.** The 182-page number is from the
+      recorded first-run rows, not a fresh pass, and faces remain untested (no portraits in the bed).
 - [ ] **The start button keeps the label "Reopening session…"** after a resumed session ends —
       `finishSummary()`/`updateStartState()` never reset `textContent`.
 - [ ] **PDF export skips missing files in silence.** A document whose images are absent writes no PDF

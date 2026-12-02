@@ -707,6 +707,17 @@ white page with lines of type — so the failures to avoid are all downstream.
   sheet carries ink) and `rowGap` (share of scanlines with no ink). `material` is one of
   `text`, `graphic`, `blank`, `mixed`, and those four numbers are stored beside it so a later
   decision can be re-checked instead of re-guessed.
+- **A read the engine was not sure of is not text.** `READ_CONF = 55` in `archive.js` gates every
+  place that counts words — `photoLike`, both sides of the repeat test, the generated viewer's search
+  and the citation flag — through `readableText`/`readableWords`. Measured on the bed: **182 of 194
+  photographs carry 25+ junk tokens under 55 confidence**, so the old "fewer than 25 words" test was
+  answering "not a photo" for nearly every page; the reads that were real measured 82 and 84
+  (`testbed/report.md`, third pass). Do not delete the gate to make a count look better.
+- **No pre-processing before Tesseract.** Greyscale + tone stretch was measured on eight bed pages
+  and is a wash (confidence median 0, words down on six of eight), and a row-profile deskew found 0°
+  on the 35° pages in both a ±12° and a ±40° window. Tesseract 5 already binarises. If prep is ever
+  added, it must beat that measurement on the same pages, and it belongs in the reading path behind
+  a measurement — never as a default that costs every page 3 s.
 - **OCR refines the verdict, it does not get to ignore it.** `refineMaterial` rules, in
   order: fewer than 5 words is `graphic` (a line drawing); a saturated sheet (colour ≥ 0.5)
   with fewer than 200 words is `graphic` — the poster and map case, where 40 street names
