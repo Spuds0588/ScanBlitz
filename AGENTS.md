@@ -451,9 +451,15 @@ white page with lines of type — so the failures to avoid are all downstream.
   order: fewer than 5 words is `graphic` (a line drawing); a saturated sheet (colour ≥ 0.5)
   with fewer than 200 words is `graphic` — the poster and map case, where 40 street names
   must not turn a map into a letter; **otherwise a page the reader actually read is `text`,
-  where "read" is `words × confidence/100 ≥ 60`**; then ink confined to a block
-  (`spread < 0.8`) or a ladder of lines (`rowGap ≥ 0.3`) is `text`; a clean `rowGap ≥ 0.2` at
-  80+ confidence is `text`; anything else keeps the pixel verdict. A `blank` sheet with 5+
+  where "read" is `words × confidence/100 ≥ 60`; **long lines are writing** — 25+ words over
+  4+ lines averaging 20+ characters is a page of writing however badly it was read (measured:
+  handwriting lands at 22–35% confidence), and 80+ words over 12+ lines likewise, because a
+  map's labels measured 57 words over 16 lines; then ink confined to a block (`spread < 0.8`)
+  or a ladder of lines (`rowGap ≥ 0.3`) is `text`; a clean `rowGap ≥ 0.2` at 80+ confidence
+  is `text`; anything else keeps the pixel verdict. The shape branches need ink to be there
+  at all (`inkCoverage ≥ 0.05`): a diagram whose six labels OCR picked off has 1.4% ink
+  against a photographed diploma's 9%, and reading it as a letter is a real false positive
+  that was measured and fixed. A `blank` sheet with 5+
   real words at 60+ confidence is `text` — a faint pencil page or a carbon copy: measured, 61
   words at confidence 95 on a sheet that measured 0% ink. A record with no pixel spread (an
   older archive, or a failed classification) keeps the verdict it recorded instead of being
@@ -473,6 +479,29 @@ white page with lines of type — so the failures to avoid are all downstream.
   - Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445, thin-line map
     0.875 / 0.008, line drawing 0.56 / 0.922. Those are flat scans; the photograph numbers
     above are the ones that matter for a phone capture.
+  - **Accuracy, measured 2026-12-02 on 27 labelled pages** (25 from the bed, stratified by
+    kind, plus a synthetic street map and a synthetic line drawing): **26 of 27, 96.3%**. The
+    label rule is written down with the harness — `text` is a document page carrying a body of
+    readable text (a seal, a border or illumination does not change that), `graphic` is a
+    sheet whose content is an image, `blank` is nothing on it. The run went 20/25 before the
+    line-shape rule, 21/25 after it, and 26/27 after the ink floor and the dense-token rule.
+    The single miss is a handwritten Cyrillic will read as 14 junk tokens at 30%: nothing in
+    these features separates that from a picture carrying a few labels, so it lands in the
+    review queue as a weak read and a person settles it. Do not expect the pixel verdict to
+    help here — after cropping it still read `graphic` on every one of the 25 bed pages.
+- **The frame is cut down to the sheet, and the frame is kept.** `assets/crop.js` finds the
+  page before anything else looks at it: Otsu threshold on a 384 px sample → bright,
+  unsaturated mask → largest four-connected blob → its bounding box plus 1.2% of margin. It
+  reports nothing (and the frame is stored whole) when there is no clearance between a dark
+  and a bright end of the histogram, when the blob is under 6% or over 99.5% of the frame,
+  when the blob fills under half its own box, or when the cut would remove under 3%. The
+  cropped image *becomes* the page, re-encoded at the capture's own 0.86 — a 0.92 re-encode
+  measured *larger* than the frame it came from — and the frame as received is written beside
+  it as `..._orig.jpg`, listed as `originalPath`, and copied to every destination, so a bad
+  box costs a file and never a page. `sha` stays the digest of the received bytes, so a
+  re-sent capture still matches itself exactly. Measured on 10 bed pages: 6 cropped, removing
+  16–84% of the frame; checked by eye on a till receipt on a red table, the Golden Bull
+  (seals kept) and a framed manuscript (frame kept, display case gone).
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of

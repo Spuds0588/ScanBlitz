@@ -135,7 +135,7 @@ export async function classifyPage(blob) {
  * with no words is a line drawing rather than a typed page.
  */
 export function refineMaterial(base, {
-  words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0,
+  words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0, layout = null,
 } = {}) {
   const score = words * Math.max(0, Math.min(1, conf / 100));
   if (base === 'blank') {
@@ -148,6 +148,17 @@ export function refineMaterial(base, {
      carries enough words to be a document in its own right. */
   if (colourfulness >= 0.5 && words < 200) return 'graphic';
   if (score >= 60) return 'text';
+  /* Long lines, stacked down the sheet: a page of writing, however badly it was read.
+     Measured on the bed, a handwritten will at 28% confidence reads as 6+ lines of 30+
+     characters, where a map's street names read as a scatter of short lines and a
+     photograph of an object reads as one or two words. This is what separates the case the
+     score cannot: handwriting is legitimately low-confidence. */
+  if (words >= 25 && layout && layout.lines >= 4 && layout.meanChars >= 20) return 'text';
+  /* Many tokens across many lines is a page of writing even when the reader is making
+     nonsense of the script: 80+ tokens over 12+ lines is denser than any map's labels, which
+     measured 57 tokens over 16 lines on the synthetic control. This is the one place the
+     English model's failure is still evidence of text. */
+  if (words >= 80 && layout && layout.lines >= 12) return 'text';
   /* No pixel spread to go on (a record from before the measurement, or a failed
      classification) must not be forced by a default — the default would file a map with
      40 street names as text. The row gaps are the next best measurement, and no opinion
@@ -156,6 +167,11 @@ export function refineMaterial(base, {
     if (rowGap >= 0.3 && words >= 5) return 'text';
     return base;
   }
+  /* The shape branches below are for a sheet that carries writing; a sheet with almost no
+     ink on it is a drawing or a diagram, whatever handful of labels OCR picked off it.
+     Measured: a diagram with six labels and a photographed diploma spread both have under a
+     dozen words, and only the diploma has ink (9% against 1.4%). */
+  if (inkCoverage < 0.05) return 'graphic';
   /* Ink confined to a block with white around it is a letter, however dense.
      Measured on fixtures: typed 0.64 spread / 0.68 row gap, dense typed 1.0 / 0.445,
      thin-line map 0.84 / 0.008, line drawing 0.56 / 0.922. */
@@ -667,6 +683,14 @@ export class Archive {
       docId: capture.docId,
       seq: capture.seq,
       relativePath: `images/${capture.docId}/p${String(capture.seq).padStart(4, '0')}_${capture.pageId}.jpg`,
+      /* The frame the page was cut out of, when it was cropped. Same folder, `_orig` name,
+         so a backup folder copies it with no extra rules and the page still opens alone. */
+      originalPath: capture.original
+        ? `images/${capture.docId}/p${String(capture.seq).padStart(4, '0')}_${capture.pageId}_orig.jpg`
+        : '',
+      originalBytes: capture.original ? capture.original.size : 0,
+      /* Where the sheet was inside the frame, as fractions of the received image. */
+      crop: capture.crop || null,
       stationId: capture.stationId,
       volunteerName: capture.volunteerName,
       bytes: capture.blob.size,
@@ -721,6 +745,21 @@ export class Archive {
       const w = await fh.createWritable();
       await w.write(capture.blob);
       await w.close();
+
+      /* The uncropped frame, when there is one. A failure here is a warning, not a nack:
+         the page itself is already on disk and is what the phone is waiting for. */
+      if (capture.original) {
+        try {
+          const ofh = await docDir.getFileHandle(rec.originalPath.split('/').pop(), { create: true });
+          const ow = ofh.createWritable();
+          await ow.write(capture.original);
+          await ow.close();
+        } catch (e) {
+          rec.originalPath = '';
+          rec.originalBytes = 0;
+          this.log.warn('original frame not kept', rec.relativePath, e && e.message);
+        }
+      }
 
       rec.savedAt = new Date().toISOString();
 

@@ -14,7 +14,7 @@ import {
   peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml,
 } from './core.js';
 import * as ocr from './ocr.js';
-import { MATERIALS, REASONS, materialLabel } from './audit.js';
+import { MATERIALS, REASONS, materialLabel, verdictSentence, lookDetail } from './audit.js';
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
@@ -246,9 +246,21 @@ function showReview(meta, buffer) {
       + `<span class="small dimmer">${escapeHtml(f.excerpt || '')}</span></div>`).join('')
     : '';
   const look = meta.look || {};
-  $('#review-auto').textContent = `The pixels said ${materialLabel(look.material)}`
-    + ` — ${Math.round((look.inkCoverage || 0) * 100)}% ink, colour ${(look.colourfulness || 0).toFixed(2)}`
-    + `, row gap ${(look.rowGap || 0).toFixed(2)}${look.manual ? ' · already set by hand' : ''}.`;
+  $('#review-auto').textContent = verdictSentence({
+    material: meta.material, words: meta.words || 0, conf: meta.conf || 0,
+  }) + (look.manual ? ' Already set by hand; this page only needs the privacy check.' : '');
+  if ($('#review-nums')) $('#review-nums').textContent = lookDetail(look);
+  const read = (meta.text || '').trim();
+  const textWrap = $('#review-text-wrap');
+  if (textWrap) {
+    textWrap.hidden = !read;
+    if (!textWrap.hidden) $('#review-text').textContent = read;
+  }
+  const wrap = $('#review-imgwrap');
+  if (wrap && !wrap.dataset.zoomWired) {
+    wrap.dataset.zoomWired = '1';
+    wrap.addEventListener('click', () => wrap.classList.toggle('review__img--zoom'));
+  }
   $('#review-mats').innerHTML = MATERIALS.map((m) => `<button type="button" class="btn review__mat"`
     + ` data-mat="${m.id}" aria-pressed="${meta.material === m.id}">`
     + `<strong>${escapeHtml(m.label)}</strong>`

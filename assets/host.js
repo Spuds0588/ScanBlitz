@@ -14,8 +14,10 @@ import {
 } from './archive.js';
 import {
   MATERIALS, REASONS, auditReason, auditQueue, materialAfterOcr, auditPatch, wordsOf, materialLabel,
+  verdictSentence, lookDetail,
 } from './audit.js';
 import { detectFaces } from './faces.js';
+import { findPageBox, cropToBox } from './crop.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
@@ -790,7 +792,6 @@ async function commitPage(conn, meta, buffer) {
   let rec = null;
 
   try {
-    thumb = await makeThumb(blob).catch(() => null);
     const seq = typeof meta.seq === 'number' ? meta.seq : st.seq + 1;
     const sha = await blobHash(blob).catch(() => null);
 
@@ -815,15 +816,39 @@ async function commitPage(conn, meta, buffer) {
       return;
     }
 
+    /* Cut the frame down to the sheet. A table edge, a hand and a dark tabletop are not
+       part of the page, and they were most of what the pixel pass used to measure — the bed
+       read 0.55–1.00 ink on sheets that are 2–15% ink. The cropped image becomes the page;
+       the frame as received is kept beside it (`_orig`) so a bad box costs a file, never a
+       page. `sha` stays the digest of what the phone sent, so a re-sent capture still
+       matches itself exactly. */
+    let stored = blob;
+    let crop = null;
+    try {
+      crop = await findPageBox(blob);
+      const cut = crop ? await cropToBox(blob, crop) : null;
+      if (cut && cut.size > 4096) stored = cut;
+      else crop = null;
+    } catch (e) {
+      crop = null;
+      stored = blob;
+      log.warn('auto-crop skipped', pageId, e && e.message);
+    }
+    if (crop) log.info('cropped the frame to the sheet', pageId, Math.round(crop.removed * 100) + '%');
+
+    thumb = await makeThumb(stored).catch(() => null);
+
     /* What kind of sheet is it? Two pixel counts, done once, before anything else looks at
        the page. Art, maps and blueprints never get past here otherwise. */
-    const look = await classifyPage(blob).catch(() => null);
+    const look = await classifyPage(stored).catch(() => null);
 
     rec = await archive.addPage({
       pageId,
       docId: meta.docId || st.docId || archive.nextDocId(),
       seq,
-      blob,
+      blob: stored,
+      original: crop ? blob : null,
+      crop,
       thumb,
       sha,
       ...(look || {}),
@@ -1253,6 +1278,7 @@ async function pumpOcr() {
         rowGap: rec.rowGap,
         inkCoverage: rec.inkCoverage,
         colourfulness: rec.colourfulness,
+        layout: res.layout,
       });
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
       const material = materialAfterOcr(rec, refined);
@@ -1427,6 +1453,7 @@ async function runReviewOnWorker(workerStation, rec) {
     conf: rec.ocrConf || 0,
     reason: auditReason(rec),
     flags: (rec.piiFlags || []).map((f) => ({ id: f.id, label: f.label, excerpt: f.excerpt })),
+    text: (rec.ocrText || '').replace(/\s+/g, ' ').trim().slice(0, 360),
     look: {
       material: rec.material,
       inkCoverage: rec.inkCoverage || 0,
@@ -1507,6 +1534,9 @@ async function renderReview() {
     if (img) { img.removeAttribute('src'); img.alt = ''; }
     $('#review-meta').textContent = '';
     $('#review-auto').textContent = '';
+    if ($('#review-nums')) $('#review-nums').textContent = '';
+    if ($('#review-text-wrap')) $('#review-text-wrap').hidden = true;
+    if ($('#review-done')) $('#review-done').textContent = '';
     $('#review-flags').innerHTML = '';
     $('#review-mats').innerHTML = '';
     $('#review-why').textContent = queue.length
@@ -1526,10 +1556,31 @@ async function renderReview() {
   $('#review-meta').textContent = `${rec.docId} · p${String(rec.seq).padStart(4, '0')}`
     + ` · ${wordsOf(rec)} words · confidence ${rec.ocrConf || 0}`
     + (rec.materialSource === 'manual' ? ` · set by hand as ${materialLabel(rec.material)}` : '');
-  /* What the machine decided, in numbers, so overriding it is an informed choice. */
-  $('#review-auto').textContent = `The pixels said ${materialLabel(rec.material)}`
-    + ` — ${Math.round((rec.inkCoverage || 0) * 100)}% ink, colour ${(rec.colourfulness || 0).toFixed(2)}`
-    + `, row gap ${(rec.rowGap || 0).toFixed(2)}.`;
+  /* What the machine made of the sheet, in a sentence a person can act on; the raw
+     measurements sit underneath for anyone who wants to see them. */
+  $('#review-auto').textContent = verdictSentence(rec)
+    + (rec.materialSource === 'manual'
+      ? ' Your answer already stands; this page is only waiting for the privacy check.'
+      : '');
+  if ($('#review-nums')) $('#review-nums').textContent = lookDetail(rec);
+
+  /* The words the machine read, so a person can judge the sheet without squinting at it. */
+  const read = (rec.ocrText || '').replace(/\s+/g, ' ').trim();
+  const textWrap = $('#review-text-wrap');
+  if (textWrap) {
+    textWrap.hidden = !read || wordsOf(rec) < 5;
+    if (!textWrap.hidden) {
+      $('#review-text').textContent = read.slice(0, 360) + (read.length > 360 ? '…' : '');
+    }
+  }
+
+  /* Tap the page to see it full-screen; tap again to come back. Marginal notes and seals
+     are unreadable at thumbnail size, which is the whole reason the page is in the queue. */
+  const wrap = $('#review-imgwrap');
+  if (wrap && !wrap.dataset.zoomWired) {
+    wrap.dataset.zoomWired = '1';
+    wrap.addEventListener('click', () => wrap.classList.toggle('review__img--zoom'));
+  }
 
   const img = $('#review-img');
   if (reviewUrl) { URL.revokeObjectURL(reviewUrl); reviewUrl = null; }
@@ -1585,6 +1636,17 @@ async function answerAtDesk(verdict) {
     await applyAudit(pageId, verdict, 'the host');
     paintAuditLine();
     await renderReview();
+    const done = $('#review-done');
+    if (done) {
+      const saved = verdict && verdict.material
+        ? `Saved as ${materialLabel(verdict.material)}.`
+        : 'Saved: nothing private on that page.';
+      /* A class answer does not clear a privacy flag, so the same page can come straight
+         back. Say so instead of promising the next page. */
+      done.textContent = saved + (reviewPageId === pageId
+        ? ' It still needs the privacy check.'
+        : (reviewPageId ? ' Next page.' : ''));
+    }
   } catch (err) {
     log.warn('review answer failed', err && err.message);
   } finally {

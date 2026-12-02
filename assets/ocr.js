@@ -84,7 +84,29 @@ export async function recognize(image, log = null) {
   const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
   const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
   if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
-  return { text, confidence, lines };
+  return { text, confidence, lines, layout: lineShape(lines) };
+}
+
+/**
+ * The shape of the text, not its meaning.
+ *
+ * A page of writing is long lines stacked down the sheet, whatever the script and however
+ * badly it was read; a map is short labels scattered over the sheet, and a photograph of an
+ * object is a word or two. Measured on the 2026-12-02 bed, this is what tells a handwritten
+ * will read at 28% confidence from the street names on a map read at 27% — the word count
+ * alone cannot, and neither can the confidence.
+ */
+export function lineShape(lines = []) {
+  const real = lines.filter((s) => s.length >= 2);
+  const chars = real.map((s) => s.length);
+  const total = chars.reduce((a, b) => a + b, 0);
+  const long = real.filter((s) => s.length >= 20).length;
+  return {
+    lines: real.length,
+    meanChars: real.length ? Math.round(total / real.length) : 0,
+    maxChars: chars.length ? Math.max(...chars) : 0,
+    longLines: long,
+  };
 }
 
 export async function dispose() {

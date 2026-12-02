@@ -418,22 +418,59 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .toast[hidden] { display: none; }
 
 /* ---------- review (host dialog + worker laptop) ---------- */
-.review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.85fr); gap: 16px; align-items: start; }
+/* The review dialog is the size of the screen, not the size of its content: a person scrolls
+   inside it, and the two buttons that finish the job stay at the bottom where they can be
+   reached. Measured in the browser: an uncapped dialog pushed "Nothing private" off-screen. */
+#review-dialog { max-height: 92vh; overflow: hidden; }
+#review-dialog .card { display: flex; flex-direction: column; max-height: 88vh; }
+#review-dialog #review-body { overflow: auto; min-height: 0; }
+#review-dialog .row--end { flex: 0 0 auto; padding-top: 10px; }
+.review { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr); gap: 16px; align-items: start; }
 @media (max-width: 620px) { .review { grid-template-columns: 1fr; } }
+.review__box { display: grid; gap: 8px; min-width: 0; }
 .review__img {
+  position: relative; cursor: zoom-in;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--surface-2); aspect-ratio: 3 / 4; overflow: hidden;
+  background: var(--surface-2); aspect-ratio: 3 / 4; max-height: 42vh; overflow: hidden;
   display: grid; place-items: center;
 }
 .review__img img { width: 100%; height: 100%; object-fit: contain; }
+/* Tap the page and it takes the screen: a marginal note or a wax seal is unreadable in a
+   thumbnail, and reading it is the reason the page is in the queue at all. */
+.review__img--zoom {
+  position: fixed; inset: 0; z-index: 70; cursor: zoom-out;
+  border: 0; border-radius: 0; background: #05070a; aspect-ratio: auto; padding: 2vmin;
+}
+.review__img--zoom img { width: 100%; height: 100%; }
+.review__img--zoom .review__zoom { content: ''; }
+.review__zoom {
+  position: absolute; right: 8px; bottom: 8px;
+  padding: 4px 8px; border-radius: 999px;
+  background: rgba(8, 12, 14, 0.72); color: #f4f7f6;
+  font-size: 0.75rem; letter-spacing: 0.02em; pointer-events: none;
+}
+.review__verdict { font-size: 1rem; line-height: 1.35; }
+.review__nums { opacity: 0.85; }
+.review__text summary { cursor: pointer; color: var(--ink-2); }
+.review__text p { margin-top: 6px; max-height: 9em; overflow: auto; white-space: pre-wrap; }
+.review__done { color: var(--ok, #4ddba5); min-height: 1.2em; }
 .review__flag {
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 8px 10px; display: grid; gap: 2px; background: var(--surface);
 }
+.review__side { min-width: 0; }
+/* Three answers side by side, above the evidence: the decision is the first thing on the
+   page and never needs a scroll to reach. Measured in the browser — stacked full-width
+   buttons pushed the third one and the privacy button below the fold. */
+.review__mats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 520px) { .review__mats { grid-template-columns: 1fr; } }
 .review__mat {
   display: grid; justify-items: start; gap: 2px; text-align: left;
-  min-height: var(--tap); width: 100%;
+  min-height: var(--tap); width: 100%; padding: 10px 12px; line-height: 1.2;
 }
+.review__mat .small { font-size: 0.78rem; }
+.review__more summary { cursor: pointer; color: var(--ink-2); }
+.review__more p { margin-top: 6px; }
 .review__mat[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .thumb__flag--btn { border: 0; cursor: pointer; font: inherit; text-align: left; }
 

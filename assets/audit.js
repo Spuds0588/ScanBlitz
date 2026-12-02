@@ -21,6 +21,29 @@ export function materialLabel(id) {
   return m ? m.label : 'Not decided yet';
 }
 
+/** What the machine made of the sheet, in one sentence a person can act on. */
+export function verdictSentence(p = {}) {
+  const label = materialLabel(p.material);
+  const words = p.words != null ? p.words : wordsOf(p);
+  const conf = p.conf != null ? p.conf : (p.ocrConf || 0);
+  if (p.material === 'graphic') {
+    return words < 5
+      ? `Filed as ${label}: no words could be read from the sheet.`
+      : `Filed as ${label}: only ${words} words could be read, so the sheet is mostly image.`;
+  }
+  if (p.material === 'blank') return `Filed as ${label}: almost nothing is marked on the sheet.`;
+  if (p.material === 'mixed') return 'The pixel pass could not tell what this sheet is.';
+  if (!words) return `Filed as ${label}: no words were counted on this page.`;
+  return `Filed as ${label}: ${words} words read at ${conf}% confidence.`;
+}
+
+/** The measurements behind that sentence, for anyone who wants to see them. */
+export function lookDetail(p = {}) {
+  return `${Math.round((p.inkCoverage || 0) * 100)}% of the sheet is ink-dark`
+    + ` · colour ${(p.colourfulness || 0).toFixed(2)}`
+    + ` · share of blank lines ${(p.rowGap || 0).toFixed(2)}`;
+}
+
 export const MATERIALS = [
   { id: 'text', label: 'Page of text', hint: 'Handwriting or type' },
   { id: 'graphic', label: 'Picture or map', hint: 'Art, photo, diagram, plan' },

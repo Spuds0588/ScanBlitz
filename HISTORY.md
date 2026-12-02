@@ -5,6 +5,35 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (late, third round) — the sheet is cropped, and classification got measured
+
+- **Auto-crop is in the capture path.** `assets/crop.js` finds the page in the frame (Otsu,
+  largest bright blob, bounding box, 1.2% margin) and the host stores the cut as the page,
+  with the untouched frame beside it as `_orig` and copied to every destination. Measured on
+  10 bed pages: 6 cropped, 16–84% of the frame removed; the receipt on a red table, the
+  Golden Bull and a framed manuscript all came out with the sheet whole. Guards now reject
+  frames with no dark/bright separation, blobs under 6% of the frame, boxes the blob does not
+  fill, and cuts that save nothing — the first pass cropped 2 of 8 because the bright end was
+  measured at 170 instead of 140 and a small sheet failed a 12% floor.
+- **Classification, measured against labels for the first time.** 27 pages labelled by hand
+  from the bed plus a synthetic map and line drawing: **26/27 = 96.3%**, up from 20/25 = 80%.
+  The steps were: line shape from OCR (`lines`, `meanChars`) catches handwriting at 22–35%
+  confidence, which the words×confidence score cannot; an 80-word/12-line rule catches pages
+  whose script the English model cannot read at all; and an ink floor stops a six-label
+  diagram being read as a letter. The one miss is a Cyrillic handwritten will — 14 junk
+  tokens, indistinguishable from a picture with a few labels — which the review queue catches
+  as a weak read.
+- **Review UI made readable:** the dialog is capped to the screen with a scrolling body and a
+  reachable footer, the page sits in a capped box with tap-to-enlarge, the machine's verdict
+  is one sentence ("Filed as Picture or map: only 31 words could be read…") with the numbers
+  behind a disclosure, the recognised text is one click away, and the three answers sit in a
+  row directly under the verdict. Verified in Chromium at 812×773: every answer visible
+  without scrolling, a click writes a manual verdict and says so, zoom takes the page
+  full-screen and back.
+
+Not run: the worker laptop's card was updated with the same markup and not driven in a live
+handoff; the crop has not been exercised through a real phone capture.
+
 ## 2026-12-02 (late, tuning rounds) — smaller random mixes, and what they changed
 
 Kept to seeded 9–12 page draws from the bed instead of the full 194, so a tweak can be

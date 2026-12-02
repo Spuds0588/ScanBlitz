@@ -211,6 +211,8 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 
 - [ ] **`classifyPage` on photographs.** 193 of 194 pages read `graphic` (ink ≥ 0.34 on 114, colour ≥ 0.18 on 72, spread 1.00, rowGap 0.00). The OCR-side decision is fixed (above), but the 128 px ink measure is still absolute; a relative or local-contrast measure would let `material` at commit time be right too. Note the caption queue is set from this verdict.
 - [x] **`refineMaterial` never ran on photographs** — ink/colour no longer short-circuit; words×confidence decides (tuned 2026-12-02).
+- [x] **Auto-crop to the sheet** (`assets/crop.js`): stored page is the cut, the frame is kept as `_orig`, both copied to backups; 6 of 10 bed pages cropped, three checked by eye
+- [x] **Classification measured**: 27 hand-labelled pages, 26 correct (96.3%) — line shape, dense-token and ink-floor rules; one Cyrillic handwriting miss
 - [ ] **OCR pre-processing.** No greyscale, binarisation or deskew: a 35°-angled page returns noise at conf 24–29 while flat print reads at 82–84. Add it and re-measure accuracy and time on the same 194 pages (now 16.4 s median, 26.7 s on newsprint, 59 min total).
 - [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).

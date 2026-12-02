@@ -277,22 +277,29 @@ export class DestinationManager {
 
   /** Queue a page that has just landed in the primary archive. */
   enqueue(rec) {
-    const file = String(rec.relativePath || '').split('/').pop();
+    /* A cropped page is two files: the page, and the frame it was cut from — so a backup
+       folder is as complete as the primary one and a bad crop is recoverable from it. */
+    const files = [
+      { relativePath: rec.relativePath, bytes: rec.bytes || 0 },
+      rec.originalPath ? { relativePath: rec.originalPath, bytes: rec.originalBytes || 0 } : null,
+    ].filter(Boolean);
     let queued = 0;
     for (const t of this.targets) {
-      if (t.jobs.some((j) => j.pageId === rec.pageId)) continue;
-      t.jobs.push({
-        pageId: rec.pageId,
-        docId: rec.docId,
-        relativePath: rec.relativePath,
-        file,
-        bytes: rec.bytes || 0,
-        attempts: 0,
-        state: t.ready ? 'queued' : 'waiting',
-        lastError: '',
-        createdAt: new Date().toISOString(),
-      });
-      queued++;
+      for (const f of files) {
+        if (t.jobs.some((j) => j.pageId === rec.pageId && j.relativePath === f.relativePath)) continue;
+        t.jobs.push({
+          pageId: rec.pageId,
+          docId: rec.docId,
+          relativePath: f.relativePath,
+          file: String(f.relativePath || '').split('/').pop(),
+          bytes: f.bytes,
+          attempts: 0,
+          state: t.ready ? 'queued' : 'waiting',
+          lastError: '',
+          createdAt: new Date().toISOString(),
+        });
+        queued++;
+      }
     }
     if (queued) this._save();
     this.pumpAll();

@@ -326,7 +326,7 @@
 </dialog>
 
 <!-- ------------------------------------------------------------- review dialog -->
-<dialog id="review-dialog" style="width:min(780px, 94vw)">
+<dialog id="review-dialog" style="width:min(980px, 96vw)">
   <div class="card">
     <div class="card__head">
       <h2>Review pages</h2>
@@ -334,16 +334,28 @@
     </div>
     <p class="small muted" id="review-why" style="margin-top:6px"></p>
     <div class="review" id="review-body" style="margin-top:14px">
-      <div class="review__img"><img id="review-img" alt=""></div>
-      <div>
+      <div class="review__box">
+        <div class="review__img" id="review-imgwrap"><img id="review-img" alt="">
+          <span class="review__zoom" aria-hidden="true">tap to enlarge</span></div>
+        <details class="review__text" id="review-text-wrap" hidden>
+          <summary class="small">What the machine read on this page</summary>
+          <p class="small dimmer" id="review-text"></p>
+        </details>
+      </div>
+      <div class="review__side">
         <p class="small mono" id="review-meta"></p>
-        <p class="small dimmer" id="review-auto" style="margin-top:6px"></p>
-        <div class="stack-s" id="review-flags" style="margin-top:8px"></div>
+        <p class="review__verdict" id="review-auto" style="margin-top:6px"></p>
         <p class="small dimmer" style="margin-top:12px">What is this sheet?</p>
-        <div class="stack-s" id="review-mats" style="margin-top:8px"></div>
+        <div class="review__mats" id="review-mats" style="margin-top:8px"></div>
         <button class="btn btn--block" id="review-clear" type="button" hidden style="margin-top:10px">Nothing private — checked</button>
+        <div class="stack-s" id="review-flags" style="margin-top:12px"></div>
+        <details class="review__more" id="review-more" style="margin-top:12px">
+          <summary class="small">Why the machine said that</summary>
+          <p class="small dimmer mono review__nums" id="review-nums"></p>
+        </details>
       </div>
     </div>
+    <p class="small review__done" id="review-done" aria-live="polite" style="margin-top:10px"></p>
     <div class="row row--end" style="margin-top:18px">
       <button class="btn btn--quiet" id="review-skip" type="button">Skip for now</button>
       <button class="btn" id="review-close" type="button">Close</button>
