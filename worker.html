@@ -39,9 +39,10 @@
 
   <p class="eyebrow">Extra compute</p>
   <h1 style="margin-top:4px">Lend this laptop to the scanning party</h1>
-  <p class="muted" style="margin-top:8px">
-    The pages this party captures can be read here instead of on the Host laptop. Images arrive
-    straight from the Host over a peer-to-peer link, and only the recognised text goes back.
+    <p class="muted" style="margin-top:8px">
+    The pages this party captures are read here instead of on the Host laptop — the text, and a
+    description of the pictures. Images arrive straight from the Host over a peer-to-peer link, and
+    only the text goes back. You never see a page.
   </p>
 
   <form id="join-form" class="card" style="margin-top:22px">
@@ -71,27 +72,6 @@
     <button class="btn btn--quiet btn--block" id="leave-btn" type="button" style="margin-top:16px">Stop lending this laptop</button>
   </div>
 
-  <div id="work-card" class="card" style="margin-top:16px" hidden>
-    <div class="card__head"><h2>What this laptop does</h2></div>
-    <div class="row" role="group" aria-label="What this laptop does" style="gap:8px">
-      <button class="btn grow" id="mode-ocr" type="button" data-mode="ocr" aria-pressed="true">Read text</button>
-      <button class="btn grow" id="mode-review" type="button" data-mode="review" aria-pressed="false">Check pages</button>
-    </div>
-    <p class="small dimmer" id="mode-line" style="margin-top:10px">
-      Reading the text off each page the Host sends.
-    </p>
-    <label class="row" id="cap-row" style="gap:12px;margin-top:14px;align-items:flex-start;cursor:pointer">
-      <input type="checkbox" id="cap-opt" style="width:24px;height:24px;margin-top:1px;flex:none">
-      <span class="small">
-        <strong>Also describe pictures</strong>
-        <span class="dimmer" style="display:block;margin-top:2px">
-          Adds a 265 MB model, downloaded once, and takes about 20–30 s a picture. Only sheets with
-          a picture are described, and only the sentence comes back.
-        </span>
-      </span>
-    </label>
-  </div>
-
   <!-- this laptop's own dashboard: its work, not the party's -->
   <div id="dash-card" class="card" style="margin-top:16px" hidden>
     <div class="card__head">
@@ -113,39 +93,12 @@
     </p>
   </div>
 
-  <div id="review-card" class="card" style="margin-top:16px" hidden>
-    <div class="card__head">
-      <h2>Check this page</h2>
-      <span class="pill pill--warn" id="review-why">Needs a look</span>
-    </div>
-    <div class="review">
-      <div class="review__box">
-        <div class="review__img" id="review-imgwrap"><img id="review-img" alt="The page the Host sent">
-          <span class="review__zoom" aria-hidden="true">tap to enlarge</span></div>
-        <details class="review__text" id="review-text-wrap" hidden>
-          <summary class="small">What the machine read on this page</summary>
-          <p class="small dimmer" id="review-text"></p>
-        </details>
-      </div>
-      <div class="review__side">
-        <p class="small mono" id="review-meta"></p>
-        <p class="review__verdict" id="review-auto" style="margin-top:6px"></p>
-        <p class="small dimmer" style="margin-top:12px">What is this sheet?</p>
-        <div class="review__mats" id="review-mats" style="margin-top:8px"></div>
-        <button class="btn btn--block" id="review-checked" type="button" hidden style="margin-top:10px">Nothing private — checked<kbd class="kbd">Y</kbd></button>
-        <div class="stack-s" id="review-flags" style="margin-top:12px"></div>
-        <details class="review__more" id="review-more" style="margin-top:12px">
-          <summary class="small">Why the machine said that</summary>
-          <p class="small dimmer mono review__nums" id="review-nums"></p>
-        </details>
-        <button class="btn btn--quiet btn--block" id="review-skip" type="button" style="margin-top:8px">Skip this page<kbd class="kbd">S</kbd></button>
-      </div>
-    </div>
-  </div>
-
   <p class="small dimmer" style="margin-top:20px">
     Leave this tab open while the party runs. Nothing is uploaded anywhere: the Host sends each
-    page over the local link, this laptop returns plain text, and the image is discarded.
+    page over the local link, this computer returns text, and the image is discarded. There is
+    nothing to choose — lending the computer lends everything it can do, about 265 MB of models
+    included (cached after the first time). Choosing a role is a different page: a scanner is the
+    phone page, and looking at pages to classify them is the checking page.
   </p>
 </div>
 

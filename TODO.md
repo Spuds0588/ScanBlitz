@@ -379,8 +379,12 @@ Google Books, postcards, prints.
 - [x] `#ocr-line` says *2 lending laptops* instead of *1 extra laptop (Name)*.
 - [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
 - [x] **Describing pictures is delegated** (2026-12-02): a laptop announces `capable: ready` and the
-      host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model. Off by
-      default; `worker.html` has a tick box and `lend.html` a button under its numbers.
+      host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model.
+- [x] **Lending is one acceptance, not a job menu** (2026-12-02): the mode buttons, the caption tick
+      box and the whole review card are gone from `worker.html`; `lend.html` lost its picture button.
+      Accept → text engine, then the picture model, then whatever the host sends. The approval copy
+      names both downloads (4 MB + 265 MB). Manual classification stays where it belongs: the host's
+      Review dialog and `check.html`.
 - [x] **A laptop that stops answering is retired from the pool** on lease expiry, measured on a
       closed tab: the page was read locally 0.3 s later instead of the sweep stalling 60 s a page.
 - [!] **Crop and classification stay on the host, deliberately.** Measured on a 464 KB page:

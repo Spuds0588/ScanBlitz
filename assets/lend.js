@@ -82,9 +82,7 @@ $('#lend-btn').addEventListener('click', () => {
 
 $('#stop-btn').addEventListener('click', () => stop('Stopped. Thanks — close the tab whenever you like.'));
 
-/* Reading text is the default because it is cheap. Describing pictures is offered separately
-   because it costs 265 MB and half a minute a page, and a stranger's browser must choose that. */
-$('#pic-btn').addEventListener('click', () => { startPictures(); });
+
 
 function setWork(text, tone = '') {
   const pill = $('#work-pill');
@@ -154,7 +152,9 @@ async function start(code) {
     setWork('Lending', 'ok');
     paintStats();
     log.ok('connected; lending this computer');
-    loadEngine();
+    /* One acceptance covers the whole job: text first, so pages are read straight away, then the
+       picture model. There is no menu here on purpose — lending the computer lends all of it. */
+    loadEngine().then(() => { if (L.state === 'lending') startPictures(); });
   } catch (e) {
     log.warn('lend failed', e && e.message ? e.message : e);
     L.state = 'idle';
@@ -274,23 +274,17 @@ function announceCaption(state) {
   try { L.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
 }
 
-function paintPic() {
-  const btn = $('#pic-btn');
+function paintPic(progress) {
   const note = $('#pic-note');
-  if (!btn || !note) return;
+  if (!note) return;
   if (L.caption === 'loading') {
-    btn.hidden = true;
-    note.textContent = 'Pictures: downloading the model…';
+    note.textContent = `Pictures: downloading the model${progress != null ? ` · ${progress}%` : ''}`;
   } else if (L.caption === 'ready') {
-    btn.hidden = true;
     note.textContent = 'Pictures: describing them, about 20–30 seconds each.';
   } else if (L.caption === 'failed') {
-    btn.hidden = true;
     note.textContent = 'Pictures: the model could not load. Reading pages still works.';
   } else {
-    btn.hidden = false;
-    note.textContent = 'A picture model, downloaded once, then about 20–30 seconds a picture. It uses '
-      + 'much more of this computer than reading text does.';
+    note.textContent = '';
   }
 }
 
@@ -299,24 +293,19 @@ function startPictures() {
   if (captionLoad) return captionLoad;
   L.caption = 'loading';
   announceCaption('loading');
-  paintPic();
-  setWork('Getting the picture model…', 'warn');
+  paintPic(0);
   captionLoad = (async () => {
     try {
       if (!vlmMod) vlmMod = await import('./vlm.js');
-      await vlmMod.loadModel((p) => {
-        setWork(`Getting the picture model… ${p && p.pct != null ? `${p.pct}%` : ''}`.trim(), 'warn');
-      });
+      await vlmMod.loadModel((p) => paintPic(p && p.pct));
       L.caption = 'ready';
       announceCaption('ready');
       paintPic();
-      if (L.state === 'lending') setWork('Lending', 'ok');
       log.ok('picture model ready');
     } catch (e) {
       L.caption = 'failed';
       announceCaption('failed');
       paintPic();
-      if (L.state === 'lending') setWork('Lending', 'ok');
       log.error('picture model failed', e && e.message ? e.message : e);
       toast('The picture model could not load. Reading pages still works.');
     }

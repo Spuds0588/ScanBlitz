@@ -5,6 +5,33 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-fourth round) — lending is one decision, not a job menu
+
+- **Asked:** "your page is having the user specify what this laptop does — no, it's just that it can
+  help with all of it. The user who owns the laptop can't choose. It's just broad accept or don't.
+  And this is different than joining the party as a scanner or manual classifier."
+- **Done:** `worker.html` lost its **Read text / Check pages** buttons, the *Also describe pictures*
+  tick box and the whole review card (the page never shows a page, so it was never the right home for
+  classification). `lend.html` lost the picture button. Accepting now loads the text engine first, so
+  pages are read immediately, then the 265 MB picture model; the pill and the tally follow what the
+  machine is actually doing (*Pages handled* once pictures are in the count).
+- **The approval screen says what "all of it" costs,** since there is no longer a second chance to
+  opt in: the CPU/RAM warning stays, plus "lending is one decision, not a job list… two one-time
+  downloads — a text reader (4 MB) and a picture model (265 MB) — which your browser keeps cached".
+- **Verified headed, with the real model this time.** Joined as a lending laptop: no mode controls in
+  the DOM, text engine ready, `Pictures: downloading the model · 6%`, then `ready`. The second lending
+  tab announced `describing: ready` 0.4 s after connecting — the first tab's cache, so a second
+  volunteer pays nothing. The host then dispatched a real caption job to Volunteer-03 and
+  **SmolVLM answered in 13.8 s**, stored as `captionBy: 'SmolVLM-256M on Volunteer-03'`; the next page
+  was read by the same laptop in 308 ms. The public page at 390 px still has no job controls, nothing
+  connects before the tap, and the numbers are still pages + processing time.
+- **Roles are now cleanly separated:** `scan.html` is the scanner, `check.html` (and the host's dialog)
+  is the manual classifier, `worker.html` / `lend.html` are borrowed compute. The host's review pump
+  and the `mode:'review'` handshake are untouched, because `check.html` still uses them.
+- **The one thing to tell the next person:** a lending page must never grow a menu. Every control
+  added to it asks the person who did us a favour to make a product decision they have no way to
+  make well. If a new pass needs doing, the page does it; the approval copy says it will.
+
 ## 2026-12-02 (twenty-third round) — lending computers take the pictures too
 
 - **Asked:** the lending computers, "whether a slave computer or a public link computer, should also

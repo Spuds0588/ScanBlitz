@@ -747,11 +747,7 @@ The pixel pass and OCR are good at the common case and wrong at the edges — th
 over 194 photographs read **193 of them as `graphic`** (`testbed/report.md`). Classification
 therefore has a manual half, and it is a product surface, not a debug panel.
 
-- **One set of rules, two surfaces.** `assets/audit.js` holds what belongs in the review queue
-  (`auditReason`, `needsAudit`), what a person's answer writes (`auditPatch`), and the one place
-  a manual verdict outranks OCR (`materialAfterOcr`). The Host's **Review pages…** dialog and a
-  worker laptop in **Check pages** mode are two views on the same queue; an organizer can finish
-  at the desk, or hand the stack to a helper — neither path is the only way.
+- **One set of rules, two surfaces.**   `assets/audit.js` holds what belongs in the review queue (`auditReason`, `needsAudit`), what a person's answer writes (`auditPatch`), and the one place a manual verdict outranks OCR (`materialAfterOcr`). The Host's **Review pages…** dialog and a phone in **Check pages** mode (`check.html`) are two views on the same queue; an organizer can finish at the desk, or hand the stack to a helper — neither path is the only way. The lending pages do **not** offer it: lending compute and classifying pages are different jobs, and the owner of the laptop decides only whether to lend.
 - **The queue is derived from the archive**, exactly like OCR and faces: private text not yet
   cleared, a `mixed` pixel verdict, a picture with no words (`needsCitation`), a possible repeat,
   or a read under 55% confidence with real words. `auditAt` settles a classification; only
@@ -768,7 +764,7 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   2026-12-02b — the manual pass found the seals case with the file open in a second tab.
 - **The same queue, on a phone.** `check.html` is the mobile half: a volunteer taps **Check
   pages instead** on the scan start screen and lands on `?host=CODE`. It joins as
-  `{role:'worker', mode:'review'}` — the *same* handshake the review laptop uses — so the host
+  `{role:'worker', mode:'review'}` — the same handshake the host already answers — so the host
   keeps one kind of reviewer and `reviewWorker()`/`pumpReview()`/`applyAudit()` needed no
   change. A computer is still recommended in the copy ("a laptop is easier for a long stack");
   the phone is offered, not pushed.
@@ -1052,9 +1048,17 @@ that also has to keep writing and acking.
   'ready' | 'failed' }` after `hello`. Dispatched to only when `ready`: a laptop still downloading
   265 MB would park the whole caption queue behind one connection, and the host would have loaded
   its own model in the meantime.
-- **The lender is asked for a job it opted into.** `worker.html` has a tick box (*Also describe
-  pictures*, 265 MB, 20–30 s a picture) and `lend.html` has one button under its numbers. Neither
-downloads anything unasked, and the public page keeps its two-number dashboard either way.
+- **One acceptance, no job menu.** Lending a computer is a single decision, and it covers
+  everything the party can ask a borrowed machine to do: read pages, describe pictures, whatever is
+  next. Both pages load the text engine first, then the picture model, and take what the host sends.
+  No mode buttons, no opt-in tick box — measured in the DOM and in the copy. Choosing a *role* is a
+  different product surface entirely: a scanner is `scan.html`, and a person who classifies pages is
+  `check.html` (`{role:'worker', mode:'review'}`). Neither lending page shows a page, so neither can
+  be the classifier.
+- **The price of broad acceptance is stated on the approval screen.** Two one-time downloads — a
+  text reader (4 MB) and a picture model (265 MB), cached after the first visit — plus the CPU/RAM
+  warning above. Both lenders in the headed run announced `describing: loading` and then `ready`
+  within 13 s of each other, the second reusing the first one's cache.
 - **A lost job retires the laptop, it does not stall the queue.** A lease expiry (`worker lease
   expired` / `description lease expired`) sets `station.state = 'left'` before the host falls back
   to reading the page itself. Measured without it: a closed tab stayed in the pool, the host

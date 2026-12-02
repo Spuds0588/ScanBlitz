@@ -48,7 +48,7 @@
   <h1>Lend your computer</h1>
   <p class="muted" style="margin-top:8px;max-width:52ch">
     A scanning party has more pages than one laptop can read. While this tab is open, your browser
-    reads the text off them. You never see a document.
+    reads the pages and describes them. You never see a document.
   </p>
 
   <!-- ---------------------------------------------------------------- approval -->
@@ -64,6 +64,11 @@
         It is recommended that you <strong>don't lend this computer while you are trying to work
         on it</strong>, or while you need it for anything else demanding. Lend it during a break
         instead, and stop whenever you like.
+      </p>
+      <p class="small">
+        Lending is one decision, not a job list: it reads the text off pages <em>and</em> describes
+        the pictures, whatever the party needs next. That needs two one-time downloads — a text
+        reader (4&nbsp;MB) and a picture model (265&nbsp;MB) — which your browser keeps cached.
       </p>
     </div>
 
@@ -88,13 +93,7 @@
       <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Processing time</span></div>
     </div>
 
-    <div id="pic-wrap" style="margin-top:16px">
-      <button class="btn btn--quiet btn--block" id="pic-btn" type="button">Describe pictures too (265 MB)</button>
-      <p class="small dimmer" id="pic-note" style="margin-top:8px">
-        A picture model, downloaded once, then about 20–30 seconds a picture. It uses much more of
-        this computer than reading text does.
-      </p>
-    </div>
+    <p class="small dimmer" id="pic-note" style="margin-top:14px"></p>
 
     <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:12px">Stop lending</button>
   </div>
