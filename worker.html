@@ -11,17 +11,6 @@
 <link rel="stylesheet" href="assets/theme.css">
 <script type="module" src="assets/worker.js"></script>
 <style>
-  /* What this laptop has done, in a table: one row per page it handled. Narrow column of facts,
-     not a second copy of the Host's dashboard — the Host has the whole party. */
-  .wtable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
-  .wtable th {
-    text-align: left; padding: 0 8px 7px; border-bottom: 1px solid var(--line);
-    font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
-  }
-  .wtable td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
-  .wtable td:first-child { font-family: var(--mono); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wtable td:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
-  .wtable tr[data-kind="skip"] td { opacity: 0.7; }
 </style>
 </head>
 <body>
@@ -66,39 +55,12 @@
       <div class="stat"><span class="stat__v num" id="stat-chars">0</span><span class="stat__l">Characters</span></div>
       <div class="stat"><span class="stat__v num" id="stat-time">0s</span><span class="stat__l">Reading time</span></div>
     </div>
-    <p class="small muted" id="engine-line" style="margin-top:14px">Text engine: not loaded</p>
-    <p class="small muted" id="pic-line" style="margin-top:6px"></p>
-    <p class="small dimmer" id="last-line" style="margin-top:6px"></p>
     <button class="btn btn--quiet btn--block" id="leave-btn" type="button" style="margin-top:16px">Stop lending this laptop</button>
   </div>
 
-  <!-- this laptop's own dashboard: its work, not the party's -->
-  <div id="dash-card" class="card" style="margin-top:16px" hidden>
-    <div class="card__head">
-      <h2>What this laptop has done</h2>
-      <span class="pill" id="dash-count">0 pages</span>
-    </div>
-    <p class="small dimmer" style="margin-top:6px">
-      Only this laptop's own work. The Host's screen has the whole party.
-    </p>
-    <table class="wtable" id="dash-table" hidden style="margin-top:12px">
-      <colgroup><col style="width:34%"><col style="width:44%"><col style="width:22%"></colgroup>
-      <thead>
-        <tr><th scope="col">Page</th><th scope="col">Done here</th><th scope="col">Took</th></tr>
-      </thead>
-      <tbody id="dash-rows"></tbody>
-    </table>
-    <p class="small dimmer" id="dash-empty" style="margin-top:10px">
-      Nothing yet. The Host sends a page over when one needs work.
-    </p>
-  </div>
-
   <p class="small dimmer" style="margin-top:20px">
-    Leave this tab open while the party runs. Nothing is uploaded anywhere: the Host sends each
-    page over the local link, this computer returns text, and the image is discarded. There is
-    nothing to choose — lending the computer lends everything it can do, about 265 MB of models
-    included (cached after the first time). Choosing a role is a different page: a scanner is the
-    phone page, and looking at pages to classify them is the checking page.
+    Leave this tab open while the party runs. Nothing is uploaded anywhere, and no page is stored
+    on this computer.
   </p>
 </div>
 

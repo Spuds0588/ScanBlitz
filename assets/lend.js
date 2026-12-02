@@ -100,12 +100,6 @@ $('#stop-btn').addEventListener('click', () => stop('Stopped. Thanks — close t
 
 
 
-function setWork(text, tone = '') {
-  const pill = $('#work-pill');
-  pill.textContent = text;
-  pill.className = `pill${tone === 'ok' ? ' pill--ok' : tone === 'warn' ? ' pill--warn' : tone === 'err' ? ' pill--err' : ''}`;
-}
-
 async function start(code) {
   if (L.state !== 'idle' || !own.ok) return;
   L.code = code;
@@ -162,10 +156,10 @@ async function start(code) {
 
     L.state = 'lending';
     $('#consent-card').hidden = true;
+    $('#pitch').hidden = true;
     $('#live-card').hidden = false;
     $('#lend-btn').disabled = false;
     $('#lend-btn').textContent = 'Lend this computer';
-    setWork('Lending', 'ok');
     paintStats();
     log.ok('connected; lending this computer');
     /* One acceptance covers the whole job: text first, so pages are read straight away, then the
@@ -193,22 +187,18 @@ function onControl(data) {
 async function loadEngine() {
   if (L.engine === 'loading' || L.engine === 'ready') return;
   L.engine = 'loading';
-  setWork('Getting ready…', 'warn');
   try {
-    await ocr.init(log, 'eng', (p) => setWork(`Getting ready… ${Math.round(p * 100)}%`, 'warn'));
+    await ocr.init(log, 'eng');
     L.engine = 'ready';
-    if (L.state === 'lending') setWork('Lending', 'ok');
     log.ok('text reader ready');
   } catch (e) {
     L.engine = 'failed';
-    setWork('Reader failed', 'err');
     log.error('text reader failed', e && e.message ? e.message : e);
   }
 }
 
 async function runJob(meta, buffer) {
   const t0 = performance.now();
-  setWork('Reading a page…', 'warn');
   try {
     if (L.engine !== 'ready') await loadEngine();
     if (L.engine !== 'ready') throw new Error('text reader unavailable');
@@ -218,7 +208,6 @@ async function runJob(meta, buffer) {
 
     L.pages += 1;
     L.ms += Math.round(performance.now() - t0);
-    setWork('Lending', 'ok');
     paintStats();
 
     L.conn.send({
@@ -239,7 +228,6 @@ async function runJob(meta, buffer) {
         t: 'result', jobId: meta.jobId, pageId: meta.pageId, text: '', confidence: 0, lines: [],
       });
     } catch { /* host gone */ }
-    setWork('Lending', 'ok');
   }
 }
 
@@ -249,9 +237,9 @@ function stop(note) {
   L.conn = null;
   L.peer = null;
   L.state = 'idle';
-  setWork('Stopped');
   $('#stop-btn').hidden = true;
   $('#consent-card').hidden = false;
+  $('#pitch').hidden = false;
   $('#lend-btn').disabled = false;
   $('#lend-btn').textContent = L.pages ? 'Lend this computer again' : 'Lend this computer';
   $('#consent-note').textContent = note || '';
@@ -290,38 +278,21 @@ function announceCaption(state) {
   try { L.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
 }
 
-function paintPic(progress) {
-  const note = $('#pic-note');
-  if (!note) return;
-  if (L.caption === 'loading') {
-    note.textContent = `Pictures: downloading the model${progress != null ? ` · ${progress}%` : ''}`;
-  } else if (L.caption === 'ready') {
-    note.textContent = 'Pictures: describing them, about 20–30 seconds each.';
-  } else if (L.caption === 'failed') {
-    note.textContent = 'Pictures: the model could not load. Reading pages still works.';
-  } else {
-    note.textContent = '';
-  }
-}
-
 function startPictures() {
   if (L.caption === 'ready') return Promise.resolve();
   if (captionLoad) return captionLoad;
   L.caption = 'loading';
   announceCaption('loading');
-  paintPic(0);
   captionLoad = (async () => {
     try {
       if (!vlmMod) vlmMod = await import('./vlm.js');
-      await vlmMod.loadModel((p) => paintPic(p && p.pct));
+      await vlmMod.loadModel();
       L.caption = 'ready';
       announceCaption('ready');
-      paintPic();
       log.ok('picture model ready');
     } catch (e) {
       L.caption = 'failed';
       announceCaption('failed');
-      paintPic();
       log.error('picture model failed', e && e.message ? e.message : e);
       toast('The picture model could not load. Reading pages still works.');
     }
@@ -331,7 +302,6 @@ function startPictures() {
 
 async function runCaption(meta, buffer) {
   const t0 = performance.now();
-  setWork('Describing a picture…', 'warn');
   try {
     if (L.caption !== 'ready') await startPictures();
     if (L.caption !== 'ready') throw new Error('picture model unavailable');
@@ -340,7 +310,6 @@ async function runCaption(meta, buffer) {
     L.captions += 1;
     L.ms += Math.round(performance.now() - t0);
     paintStats();
-    setWork('Lending', 'ok');
     L.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: text || '' });
     log.ok('described a picture');
   } catch (e) {
@@ -348,7 +317,6 @@ async function runCaption(meta, buffer) {
     try {
       L.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: '' });
     } catch { /* host gone */ }
-    if (L.state === 'lending') setWork('Lending', 'ok');
   }
 }
 

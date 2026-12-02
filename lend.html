@@ -45,11 +45,13 @@
     </div>
   </div>
 
-  <h1>Lend your computer</h1>
-  <p class="muted" style="margin-top:8px;max-width:52ch">
-    A scanning party has more pages than one laptop can read. While this tab is open, your browser
-    reads the pages and describes them. You never see a document.
-  </p>
+  <div id="pitch">
+    <h1>Lend your computer</h1>
+    <p class="muted" style="margin-top:8px;max-width:52ch">
+      A scanning party has more pages than one laptop can read. While this tab is open, this computer
+      helps read them. You never see a document.
+    </p>
+  </div>
 
   <!-- ---------------------------------------------------------------- approval -->
   <div id="consent-card" style="margin-top:18px">
@@ -65,11 +67,6 @@
         on it</strong>, or while you need it for anything else demanding. Lend it during a break
         instead, and stop whenever you like.
       </p>
-      <p class="small">
-        Lending is one decision, not a job list: it reads the text off pages <em>and</em> describes
-        the pictures, whatever the party needs next. That needs two one-time downloads — a text
-        reader (4&nbsp;MB) and a picture model (265&nbsp;MB) — which your browser keeps cached.
-      </p>
     </div>
 
     <div class="field" id="code-field" style="margin-top:16px">
@@ -84,18 +81,12 @@
 
   <!-- ------------------------------------------------------------ contribution -->
   <div class="card" id="live-card" style="margin-top:18px" hidden>
-    <div class="card__head">
-      <h2>Your contribution</h2>
-      <span class="pill" id="work-pill">Lending</span>
-    </div>
+    <div class="card__head"><h2>This computer</h2></div>
     <div class="statgrid" style="margin-top:14px">
       <div class="stat"><span class="stat__v num" id="s-pages">0</span><span class="stat__l" id="s-pages-l">Pages read</span></div>
       <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Processing time</span></div>
     </div>
-
-    <p class="small dimmer" id="pic-note" style="margin-top:14px"></p>
-
-    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:12px">Stop lending</button>
+    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:16px">Stop lending</button>
   </div>
 
 </div>

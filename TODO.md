@@ -380,6 +380,10 @@ Google Books, postcards, prints.
 - [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
 - [x] **Describing pictures is delegated** (2026-12-02): a laptop announces `capable: ready` and the
       host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model.
+- [x] **After the tap, only the receipt** (2026-12-02): the public page shows *This computer* — pages
+      read, processing time, Stop — and hides its pitch; the laptop page keeps three stat cards and
+      the stop button, and lost its per-page table, engine line and status line. No document id is
+      visible to a lender anywhere.
 - [x] **Lending is one acceptance, not a job menu** (2026-12-02): the mode buttons, the caption tick
       box and the whole review card are gone from `worker.html`; `lend.html` lost its picture button.
       Accept → text engine, then the picture model, then whatever the host sends. The approval copy

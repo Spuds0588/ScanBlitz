@@ -1005,13 +1005,16 @@ button, and says how many are lending right now.
   busy, **the computer may slow down significantly while it runs**, and it is recommended not to lend
   while the person is trying to work on that machine or needs it for anything else demanding. A
   favour that costs somebody an afternoon is not a favour; the sentence is part of the consent.
-- **Two numbers, and that is the whole dashboard.** Pages read and total processing time — time the
-  computer actually spent reading, not how long the tab has been open. Characters, elapsed session
-  time, the station name and the engine's state were all cut on the owner's instruction ("bar
-  minimum"); the pill says *Lending* / *Reading a page…* / *Stopped* and that is the entire status
-  vocabulary. The log drawer gets no page id either — `BufferSink` is handed a logger that swallows
-  its routine `transfer start <pageId>` debug line. Faults still log: an id in a warning costs the
-  lender nothing and saves the organizer a guess.
+- **After the tap the page is a receipt, not a report.** `lend.html` shows *This computer* with pages
+  read and processing time and a **Stop lending** button; the pitch and the consent card are hidden
+  and the session code, the station name, the engine's state and the picture model's state are never
+  shown. `worker.html` shows three numbers (*Pages read*, *Characters*, *Reading time*), a Connected
+  pill and *Stop lending this laptop* — no engine line, no per-page table. The drawer gets no page id
+  either: `BufferSink` is handed a logger that swallows its routine `transfer start <pageId>` debug
+  line.
+- **Nothing on either page names a document.** No `docId`, no `pageId`, no sequence number, no
+  thumbnail, no recognised text — measured on the lender's DOM and its log after real pages. A person
+  who lent their computer gets a total, and the party's documents are none of the browser's business.
 - **Stopping keeps the receipt.** Stop closes the peer, brings the consent card back as *Lend this
   computer again*, and leaves the numbers on screen. Somebody who lent for twenty minutes should
   still see what they did.

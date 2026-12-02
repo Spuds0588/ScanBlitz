@@ -5,6 +5,28 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-sixth round) — after the tap, a receipt and nothing else
+
+- **Asked:** "still way too much detail on the lent computer page — they accept, and then just the
+  basic this laptop metrics and the stop lending button. They don't need to know all those details,
+  nor do we want to reveal it all."
+- **Done — public page:** acceptance is the warning, the code box (only when the link had no code) and
+  one button. After it, the pitch disappears and all that is left is *This computer*: **pages read**,
+  **processing time**, **Stop lending**. Gone: the status pill, the *Pictures: describing them, 20–30 s
+  each* line, the download paragraph on the approval card, and every model/engine mention.
+- **Done — the laptop page:** the three stat cards stay (pages, characters, time); the per-page table,
+  its *What this laptop has done* card, the text-engine line, the pictures line and the "joined as…"
+  line are gone. What remains is *This laptop · Connected · 0 PAGES READ · 0 CHARACTERS · 0s READING
+  TIME · Stop lending this laptop*. The table was also the one place a lender could read `WT-0017 p1`,
+  so removing it closes a reveal nobody needed.
+- **Measured (headed):** the public page after accepting renders exactly `SB ScanBlitz ⋯ This computer
+  0 PAGES READ 0s PROCESSING TIME Stop lending` at 805 px with no horizontal scroll, and the pitch
+  is hidden; the laptop page's status card reads `This laptop Connected 0 PAGES READ 0 CHARACTERS 0s
+  READING TIME Stop lending this laptop` with no table left in the DOM.
+- **The one thing to tell the next person:** a lending page is not a dashboard. Every line added to it
+  costs the person who did us a favour attention they did not agree to spend, and some of those lines
+  describe work that is not theirs to see.
+
 ## 2026-12-02 (twenty-fifth round) — one tab does the work per browser
 
 - **Asked:** "need to make sure the user can't accidentally load multiple tabs as a host or slave
