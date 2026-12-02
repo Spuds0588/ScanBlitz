@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — join an existing party</title>
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/theme.css">
+<script type="module" src="assets/joincode.js"></script>
+<style>
+  /* One question, one answer. The code is the only thing on this page: big letters, a big field,
+     and a way back. Anyone who typed the short link from a sign because their camera would not
+     cooperate lands here. */
+  .top {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .top__mark { width: 30px; height: 30px; display: block; }
+  .top__name { font-weight: 700; letter-spacing: -0.01em; }
+  .top__back { margin-left: auto; font-size: 0.9rem; color: var(--ink-2); min-height: 44px; display: inline-flex; align-items: center; }
+
+  .wrap { max-width: 520px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .lede { margin: 0 0 26px; color: var(--ink-2); font-size: 1.05rem; }
+
+  .codebox { display: grid; gap: 10px; }
+  .codebox label { font-weight: 600; }
+  .codebox input {
+    width: 100%; box-sizing: border-box; min-height: 76px; padding: 10px 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 2rem; letter-spacing: 0.26em; text-transform: uppercase; text-align: center;
+    color: var(--ink); background: var(--surface);
+    border: 2px solid var(--line); border-radius: 12px;
+  }
+  .codebox input:focus-visible { border-color: var(--accent); outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+  .codebox input::placeholder { letter-spacing: 0.26em; color: var(--ink-3); }
+  .codebox .btn { min-height: 60px; font-size: 1.05rem; }
+  .codebox__hint { margin: 2px 0 0; font-size: 0.9rem; color: var(--ink-3); }
+
+  .other { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line-soft); font-size: 0.95rem; color: var(--ink-2); }
+  .other a { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <img class="top__mark" src="assets/icon.svg" width="30" height="30" alt="">
+  <span class="top__name">ScanBlitz</span>
+  <a class="top__back" href="./">Back to the start</a>
+</header>
+
+<main class="wrap">
+  <h1 id="page-h">Join an existing party</h1>
+  <p class="lede" id="page-lede">Type the six-character code your organizer gave you.</p>
+
+  <form class="codebox" id="code-form" autocomplete="off" novalidate>
+    <label for="code">Session code</label>
+    <input id="code" name="code" type="text" inputmode="latin" autocapitalize="characters"
+           autocomplete="off" spellcheck="false" maxlength="6" placeholder="ABC123"
+           aria-describedby="code-hint" autofocus>
+    <button class="btn btn--primary" type="submit">Join the party</button>
+    <p class="codebox__hint" id="code-hint">Six letters and numbers, not case sensitive.</p>
+  </form>
+
+  <p class="other">
+    No code yet? <a href="host.html">Start a party of your own</a>, or read
+    <a href="how.html">how it works</a>.
+  </p>
+</main>
+
+</body>
+</html>

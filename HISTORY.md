@@ -5,6 +5,22 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-sixth round) — the code gets its own page
+
+- **Owner:** replace the join form on the home page with a button that says *Join an existing
+  party*, and let that be a separate page which takes the code and re-routes.
+- **`joincode.html` is that page:** icon and wordmark, one heading, a 76 px field at 32 px mono (it
+  upper-cases and strips as you type), one button, a link back to the start. Nothing to decide.
+- **The landing page keeps one hero CTA plus a quiet button under it**, `#join-cta`, 347×96 at
+  390 px, pointing at `joincode.html`. The old `.joinbox` markup, CSS and script are gone.
+- **A role-only hash now redirects there before paint:** `bit.ly/scanningparty/#check` →
+  `joincode.html?role=check` → heading "Check pages for a party" → `check.html?host=…`. Measured
+  headed: the redirect happens with no visible flash of the landing page, a three-character code is
+  refused with a toast and no navigation, and `kfva kg` lands on `check.html?host=KFVAKG`.
+- Shell cache `v15` and `joincode.html` / `assets/joincode.js` are in the offline shell list.
+- Not seen: the new page as a picture. The preview window was minimized, so the capturer refused;
+  geometry and computed styles were measured instead (no overflow at 390 px, 0 console errors).
+
 ## 2026-12-02 (thirty-fifth round) — the sheet reads as one instruction
 
 - **Owner, on the printed sheet:** the code and the short link should be together, there is more

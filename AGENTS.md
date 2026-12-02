@@ -396,12 +396,14 @@ cost a page, a reading job, or a phone's place in the session.
   because the short link is production-only, and a copied link in development has to land somewhere
   useful. **A copied link must never be able to do the wrong job** — role confinement (§15) seen
   from the organizer's side.
-- **The landing page has a join box, because typing the short link has to go somewhere.** Under the
-  hero CTA: "Have a code from your organizer?", a 56 px monospaced field and *Join the party*. It
-  strips anything that is not a letter or number, upper-cases, requires six characters (a toast
-  otherwise), and goes to `scan.html?host=CODE` — or to the page the hash named, with the label
-  changed to "Have a code to check pages?" / "…to send files?" / "…to lend a computer?". Without
-  this box the sheet's own instruction ("go to … and type the code") was a dead end.
+- **Joining somebody else's party is a page, not a box on the landing page.** The home page's
+  second button, *Join an existing party*, goes to `joincode.html`: one 76 px monospaced field at
+  32 px, one button, and nothing else to decide. It strips anything that is not a letter or number,
+  upper-cases as you type, refuses anything but six characters with a toast, then goes to
+  `scan.html?host=CODE`. `?role=check|upload|lend` (which the role-only hash redirects onto) changes
+  the heading and sends it to that job instead, so a checking sheet still lands on checking.
+  The owner's instruction was explicit: the landing page gets a button, the code gets its own page.
+  Without that page the sheet's own instruction ("go to … and enter the code") was a dead end.
 - **The printed sheet is printed for one job.** `join.html?host=CODE&role=scan|check|upload|lend`:
   the chip, the headline, the three steps and the QR all change. **The code and the short link share
   one block** (owner, 2026-12-02: they are one instruction — big code, then "or go to *link* and
@@ -550,8 +552,8 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   named in the paragraph underneath, so the headline stays short. The headline fills the
   column (sized in container units, capped in rem) and is centred, with the lede and the
   single CTA centred under it — no eyebrow above it and no caption under the button.
-- **One front door, two labels — plus the join box.** The home page has exactly one call to
-  action, *Start a Scanning Party*, pointing at `host.html`; on a phone that cannot host it becomes *Ask a
+- **One front door, two labels — plus the join button.** The home page has one call to action,
+  *Start a Scanning Party*, pointing at `host.html`; on a phone that cannot host it becomes *Ask a
   friend to host* (see the phone rule below) and no second button appears. Worker and
   scanner pages are reachable from the host flow and from the FAQ, never as equal choices
   on the landing page. A visitor should never have to decide what role they are before they
