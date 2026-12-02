@@ -5,6 +5,46 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (sixteenth round) — bulk upload of scanned files, with a speed mode
+
+- **Asked:** a page that takes images, PDFs or ZIPs; a choice between "one document as separate
+  pages" and "multiple documents as individual files"; a plain note that parts of several documents
+  in one batch are not supported; and a speed mode — throw files in, confirm they landed, send,
+  clear, next batch — for organizers holding a pile of scans somebody else already made.
+- **Built:** `bulk.html` + `assets/bulk.js` (no build step, no dependency: ZIP is read from the
+  central directory with `DecompressionStream`, PDFs are rendered by `pdfjs-dist@4.10.38` pinned from
+  jsdelivr). The page is a phone as far as the host is concerned — `hello` with the name *Bulk
+  upload*, `new-doc` per document, `sendBuffer` per page, one page in flight until its `ack` — so
+  `docId`/`seq` stay host-minted and OCR, cropping, the viewer and the PDFs needed no change. Third
+  link on the join card (`Upload scanned files…`, `?host=CODE`), `sw.js` shell `v7` → `v8`.
+- **The two shapes, and the line between them.** *One document*: every file another page, a PDF's
+  own pages in order. *One document per file*: each file its own document at page 1, images inside a
+  ZIP counting as files, a PDF staying one document. The caveat under the buttons says the rest —
+  files 1–2 as one book and file 3 as another is two batches — because the host has nothing finer
+  than a document to attach a page to.
+- **Measured**, headed Chromium 1280 × 900, real PeerJS session, host writing to an in-memory folder:
+  four files (2 JPEGs, a 2-page PDF built for the test from DCTDecode JPEGs, a deflated ZIP with two
+  images and a `.txt`) read as **6 pages, 1 ignored ZIP entry**, plan `4 documents · 6 pages`; sending
+  in per-file mode landed `Doc-0002`(1), `Doc-0003`(1), `Doc-0004`(2), `Doc-0005`(2) with seq 1,1,
+  1–2,1–2; the same four files in one-document mode landed 6 pages in `Doc-0006`, seq 1–6. Keys:
+  `A` fired a click on the file input (1), `S` set *Sending 0 of 6 pages…*, `C` cleared, `1`/`2`
+  flipped `aria-pressed`; with speed mode off the chips read `display: none` and `A` did nothing
+  (0 clicks). `Clear` with 6 unsent pages read *Press again to clear 6 unsent pages* and kept the
+  batch; the second press cleared it. A re-sent batch was acked **6 of 6 as repeats**: rows read
+  *1 repeat*, the status said *6 of them the host already had — kept in duplicates/*, the host's
+  `duplicates[]` grew by 6 and its page count did not move. At 390 × 844: no horizontal overflow,
+  every button 56 px, no chips, no speed checkbox, no key help.
+- **Two bugs the browser caught.** (1) `nextDocId()` counted only archived pages, so four `new-doc`
+  frames issued before any page committed all minted `Doc-0002` and every file's pages piled into
+  one document — while the page's own status said "4 documents" because it counted items, not
+  distinct ids. Fixed with a high-water mark (`archive._docHigh`) and a status that counts distinct
+  ids. (2) The `?host=` auto-join ran above the `let attemptSeq` declaration and died in the
+  temporary dead zone: "Cannot access 'attemptSeq' before initialization", join chip stuck on *Not
+  connected* — the block now sits at the bottom of the module.
+- **Not tested:** the real OS file picker (the key dispatches `.click()` on the input and the input
+  received it, but no dialog opened in automation), PDFs near the 400-page ceiling, huge ZIPs, and
+  `DecompressionStream` outside Chromium. The drop path was driven with a synthetic `DataTransfer`.
+
 ## 2026-12-02 (fifteenth round) — keyboard shortcuts for the laptop jobs
 
 - **Asked:** laptops doing scanning and manual classification should support keyboard shortcuts,

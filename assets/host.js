@@ -508,6 +508,12 @@ function paintJoinLinks() {
   if (scan) scan.href = scanUrl();
   const sheet = $('#print-join');
   if (sheet) sheet.href = joinUrl();
+  const bulk = $('#open-bulk');
+  if (bulk) {
+    const u = new URL('bulk.html', location.href);
+    if (code) u.searchParams.set('host', code);
+    bulk.href = u.toString();
+  }
 }
 
 /* ------------------------------------------------------------------ *

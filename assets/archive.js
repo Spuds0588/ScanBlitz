@@ -636,11 +636,16 @@ export class Archive {
   /* -- ids --------------------------------------------------------- */
   nextDocId() {
     const re = new RegExp(`^${this.collection.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`);
-    let max = 0;
+    /* Highest id ever handed out, not just the highest one with pages. A document is minted
+       before its first page is committed, and a page that turns out to be a repeat never joins
+       `pages` at all — counting only committed pages gave the same id out twice in a row
+       (measured: four `new-doc` frames in one batch all minted Doc-0002). */
+    let max = this._docHigh || 0;
     for (const p of this.pages) {
       const m = re.exec(p.docId || '');
       if (m) max = Math.max(max, parseInt(m[1], 10));
     }
+    this._docHigh = max + 1;
     return `${this.collection.prefix}-${String(max + 1).padStart(4, '0')}`;
   }
 

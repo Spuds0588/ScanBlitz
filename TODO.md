@@ -289,14 +289,29 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
       review job), so their numbers were confirmed in source; those pages' Skip chips and keys were
       driven, and the host dialog's cards were seen with 1–3 on them
 
-## Phase 4 — Scanner and PDF batch import  (not scheduled, 2026-12-02)
-- [ ] Pick a folder of images (or one PDF) exported by the scanner's own software and write them into
-      the same archive, `docId`/`seq` minted host-side, then let the existing OCR → caption → audit
-      pumps pick them up. One page per record, `sha` of the received bytes, `originalPath` kept
-- [ ] Rasterise PDFs in the page (pdf.js, one canvas per page) — this is the reason batch import is a
-      phase and not a button; a 60-page PDF must not become 60 full-resolution bitmaps in memory
+## Phase 4 — Bulk upload of files that are already pages  (built 2026-12-02)
+Asked for as "a bulk upload page that takes in images or pdfs or zips", with the two document shapes
+and a keyboard speed mode. `bulk.html` + `assets/bulk.js`, linked from the host's join card; the
+contract is `AGENTS.md` §17.
+
+- [x] Pick a folder of images, PDFs or ZIPs exported by the scanner's own software and feed them into
+      the same archive: the page joins as a phone (`hello`, `new-doc`), so `docId`/`seq` are still
+      minted host-side and the existing OCR → caption → audit pumps pick the pages up unchanged
+- [x] Rasterise PDFs in the page (`pdfjs-dist@4.10.38`, one page rendered at a time, 400-page ceiling,
+      `doc.destroy()` in `finally`) — measured on a 2-page PDF built from DCTDecode JPEGs
+- [x] ZIPs read in the page from the central directory + `DecompressionStream('deflate-raw')`, no
+      library; non-image entries counted and shown as ignored, password-protected ones refused
+- [x] Two shapes only — one document, or one document per file — and a plain statement that parts of
+      several documents in one batch are not supported (send two batches instead)
+- [x] Speed mode: `A`/`S`/`C`/`1`/`2`, chips on the buttons, remembered in `localStorage`
 - [ ] There is no web API that drives a scanner: WebUSB/WebHID see a device but cannot run TWAIN/WIA/
       SANE, and each vendor ships its own protocol. Paper goes through the scanner's own software first
+      (§16) — that is why this is a file upload and not a "Scan" button
+- [ ] Not measured yet: a file picked through the real OS dialog (the key was driven with a synthetic
+      event — the input received the click, no picker opened), a PDF in the hundreds of pages against
+      the 400-page ceiling, a multi-hundred-megabyte ZIP, and `DecompressionStream` on Safari/Firefox
+- [ ] Worth doing next: drag a folder (not just files) and keep its subfolders in the listed order —
+      right now a folder drop arrives as individual files in whatever order the OS gives them
 
 ## Phase 5 — catalogue matching for title pages and covers  (not scheduled, 2026-12-02)
 Asked for after the laptop-scanning round: "if our VLM would support it, we could consider wiring in

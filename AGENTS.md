@@ -815,8 +815,9 @@ The primary use case is a room of phone cameras with the host laptop doing the r
 with a camera can also be a scanner — an organizer with a document camera, or a second pass over a
 stack nobody photographed — and it has to be able to do that **without disturbing the dashboard**.
 
-- **Nothing on the host navigates the host.** `Open a scanner on this laptop` and `Print join
-  info` on the join card are `<a target="_blank" rel="noopener">` links (not `window.open`), so
+- **Nothing on the host navigates the host.** `Open a scanner on this laptop`, `Upload scanned
+  files…` and `Print join info` on the join card are `<a target="_blank" rel="noopener">` links
+  (not `window.open`), so
   they can be middle-clicked and are never popup-blocked, and the dashboard — the code, the QR,
   the live counts, the OCR pump, the running session — keeps going in the tab it was in. Do not
   "improve" either of them into a same-tab navigation, and do not put them behind a confirm: they
@@ -851,8 +852,67 @@ stack nobody photographed — and it has to be able to do that **without disturb
   twice), and everything while its `allow()` says the surface is not the active one (start screen,
   closed dialog, no page on screen).
 - **A scanner is not a camera, and the web cannot drive one.** No browser reaches a flatbed or an
-  ADF: WebUSB/WebHID can *see* a device but cannot run TWAIN, WIA or SANE, every vendor ships its
-  own protocol, and a PDF would have to be rasterised in the page anyway. Batch import of scanner
-  output (images or PDFs, into the same `docId`/`seq`/OCR/caption/audit pumps) is a phase in
-  `TODO.md`, deliberately after the phone pipeline. The app says so by not offering a button that
-  cannot work.
+  ADF: WebUSB/WebHID can *see* a device but cannot run TWAIN, WIA or SANE, and every vendor ships
+  its own protocol. Paper goes through the scanner's own software first; what comes out of that is
+  a folder of images or a PDF, and **that** is what `bulk.html` takes (§17).
+
+---
+
+## 17. Files that are already pages — `bulk.html`
+
+An organizer who already owns the scans (a flatbed session, an ADF run, a emailed PDF) has no
+reason to photograph the paper again. `bulk.html` feeds those files into the same running session
+as a volunteer phone, over the same DataChannel, with the host still minting every id. It is the
+third link on the host's join card, opened with `?host=CODE` so it joins itself.
+
+- **Two shapes, and no third one.** *One document* — every file is another page, in the order
+  listed, a PDF's own pages keeping their order. *One document per file* — each file starts its own
+  document at page 1 (images inside a ZIP count as files; a PDF stays one document). Anything like
+  "files 1–2 are one book and file 3 is another" is **two batches**, and the page says so in a
+  `.caveat` block under the buttons instead of leaving people to discover it after sending. There
+  is no per-file document picker, because the host has nothing finer than a document to attach a
+  page to (§2.4) and a half-applied grouping would be worse than a second batch.
+- **It is a phone, so it speaks `hello`.** `{t:'hello', role:'phone', name:'Bulk upload'}` on open,
+  `new-doc` for every fresh document, `sendBuffer(conn, buf, {id, kind:'page', docId, seq,
+  capturedAt, quality})` for every page, and it waits for `{t:'ack'}` before sending the next one
+  (§2.5). The bytes go host → disk exactly as a camera page does, so OCR, cropping, the viewer, the
+  PDFs and the audit pumps need no change at all.
+- **`docId` comes from the host, never from here.** A page carries the id the host answered
+  `new-doc` with. `seqByDoc` remembers the last seq per document for the life of the batch, so a
+  send that dies half way and is retried continues the *same* document instead of minting a new one
+  and cutting a book in two; same for `item.docId` in per-file mode.
+- **Everything is a JPEG by the time it leaves.** `commitPage` wraps received bytes as
+  `image/jpeg`, so the page re-encodes each page on a canvas — long edge ≤ 2400, `quality 0.86`,
+  white fill first (a transparent PNG must not encode black). Nothing here writes to the archive
+  itself: no `createWritable`, no `archive.pages.push`.
+- **PDFs are rendered one page at a time.** `pdfjs-dist@4.10.38` pinned from jsdelivr (ESM build +
+  worker), `isEvalSupported: false`, viewport scaled to the 2400 px edge, `page.cleanup()` after
+  each page and `doc.destroy()` in a `finally`. Over 400 pages is refused with a message rather
+  than a tab that dies: 400 bitmaps is already the edge of what a laptop will hold.
+- **ZIPs are read here, not by a library.** `readZip()` walks the central directory (scanning back
+  for `0x06054b50`), `unzipEntry()` takes method 0 as-is and method 8 through
+  `DecompressionStream('deflate-raw')`. Entries that are not `jpeg/png/webp` are counted and named
+  as ignored (`__MACOSX/`, a stray `.txt`), password-protected ZIPs and entries with no stored
+  compressed size are refused with a message. Do not add StuZip/JSZip for a format that has not
+  changed since 1993; do not silently skip the ignored-file count either.
+- **One file is read at a time, on purpose.** A batch of twelve PDFs decoded together is a memory
+  spike (§8). The list is a per-file row; progress counts pages within the file being read.
+- **A batch can be cleared, but not by accident.** `Clear` is one press once every page is sent and
+  two presses while pages are unsent (the second press is armed for 5 s and the button turns
+  `btn--danger`); `beforeunload` asks before a reload or close that would drop unsent pages.
+- **Speed mode is the point of the page.** `A` choose files, `S` send, `C` clear, `1`/`2` the
+  shape, wired through `wireShortcuts()` (§16) and gated on the `Speed mode` checkbox, remembered
+  in `localStorage['sb-bulk-speed']`. The checkbox, the `<kbd>` chips and the help block only exist
+  at ≥900 px with a fine pointer — the same test `.kbd` and `isLaptop()` use — so a phone gets the
+  drop zone and the buttons and is never shown a key it cannot press.
+- **A page the host already has is reported, not hidden.** An exact repeat is kept in
+  `duplicates/` (§2.8) and acked with `duplicate:true`; the row says *1 repeat* and the status line
+  says how many of the batch the host already had. A duplicate measured as "sent, 6 of 6 repeats" is
+  not the same thing as "6 new pages", and the organizer has to be able to tell.
+- **`nextDocId()` keeps a high-water mark.** A document is minted before its first page is
+  committed, and a page that turns out to be a repeat never joins `pages`, so counting only
+  committed pages handed the same id out repeatedly — measured: four `new-doc` frames in one batch
+  all minted `Doc-0002` and every file's pages piled into one document. `archive._docHigh` is the
+  fix; do not go back to deriving the counter from `pages` alone.
+- **Logging is `UI` on this page.** §6's module list has no `BULK` and inventing one splits the
+  log filter for nothing; the file reader logs under `UI` like the rest of the shell.

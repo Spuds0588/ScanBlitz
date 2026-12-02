@@ -158,12 +158,14 @@ index.html        Landing: one CTA, how it works, gear, FAQ (+ JSON-LD, PWA regi
 host.html         Host dashboard  (Chrome or Edge desktop) — setup, session, destinations
 scan.html         Phone capture terminal
 worker.html       Extra laptop: reads pages, or shows them to a person to classify and audit
+bulk.html         Already-scanned files (images, PDFs, ZIPs) into a running session, with a speed mode
 assets/theme.css  Design tokens: flat, battery-minded, dark mode built in
 assets/core.js    Logger + debug drawer, ids, chunked DataChannel transfer, PeerJS
 assets/archive.js Folder writes, page index, generated viewer, PDF / CSV exports
 assets/targets.js Extra destinations: live backup-folder mirror + cloud adapter scaffolding
 assets/scan.js    Camera, capture loop, IndexedDB queue, uploads
 assets/host.js    Session, leaderboard, gallery, OCR sweep, review dialog, exports
+assets/bulk.js    File intake: ZIP reader, PDF rasteriser, the two document shapes, acks
 assets/audit.js   Manual classification: review queue, a person's verdict, manual over OCR
 assets/gate.js    Frame-quality gate (sharpness, glare, stability, page-turn detection)
 assets/ocr.js     Lazy Tesseract wrapper + PII heuristics

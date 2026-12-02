@@ -22,6 +22,7 @@
 - /host.html — start and run a scanning party (desktop, Chrome or Edge)
 - /scan.html — the phone scanner, opened by scanning the host's QR code
 - /worker.html — optional spare laptop that shares the text-recognition load
+- /bulk.html — upload files that are already scans (JPEG/PNG, PDF, ZIP) into a running session
 
 ## FAQ
 
