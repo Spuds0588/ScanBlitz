@@ -163,6 +163,8 @@
   </button>
   <button class="btn btn--quiet" id="cast-open" type="button" title="Send the code, counts and leaderboard to a TV or a second screen">Cast</button>
   <button class="btn btn--quiet" id="logs-btn" type="button" aria-expanded="false" aria-controls="drawer">Logs</button>
+  <button class="btn btn--quiet" id="export-btn" type="button"
+          title="Write PDFs, the Dublin Core CSV and archive.jsonl into the save folder">Export</button>
   <button class="btn btn--danger" id="end-session" type="button" hidden>End session</button>
 </header>
 
@@ -274,6 +276,17 @@
             This browser cannot write to a folder. Use Chrome or Edge on the desktop for the Host.
             Captures would have nowhere to land.
           </p>
+        </div>
+      </div>
+
+      <div class="card" id="resume-card" hidden>
+        <div class="card__head">
+          <h2>Continue an archive</h2>
+          <span class="pill" id="resume-pages">0 pages</span>
+        </div>
+        <p class="small muted" id="resume-why" style="margin-top:4px"></p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="resume-btn" type="button">Resume this session</button>
         </div>
       </div>
 
@@ -501,6 +514,29 @@
   </div>
 </dialog>
 
+<!-- -------------------------------------------------------------- export dialog -->
+<dialog id="export-dialog">
+  <div class="card">
+    <div class="card__head">
+      <h2>Export</h2>
+      <span class="pill" id="export-count">0 pages</span>
+    </div>
+    <p class="small muted" style="margin-top:6px">
+      Every file is written into your save folder, next to the pages. You can export as often as
+      you like, during a session or after it — nothing is deleted and nothing is sent anywhere.
+    </p>
+    <div class="stack-s" style="margin-top:12px">
+      <button class="btn btn--primary" id="export-pdf" type="button">Multi-page PDFs (one per document)</button>
+      <button class="btn" id="export-csv" type="button">Dublin Core CSV (Internet Archive / Omeka)</button>
+      <button class="btn" id="export-jsonl" type="button">archive.jsonl</button>
+    </div>
+    <p class="small" id="export-note" style="margin-top:10px;color:var(--warn)" hidden></p>
+    <div class="row row--end" style="margin-top:16px">
+      <button class="btn btn--quiet" id="export-close" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- ------------------------------------------------------------- summary dialog -->
 <dialog id="summary-dialog">
   <div class="card">
@@ -511,16 +547,13 @@
     <hr class="divider" style="margin:18px 0">
 
     <p class="small muted">Exports are written into your save folder, alongside the pages.</p>
-    <div class="stack-s" style="margin-top:10px">
-      <button class="btn btn--primary" id="export-pdf" type="button">Multi-page PDFs (one per document)</button>
-      <button class="btn" id="export-csv" type="button">Dublin Core CSV (Internet Archive / Omeka)</button>
-      <button class="btn" id="export-jsonl" type="button">archive.jsonl</button>
-    </div>
-    <p class="small" id="export-note" style="margin-top:10px;color:var(--warn)" hidden></p>
 
     <div class="row" style="margin-top:18px">
       <button class="btn grow" id="share-btn" type="button">Share your impact</button>
-      <button class="btn grow btn--quiet" id="summary-close" type="button">Done</button>
+      <button class="btn grow" id="summary-export" type="button">Export pages…</button>
+    </div>
+    <div class="row row--end" style="margin-top:10px">
+      <button class="btn btn--primary" id="summary-close" type="button">Done</button>
     </div>
   </div>
 </dialog>

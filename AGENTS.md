@@ -362,6 +362,38 @@ cost a page, a reading job, or a phone's place in the session.
     `sb-CODE` every 2.5 s while the signalling server still says `unavailable-id` — the normal
     state for a few seconds after a refresh — and only mints a new code when the waits run out.
     That is what "pick up where it left off" means to the room: the same code, no rescan.
+- **Done on the summary puts the host back on the start screen, because the session is already
+  over by the time anybody reads it.** Ending a session used to leave a dead dashboard on the
+  table — timers stopped, peer destroyed, no way back except a refresh. Done (and Escape) now
+  closes the summary, hides the live view, clears the code pill and the station list, and
+  repaints the start screen with the folder still chosen and the pages still on disk. Ending a
+  session ends the *session*, never the archive.
+- **Export is its own button, open at any time.** `Export` in the top bar opens a dialog with
+  the three exports (PDFs, Dublin Core CSV, `archive.jsonl`); the summary keeps one
+  *Export pages…* that opens the same dialog. The export dialog is the only place that holds
+  those three buttons — do not put a second copy in the summary, or `runExport` picks up the
+  wrong element.
+- **Resume is a card on the start screen, and the folder is the truth.** After boot, after a
+  folder is chosen or re-allowed, and after a session ends, `paintResume()` reads
+  `archive.jsonl` and says what it found. Two branches: this browser's IndexedDB still has the
+  pages → *Resume this session*, which reopens under the **same code**; the folder holds more
+  pages than this browser knows (a refresh that lost IndexedDB, a folder carried in from
+  another laptop, a run that ended) → *Load this folder's archive*, which reads
+  `archive-data.js` (collection, people, pages) with `archive.jsonl` as the fallback, indexes
+  it into IndexedDB and then starts the session. `Archive.openFromDisk` only ever reads: the
+  jsonl offset is moved to the end of the file so the next page appends instead of overwriting.
+  With no writable folder the button is disabled and says why — a resume into nowhere is worse
+  than a button that explains itself.
+- **Fill the form from the archive before starting a resumed session.** `startSession` reads
+  the setup form, and the form is filled from memory at boot. Measured: without an explicit
+  `fillForm()` after a disk resume, the archive came back as *Untitled collection* with OCR
+  forced on — the form's defaults had overwritten what was just loaded.
+- **Done on the phone leaves the session.** The finish dialog's Done used to only close the
+  dialog: the camera was stopped but the tab kept retrying, the host still listed the station,
+  and the only way out was a refresh. It now hides the scanner, tears the link down, cancels the
+  retry timer and the heartbeat (`S.left` guards `online`, `visibilitychange` and the keep-alive
+  tick), and brings the start screen back with the code and "It is safe to close this tab".
+  Start is disabled because there is nothing left to send to.
 - **Reconnect is loud, bounded and honest.** The phone watches `conn.close`, `peer.error`,
   `peer-unavailable`, a 5 s ping/pong heartbeat (14 s of silence = dead link), `online` /
   `offline` and `visibilitychange`; retries back off 1/2/4/8/15 s with 0–400 ms of jitter so
@@ -727,6 +759,14 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   on a seeded archive, the laptop card and its `{t:'verdict'}` frames, mode switching, and the
   non-AI `classifyPage` on three bed photographs. **Not exercised:** a live PeerJS handoff between
   a real Host and a real worker *laptop*; each end was driven on its own.
+- **Measured 2026-12-02 (tenth round):** a stub folder holding a 3-page `archive.jsonl` +
+  `archive-data.js` — the resume card offered *Load this folder's archive* with the right count,
+  loading it restored the collection (*Old probate run*, prefix `phys`, OCR off) and the pages,
+  and the session opened under the session's old code. Export opened mid-session with
+  "3 pages"; the summary's *Export pages…* closed the summary and opened the same dialog; Done
+  returned to the start screen with the code pill hidden and the resume card showing. The phone's
+  Done was driven on `scan.html` with `__SB.finishAndLeave`: app hidden, start screen back, note
+  "Finished — 3 pages…", peer and connection null, no retry pending.
 - **Measured 2026-12-02, live:** a real Host session (PeerJS cloud) and `check.html` in a second
   tab, three pages. Flagged page → two questions, one verdict, host wrote `material: 'text'`,
   `materialSource: 'manual'`, `materialBy: Volunteer-01`, `reviewCleared: true`. Plain page → one

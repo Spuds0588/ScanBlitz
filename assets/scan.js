@@ -49,6 +49,8 @@ const S = {
   reconnectTimer: null,
   heartbeat: null,
   lastPong: 0,
+  /* Set when the volunteer leaves from the finish dialog: nothing may dial the host again. */
+  left: false,
 };
 
 const RECONNECT_MS = [1000, 2000, 4000, 8000, 15000];
@@ -155,7 +157,7 @@ function wireUi() {
   $('#new-doc').addEventListener('click', newDocument);
   $('#capture').addEventListener('click', () => capture('manual'));
   $('#finish-btn').addEventListener('click', finish);
-  $('#done-close').addEventListener('click', () => $('#done-dialog').close());
+  $('#done-close').addEventListener('click', finishAndLeave);
   $('#share-btn').addEventListener('click', shareImpact);
 
   document.addEventListener('visibilitychange', () => {
@@ -164,7 +166,7 @@ function wireUi() {
       const v = $('#cam');
       if (v && v.srcObject) v.play().catch(() => {});
       /* Phones freeze a backgrounded tab, so the link is assumed stale until proven. */
-      if (S.code && !(S.conn && S.conn.open)) {
+      if (S.code && !S.left && !(S.conn && S.conn.open)) {
         S.attempt = 0;
         clearReconnect();
         connect(S.code, { reconnect: true }).catch(() => scheduleReconnect('back to the foreground'));
@@ -177,7 +179,7 @@ function wireUi() {
 
   window.addEventListener('online', () => {
     log.info('network back');
-    if (S.code && !(S.conn && S.conn.open)) {
+    if (S.code && !S.left && !(S.conn && S.conn.open)) {
       S.attempt = 0;
       clearReconnect();
       connect(S.code, { reconnect: true }).catch(() => scheduleReconnect('network back'));
@@ -759,6 +761,46 @@ async function finish() {
   log.ok('session finished', pages, 'pages,', pending, 'pending');
 }
 
+/**
+ * Done on the finish dialog used to leave the phone on a dead scanner: the camera was stopped
+ * but the tab still believed it was in the session, so nothing ended — not the retries, not the
+ * heartbeat, not the screen. Done now leaves properly: `finish()` has already told the host
+ * (`bye`), and this tears the link down, cancels every retry, and brings the start screen back
+ * so the volunteer can close the tab or check pages instead.
+ */
+function finishAndLeave() {
+  const was = S.code;
+  const pages = S.pagesCaptured;
+
+  if ($('#done-dialog').open) $('#done-dialog').close();
+
+  S.left = true;
+  clearReconnect();
+  if (S.heartbeat) { clearInterval(S.heartbeat); S.heartbeat = null; }
+  try { if (S.conn) S.conn.close(); } catch { /* already gone */ }
+  S.conn = null;
+  try { if (S.peer) S.peer.destroy(); } catch { /* already gone */ }
+  S.peer = null;
+  S.connState = 'idle';
+  setConn('ok', 'Finished');
+
+  $('#app').hidden = true;
+  $('#start').hidden = false;
+  $('#start-code').textContent = was || '—';
+  const note = $('#start-note');
+  if (note) {
+    note.textContent = pages
+      ? `Finished — ${pages} page${pages === 1 ? '' : 's'} sent from this phone. It is safe to close this tab.`
+      : 'Finished. It is safe to close this tab.';
+  }
+  /* The link is gone, so scanning again would have nothing to send to; reloading the page (or
+     the host's QR) is the way back in. */
+  const start = $('#start-btn');
+  if (start) start.disabled = true;
+
+  log.ok('left the session from the finish dialog ·', pages, 'pages');
+}
+
 async function shareImpact() {
   const pages = S.pagesCaptured;
   const text = `I just digitized ${pages} historical page${pages === 1 ? '' : 's'} with ScanBlitz!`;
@@ -792,10 +834,11 @@ async function keepAwake() {
 
 /* Keep-alive: push the queue when connected, otherwise make sure a retry is pending. */
 setInterval(() => {
+  if (S.left) return;
   if (document.visibilityState !== 'visible') return;
   if (S.conn && S.conn.open) { flushQueue(); return; }
   if (S.code && !S.reconnectTimer) scheduleReconnect('keep-alive');
 }, 8000);
 
 /* handles for the headed test harness */
-window.__SB = { S, log };
+window.__SB = { S, log, finishAndLeave };

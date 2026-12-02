@@ -3,6 +3,54 @@
 Append-only engineering log. Newest entry at the top. Record what changed, what broke,
 and the one thing you'd tell the next person. Keep entries short and honest.
 
+---
+
+## 2026-12-02 (tenth round) — Done ends things, export has a door, and a folder can pick a run back up
+
+- **Reported:** Done never ends the session, there is no way to export without ending it, and
+  there is no way to resume a session from the folder it was saved to.
+- **Done on the summary** now closes the summary *and* puts the host back on the start screen
+  (live view hidden, code pill cleared, station list emptied, counts repainted, folder and pages
+  untouched). Escape on the summary does the same. Before this, ending a session left a dead
+  dashboard on the table with no way back except a refresh.
+- **Done on the phone** used to only close the finish dialog, leaving the scanner on screen and
+  the tab still retrying. It now leaves for real: app hidden, link torn down, retry timer and
+  heartbeat cancelled (`S.left` guards `online`, `visibilitychange` and the keep-alive tick),
+  the start screen returns with "Finished — N pages… It is safe to close this tab", and Start is
+  disabled because there is nothing left to send to.
+- **Export has its own button** in the top bar, usable during a session or after it, opening a
+  dialog with the three exports and the flagged-pages note. The summary keeps one
+  *Export pages…* that opens the same dialog, so there is still only one set of export buttons.
+- **Resume from the folder.** A card on the start screen, refreshed after boot, after a folder is
+  chosen or re-allowed, and after a session ends. It reads `archive.jsonl` and offers one of two
+  things: *Resume this session* when this browser still holds the pages (reopening under the same
+  code), or *Load this folder's archive* when the folder knows more than the browser does — it
+  parses `archive-data.js` (collection, people, pages; `archive.jsonl` is the fallback), indexes
+  it into IndexedDB and starts the session. `Archive.openFromDisk` only reads. With no writable
+  folder the button is disabled and says so.
+- **One bug found while testing the resume:** the setup form is filled from memory at boot, and
+  `startSession` reads the form, so a loaded archive came back as *Untitled collection* with OCR
+  forced on. `fillForm()` (plus the caption and face lines) now runs before the resumed session
+  starts; measured after the fix: title `Old probate run`, prefix `phys`, OCR off, form agreeing.
+- **Measured** with a headed browser and a stub folder holding three pages:
+  - resume card: *Load this folder's archive · 3 pages*, "This folder already holds 3 pages…";
+    after the click, live view up, 3 pages, collection and switches from the archive, session
+    code `BP7Q5F` reused, `?code=` in the address bar.
+  - boot with pages in IndexedDB and no folder: card says "This browser kept 3 pages from the
+    last session (BP7Q5F)… Choose the save folder first", button disabled.
+  - export: `Export` opens the dialog mid-session with "3 pages" and the three exports; the
+    summary's *Export pages…* closes the summary and opens it; the note stays hidden while
+    nothing is flagged.
+  - End session → summary → Done: setup visible, live hidden, code pill hidden, end button
+    hidden, resume card back with the memory branch. A normal start from the start screen still
+    works (`4NPDVC`).
+  - phone: the Done button through `__SB.finishAndLeave` — dialog closed, app hidden, start
+    screen with "Finished — 3 pages sent from this phone.", peer and conn null, no retry timer.
+- **Not tested:** a real `showDirectoryPicker` folder (the harness cannot persist a handle, so
+  the granted resume path was exercised with a stub and the re-grant path was not), a real
+  browser reload with a real handle, and the PDF export writing into a real folder (the export
+  dialog was opened and read; no PDF was generated this round).
+
 ## 2026-12-02 (ninth round) — checking pages on a phone, one question at a time
 
 - **Asked for:** phones already scan; let them classify and clear private text too, wizard style,

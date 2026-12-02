@@ -242,6 +242,14 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] A short join link for a laptop that would rather type than scan
 - [ ] Listen to the raised page cue on a real phone at room volume, and check it is not harsh
 
+## Sessions, export and resume  (2026-12-02)
+- [x] Done on the host summary returns to the start screen (Escape too); Done on a phone leaves the session
+- [x] `Export` button in the host top bar, open during or after a session
+- [x] Resume card: this browser's pages (same code) or the folder's archive (`archive-data.js` / `archive.jsonl`)
+- [ ] Real `showDirectoryPicker` + reload, so the granted and re-granted resume paths are exercised for real
+- [ ] Export into a real folder and open the PDFs (the dialog was opened and read, no PDF written this round)
+- [ ] A "new archive" path: resuming always continues the same collection, so a fresh archive means choosing an empty folder
+
 ## Checking pages on a phone  (2026-12-02)
 - [x] Role choice at scan start: **Start scanning** / **Check pages instead**, computer still recommended
 - [x] Wizard checker (`check.html`): sheet pinned, material, privacy question only when flagged, skip

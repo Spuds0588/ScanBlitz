@@ -584,6 +584,55 @@ export class Archive {
     }
   }
 
+  /**
+   * Makes an archive that is already in this folder the live index.
+   *
+   * This is the "resume from the folder" half of picking a session back up: a laptop that was
+   * refreshed, a folder carried in on a stick, or a run that was ended on purpose. The folder
+   * is the truth, and `archive-data.js` is the complete picture (collection, people, pages);
+   * `archive.jsonl` is the fallback for a folder where only the log survived.
+   *
+   * The pages go back into IndexedDB so the next reload has them before this read happens, and
+   * nothing on disk is rewritten here — a resume only reads.
+   */
+  async openFromDisk(log = this.log) {
+    if (!this.dir) return { pages: 0, collection: this.collection };
+
+    let data = null;
+    try {
+      const fh = await this.dir.getFileHandle('archive-data.js');
+      const text = await (await fh.getFile()).text();
+      const start = text.indexOf('{');
+      const end = text.lastIndexOf('}');
+      if (start >= 0 && end > start) data = JSON.parse(text.slice(start, end + 1));
+    } catch (e) {
+      if (e && e.name !== 'NotFoundError') log.warn('archive-data.js could not be read', e && e.message);
+    }
+
+    /* This also puts the jsonl offset at the end of the file, so the next page appends instead
+       of overwriting the record it just resumed. */
+    const rows = await this.readManifestFromDisk();
+    const dataPages = data && Array.isArray(data.pages) ? data.pages : [];
+    const pages = rows.length >= dataPages.length ? rows : dataPages;
+    if (!pages.length) return { pages: 0, collection: this.collection };
+
+    this.pages = pages.slice().sort((a, b) => (a.capturedAt || '').localeCompare(b.capturedAt || ''));
+    if (data && data.collection) this.collection = { ...DEFAULT_COLLECTION, ...data.collection };
+    if (data && Array.isArray(data.persons)) this.persons = data.persons;
+
+    try {
+      const db = await this.db();
+      await idbClear(db, 'pages');
+      for (const p of this.pages) await idbPut(db, 'pages', p);
+      await this.saveSessionMeta();
+    } catch (e) {
+      log.warn('could not index the folder archive in this browser', e && e.message);
+    }
+
+    log.ok('archive opened from the folder:', this.pages.length, 'pages ·', this.collection.title);
+    return { pages: this.pages.length, collection: this.collection };
+  }
+
   /* -- ids --------------------------------------------------------- */
   nextDocId() {
     const re = new RegExp(`^${this.collection.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`);

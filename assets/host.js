@@ -149,7 +149,8 @@ async function boot() {
     $('#start-hint').textContent = `${stillToRead} saved page${stillToRead === 1 ? '' : 's'} still need${stillToRead === 1 ? 's' : ''} reading. Starting a session picks them up.`;
     log.info('pages waiting for text', stillToRead);
   }
-  await maybeAutoResume();
+  const resumed = await maybeAutoResume();
+  if (!resumed) paintResume().catch((e) => log.warn('resume card failed', e && e.message));
 
   window.addEventListener('beforeunload', () => {
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -263,7 +264,10 @@ function wireSetup() {
       paintFolder({ state: 'granted', name: dir.name });
       updateStartState();
       toast(`Saving to “${dir.name}”`);
-      if (!sessionActive) await maybeAutoResume();
+      if (!sessionActive) {
+        await maybeAutoResume();
+        paintResume().catch((e) => log.warn('resume card failed', e && e.message));
+      }
     } catch (e) {
       if (e && e.name === 'AbortError') { log.info('folder pick cancelled'); return; }
       log.error('folder pick failed', e);
@@ -276,7 +280,10 @@ function wireSetup() {
     if (ok) {
       paintFolder({ state: 'granted', name: archive.dir.name });
       updateStartState();
-      if (!sessionActive) await maybeAutoResume();
+      if (!sessionActive) {
+        await maybeAutoResume();
+        paintResume().catch((e) => log.warn('resume card failed', e && e.message));
+      }
     } else {
       paintFolder({ state: 'prompt', name: archive.pendingHandle ? archive.pendingHandle.name : 'folder' });
       toast('Permission is still needed.');
@@ -297,11 +304,25 @@ function wireSetup() {
   $('#open-scan').addEventListener('click', () => {
     window.open(scanUrl(), '_blank', 'noopener');
   });
-  $('#summary-close').addEventListener('click', () => $('#summary-dialog').close());
+  /* Done on the summary ends the session for real: back to the start screen, folder untouched. */
+  $('#summary-close').addEventListener('click', finishSummary);
+  /* Escape on the summary is the same answer as Done: the session is over either way, and
+     leaving the host on a dead dashboard is what this was written for. */
+  $('#summary-dialog').addEventListener('cancel', (e) => {
+    e.preventDefault();
+    finishSummary();
+  });
+  $('#export-btn').addEventListener('click', openExport);
+  $('#export-close').addEventListener('click', () => $('#export-dialog').close());
+  $('#summary-export').addEventListener('click', () => {
+    $('#summary-dialog').close();
+    openExport();
+  });
   $('#export-pdf').addEventListener('click', () => runExport('pdf'));
   $('#export-csv').addEventListener('click', () => runExport('csv'));
   $('#export-jsonl').addEventListener('click', () => runExport('jsonl'));
   $('#share-btn').addEventListener('click', shareImpact);
+  $('#resume-btn').addEventListener('click', resumeFromButton);
   wireDestinations();
   wirePeople();
   wireReview();
@@ -2531,14 +2552,6 @@ function showSummary() {
       <span class="dimmer">${escapeHtml(t.summary())}</span>
     </div>`).join('')}`;
 
-  const note = $('#export-note');
-  if (flagged) {
-    note.hidden = false;
-    note.textContent = `${flagged} page${flagged === 1 ? '' : 's'} still need review, so the Dublin Core CSV leaves them out. Clear them in the archive before publishing.`;
-  } else {
-    note.hidden = true;
-  }
-
   $('#summary-dialog').showModal();
 }
 
@@ -2597,6 +2610,139 @@ async function runExport(kind) {
   }
 }
 
+/**
+ * The summary's Done. The session is already over by the time anybody reads the summary, so
+ * this puts the host back on the start screen instead of leaving a dead dashboard on the table
+ * with no way back except a refresh. Nothing about the folder or the pages is touched.
+ */
+function finishSummary() {
+  const dlg = $('#summary-dialog');
+  if (dlg.open) dlg.close();
+  const ex = $('#export-dialog');
+  if (ex.open) ex.close();
+
+  $('#live').hidden = true;
+  $('#setup').hidden = false;
+  $('#end-session').hidden = true;
+  $('#code-pill').hidden = true;
+  $('#join-code').textContent = '——————';
+  stationsByPeer.clear();
+  startedAt = 0;
+  sessionActive = false;
+
+  paintStats();
+  paintGallery();
+  paintLeaderboard();
+  updateStartState();
+  paintResume().catch((e) => log.warn('resume card failed', e && e.message));
+  window.scrollTo({ top: 0 });
+  log.info('back on the start screen ·', archive.pages.length, 'pages still in', archive.dir ? archive.dir.name : 'no folder');
+}
+
+/* ------------------------------------------------------------------ *
+ * export, at any time
+ * ------------------------------------------------------------------ */
+function paintExportNote() {
+  const note = $('#export-note');
+  if (!note) return;
+  const flagged = flaggedCount();
+  if (!archive.pages.length) {
+    note.hidden = false;
+    note.textContent = 'There are no pages to export yet.';
+    return;
+  }
+  if (flagged) {
+    note.hidden = false;
+    note.textContent = `${flagged} page${flagged === 1 ? '' : 's'} still need review, so the Dublin Core CSV leaves ${flagged === 1 ? 'it' : 'them'} out. Clear ${flagged === 1 ? 'it' : 'them'} in the review queue before publishing.`;
+  } else {
+    note.hidden = true;
+  }
+}
+
+function openExport() {
+  if (!archive.pages.length) {
+    toast('Nothing to export yet');
+    return;
+  }
+  const n = archive.pages.length;
+  $('#export-count').textContent = `${n} page${n === 1 ? '' : 's'}`;
+  paintExportNote();
+  $('#export-dialog').showModal();
+}
+
+/* ------------------------------------------------------------------ *
+ * continue an archive — this browser's last run, or whatever the folder holds
+ * ------------------------------------------------------------------ */
+let resumeUseDisk = false;
+
+/**
+ * Decides what "resume" would do and says so in the card.
+ *
+ * The folder is the truth: if it holds more pages than this browser remembers (a refresh that
+ * lost IndexedDB, a folder carried in from another laptop, a run that was ended), the card
+ * offers to load it from disk. Otherwise the pages are already in memory and resuming just
+ * reopens the session under the same code.
+ */
+async function paintResume() {
+  const card = $('#resume-card');
+  if (!card) return;
+  if (sessionActive) { card.hidden = true; return; }
+
+  const memory = archive.pages.length;
+  let disk = 0;
+  if (archive.writable) {
+    try { disk = (await archive.readManifestFromDisk()).length; } catch { disk = 0; }
+  }
+
+  if (!memory && !disk) { card.hidden = true; return; }
+
+  resumeUseDisk = disk > memory;
+  const count = resumeUseDisk ? disk : memory;
+  const needFolder = !archive.writable;
+  $('#resume-pages').textContent = `${count} page${count === 1 ? '' : 's'}`;
+  $('#resume-why').textContent = (resumeUseDisk
+    ? `This folder already holds ${disk} page${disk === 1 ? '' : 's'}. Resume loads them into this laptop — pages still waiting for text go back into the queue, and nothing on disk is rewritten.`
+    : `This browser kept ${memory} page${memory === 1 ? '' : 's'} from the last session${runState && runState.code ? ` (${runState.code})` : ''}. Resume reopens it under the same code, so phones that are still trying find this laptop again.`)
+    + (needFolder ? ' Choose the save folder first, so the pages have somewhere to go.' : '');
+  $('#resume-btn').textContent = resumeUseDisk ? 'Load this folder’s archive' : 'Resume this session';
+  /* Nothing can resume into a folder that is not there, and a button that silently does
+     nothing is worse than a disabled one that says why. */
+  $('#resume-btn').disabled = needFolder;
+  card.hidden = false;
+}
+
+async function resumeFromButton() {
+  if (!archive.writable) { toast('Choose the save folder first.'); return; }
+  const btn = $('#resume-btn');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Opening…';
+  try {
+    if (resumeUseDisk) {
+      const found = await archive.openFromDisk(log);
+      if (!found.pages) { toast('That folder has no archive to resume.'); return; }
+      /* The archive carries its own collection, and the start form is filled from memory. Without
+         this the form's defaults overwrote the loaded title, prefix and switches in startSession
+         (measured: a resumed archive came back as "Untitled collection" with OCR forced on). */
+      fillForm();
+      paintVlmFields();
+      paintFaceLine();
+      toast(`Picked up ${found.pages} pages from “${archive.dir.name}”`, 5000);
+      log.ok('archive loaded from the folder ·', found.pages, 'pages ·', found.collection.title);
+    }
+    await startSession({ resume: true });
+    destinations.pumpAll();
+    log.ok('session resumed from the start screen ·', code, '·', archive.pages.length, 'pages');
+  } catch (e) {
+    log.error('resume failed', e);
+    toast(e && e.message ? e.message : 'The session could not resume.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+    paintResume().catch(() => {});
+  }
+}
+
 /* expose a couple of handles for the headed test harness */
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
@@ -2608,6 +2754,9 @@ window.__SB = {
   }),
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
   urlCode, setUrlCode, ocrCounts, ensureReader, paintOcrLine,
+  openExport, paintResume, finishSummary, resumeFromButton,
+  resumeState: () => ({ useDisk: resumeUseDisk, hidden: $('#resume-card').hidden,
+    why: $('#resume-why').textContent, label: $('#resume-btn').textContent }),
   cast: {
     request: () => castRequest,
     attach: attachCastConnection,
