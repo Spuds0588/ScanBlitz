@@ -5,6 +5,51 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (nineteenth round) — join is a gate, the workbench does not move, the laptop lends itself
+
+- **Asked:** "join is not a step in the 1-2-3-4 part"; when uploading, don't hide the drag-to-drop
+  section, add the files in a table below so the area doesn't move, "that will enable real speed of
+  drag > drop > send > repeat"; and for the lending laptop, "the language should be lend this laptop
+  to the scanning party", then it "can display a version of the dashboard showing the work that
+  laptop itself has done".
+- **`bulk.html` / `assets/bulk.js`:** joining is now a `#gate` card with its own pill, outside the
+  wizard — the rail, the steps and the key hints live in `#workbench` and appear only once a session
+  is open, so the numbers start at the first real question. `showGate()` / `showWork(step)` replaced
+  what used to be step 1; `goStep()` is clamped to 1–2.
+- **Why it is two steps and not three.** The old *Files* and *Send* steps only differed because the
+  drop zone lived inside a step: keeping the zone on screen through a send means both halves are the
+  same screen. So step 2 is a workbench — heading, drop zone at a fixed 300 px, the actions, then the
+  table — and a send clears the batch and stays there. The `#files` list became a `<tbody>`
+  (`<table class="ftable">` with *File · Pages · Status*, errors on their own full-width row).
+- **Measured in a headed Chromium against a real host (`7AVJV4`):** the gate is what a fresh
+  `bulk.html` shows and the rail is hidden with no session; after joining the rail has exactly the
+  two chips. Dropping two files put rows in the table and the zone's rectangle was **35,396 720×300
+  before, after the drop, after the send and after the next drop** — the drop → send → drop loop
+  never moves it. Send waits for the reader (`disabled` while a file is still being read). The host
+  received the batches as `WT-0011` (2 pages, one document) and `WT-0012` (1 page, next document),
+  and the note read "2 pages sent in 1 document. Drop the next batch, or close this tab."
+- **A dropped link returns to the gate, not a fake step 1:** the note stays ("1 page is still in
+  this browser"), the code stays in the box and takes focus — it had been left on a heading that was
+  no longer on screen — and Enter rejoined straight to the workbench with the row and the zone where
+  they were.
+- **390×844:** no horizontal scroll, Send 60 px, Clear and Choose files 56 px, zone 309×258, the
+  table 309 wide with the file name not clipped.
+- **`worker.html` / `assets/worker.js`:** "Lend this laptop to the scanning party", the button says
+  *Lend this laptop*, leaving says *Stop lending this laptop*. A new **What this laptop has done**
+  card carries a count and a table (*Page · Done here · Took*, newest first, capped at 40): a row per
+  page this laptop read or checked. The first stat card switches label with the mode, **Pages read**
+  or **Pages checked**, counting those rows, so a checking laptop never claims reads it did not do.
+- **Measured on the lending laptop:** joined `7AVJV4`, took a real review job (`WT-0011 p2`, "It may
+  repeat another page"), answered it; the table showed `WT-0011 p2 · Marked page of text`, the count
+  went to 1, and the host recorded `materialBy: Volunteer-02`. **Not exercised:** the read row — the
+  host pumps OCR on its own laptop and dispatches no `kind:'ocr'` job in this build, so that row was
+  rendered from a synthetic entry to prove the shape and the label switch.
+- **The one thing to tell the next person:** the workbench's promise is a rectangle, not a layout.
+  If anything above the zone grows — a sent-note, a heading, a new pill — the loop breaks as surely
+  as hiding the zone. Keep new feedback below the zone or inside the row it belongs to.
+
+---
+
 ## 2026-12-02 (eighteenth round) — every surface, with documents through it
 
 - **Asked:** "test them as much as you can in headed sessions, try to pass documents through and

@@ -33,6 +33,10 @@ const W = {
   job: null,
   url: null,
   checked: false,
+  /* What THIS laptop did, newest first: {page, what, took, kind}. The Host owns the party's
+     dashboard; this is the lending laptop's own tally, which is the only way the person who lent
+     it can see it was worth lending. */
+  history: [],
 };
 
 applyStoredTheme();
@@ -67,8 +71,12 @@ $('#leave-btn').addEventListener('click', () => {
   clearReview();
   W.conn = null;
   W.peer = null;
+  W.history = [];
   $('#status-card').hidden = true;
   $('#work-card').hidden = true;
+  $('#dash-card').hidden = true;
+  paintStats();
+  paintDash();
   $('#join-form').hidden = false;
   $('#join-btn').disabled = false;
   log.info('left session');
@@ -94,6 +102,9 @@ async function join(code) {
     $('#join-form').hidden = true;
     $('#status-card').hidden = false;
     $('#work-card').hidden = false;
+    $('#dash-card').hidden = false;
+    paintStats();
+    paintDash();
     setConn('ok', 'Connected');
     if (W.mode === 'ocr') loadEngine();
   });
@@ -159,7 +170,12 @@ async function runJob(meta, buffer) {
     W.jobs += 1;
     W.chars += res.text.length;
     W.ms += ms;
-    paintStats();
+    pushHistory({
+      page: `${meta.docId || ''} p${meta.seq || ''}`.trim(),
+      what: `Read ${res.text.length} characters`,
+      took: ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`,
+      kind: 'read',
+    });
 
     W.conn.send({
       t: 'result',
@@ -191,9 +207,38 @@ function setConn(kind, text) {
 }
 
 function paintStats() {
-  $('#stat-jobs').textContent = W.jobs;
+  /* The first card counts whatever this laptop is doing now: reads in Read text mode, verdicts in
+     Check pages mode. One tally, two labels — never a number that claims work nobody did. */
+  const checked = W.history.filter((h) => h.kind !== 'read').length;
+  const review = W.mode === 'review';
+  $('#stat-jobs').textContent = review ? checked : W.jobs;
+  const jobsLabel = $('#stat-jobs-label');
+  if (jobsLabel) jobsLabel.textContent = review ? 'Pages checked' : 'Pages read';
   $('#stat-chars').textContent = W.chars >= 1000 ? `${(W.chars / 1000).toFixed(1)}k` : W.chars;
   $('#stat-time').textContent = `${(W.ms / 1000).toFixed(0)}s`;
+  const count = $('#dash-count');
+  if (count) count.textContent = `${W.history.length} page${W.history.length === 1 ? '' : 's'}`;
+}
+
+/** One row per page this laptop handled, newest first. Capped: a long party is not a log file. */
+function pushHistory(entry) {
+  W.history.unshift({ at: Date.now(), ...entry });
+  if (W.history.length > 40) W.history.length = 40;
+  paintDash();
+  paintStats();
+}
+
+function paintDash() {
+  const rows = $('#dash-rows');
+  if (!rows) return;
+  rows.innerHTML = W.history.map((h) => `<tr data-kind="${escapeHtml(h.kind)}">`
+    + `<td title="${escapeHtml(h.page)}">${escapeHtml(h.page)}</td>`
+    + `<td>${escapeHtml(h.what)}</td>`
+    + `<td>${escapeHtml(h.took)}</td></tr>`).join('');
+  const table = $('#dash-table');
+  if (table) table.hidden = W.history.length === 0;
+  const empty = $('#dash-empty');
+  if (empty) empty.hidden = W.history.length > 0;
 }
 
 function paintEngine() {
@@ -227,6 +272,7 @@ function setMode(mode) {
   if (W.mode === 'ocr' && W.engine !== 'ready') loadEngine();
   if (W.mode === 'review') clearReview();
   paintEngine();
+  paintStats();
 }
 
 function showReview(meta, buffer) {
@@ -311,6 +357,14 @@ function answerReview(material = '', { skip = false, checked = W.checked } = {})
     });
   } catch { /* host gone; the answer is lost either way */ }
   log.ok('answered', job.pageId, skip ? 'skipped' : (material || 'checked only'));
+  pushHistory({
+    page: `${job.docId || ''} p${job.seq || ''}`.trim(),
+    what: skip ? 'Skipped — left for the Host'
+      : material ? `Marked ${materialLabel(material).toLowerCase()}`
+        : checked ? 'Private text cleared' : 'Answered',
+    took: '—',
+    kind: skip ? 'skip' : 'check',
+  });
   clearReview();
   setConn('ok', 'Connected');
 }
@@ -346,4 +400,6 @@ function wireReview() {
 wireReview();
 
 paintEngine();
-window.__SB = { W, log, setMode, showReview, answerReview };
+paintStats();
+paintDash();
+window.__SB = { W, log, setMode, showReview, answerReview, paintDash, pushHistory };

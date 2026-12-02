@@ -95,6 +95,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] OCR wrapper (`assets/ocr.js`): Tesseract.js lazily loaded, shared by Host and Worker
 - [x] Host local OCR queue, one page at a time, idle-scheduled, cancellable
 - [x] Worker laptop page (`worker.html`): join by 6-char code, pull jobs, return text JSON
+- [x] Written from the lender's side — "Lend this laptop to the scanning party" — and after joining it
+      shows its **own** dashboard: a count, *Pages read*/*Pages checked*, and a table of the pages this
+      laptop handled with what it did to each (2026-12-02)
+- [ ] The host still reads every page on its own laptop and dispatches no `kind:'ocr'` job, so the
+      worker's read row has only ever been rendered from a synthetic entry; §11/§15 note the gap
 - [x] Job lease timeout (60 s) with re-queue on worker loss
 - [x] PII heuristic flagger over OCR text (SSN, DOB, account/routing, medical, "confidential")
 - [x] `reviewCleared` gate: flagged pages block public export until cleared by the organizer
@@ -303,9 +308,11 @@ contract is `AGENTS.md` §17.
       library; non-image entries counted and shown as ignored, password-protected ones refused
 - [x] Two shapes only — one document, or one document per file — and a plain statement that parts of
       several documents in one batch are not supported (send two batches instead)
-- [x] Wizard, four steps — join, shape, files, send — restarting at step 2 after a send, with the
-      shape asked before any files exist and the files confirmed before anything leaves the browser
-- [x] Speed mode: `1`/`2` on step 2, `A`/`S` on step 3, `S`/`A`/`C` on step 4, inert elsewhere,
+- [x] Join is a **gate**, not a step; two numbered steps — shape, then files-and-send — with the shape
+      asked before any files exist (2026-12-02, the owner's call: "join is not a step in the 1-2-3-4 part")
+- [x] One workbench screen: the drop zone keeps its own rectangle, dropped files append to a table
+      under it, and Send sits above the table, so a stack is drop → send → drop again with nothing moving
+- [x] Speed mode: `Enter` at the gate, `1`/`2` on step 1, `A`/`S`/`C` on step 2, inert elsewhere,
       remembered in `localStorage`
 - [ ] There is no web API that drives a scanner: WebUSB/WebHID see a device but cannot run TWAIN/WIA/
       SANE, and each vendor ships its own protocol. Paper goes through the scanner's own software first

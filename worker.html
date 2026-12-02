@@ -3,13 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScanBlitz — Worker laptop</title>
+<title>ScanBlitz — Lend this laptop</title>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/theme.css">
 <script type="module" src="assets/worker.js"></script>
+<style>
+  /* What this laptop has done, in a table: one row per page it handled. Narrow column of facts,
+     not a second copy of the Host's dashboard — the Host has the whole party. */
+  .wtable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+  .wtable th {
+    text-align: left; padding: 0 8px 7px; border-bottom: 1px solid var(--line);
+    font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .wtable td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .wtable td:first-child { font-family: var(--mono); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wtable td:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .wtable tr[data-kind="skip"] td { opacity: 0.7; }
+</style>
 </head>
 <body>
 
@@ -25,10 +38,10 @@
   </div>
 
   <p class="eyebrow">Extra compute</p>
-  <h1 style="margin-top:4px">Borrow this laptop to the scan room</h1>
+  <h1 style="margin-top:4px">Lend this laptop to the scanning party</h1>
   <p class="muted" style="margin-top:8px">
-    This laptop reads the text off captured pages so the Host does not have to. Images arrive
-    directly from the Host over a peer-to-peer link, and only the recognised text goes back.
+    The pages this party captures can be read here instead of on the Host laptop. Images arrive
+    straight from the Host over a peer-to-peer link, and only the recognised text goes back.
   </p>
 
   <form id="join-form" class="card" style="margin-top:22px">
@@ -38,33 +51,54 @@
         <input id="code" type="text" maxlength="6" autocomplete="off" spellcheck="false"
                placeholder="ABC123" style="letter-spacing:.24em;font-family:var(--mono);font-size:1.4rem;text-transform:uppercase">
       </div>
-      <button class="btn btn--primary btn--xl" type="submit" id="join-btn">Join the session</button>
+      <button class="btn btn--primary btn--xl" type="submit" id="join-btn">Lend this laptop</button>
     </div>
   </form>
 
   <div id="status-card" class="card" style="margin-top:16px" hidden>
     <div class="card__head">
-      <h2>Worker status</h2>
+      <h2>This laptop</h2>
       <span class="pill" id="conn-pill"><span class="dot" aria-hidden="true"></span><span id="conn-text">Connected</span></span>
     </div>
     <div class="statgrid">
-      <div class="stat"><span class="stat__v num" id="stat-jobs">0</span><span class="stat__l">Pages read</span></div>
+      <div class="stat"><span class="stat__v num" id="stat-jobs">0</span><span class="stat__l" id="stat-jobs-label">Pages read</span></div>
       <div class="stat"><span class="stat__v num" id="stat-chars">0</span><span class="stat__l">Characters</span></div>
       <div class="stat"><span class="stat__v num" id="stat-time">0s</span><span class="stat__l">Reading time</span></div>
     </div>
     <p class="small muted" id="engine-line" style="margin-top:14px">Text engine: not loaded</p>
     <p class="small dimmer" id="last-line" style="margin-top:6px"></p>
-    <button class="btn btn--quiet btn--block" id="leave-btn" type="button" style="margin-top:16px">Leave session</button>
+    <button class="btn btn--quiet btn--block" id="leave-btn" type="button" style="margin-top:16px">Stop lending this laptop</button>
   </div>
 
   <div id="work-card" class="card" style="margin-top:16px" hidden>
-    <div class="card__head"><h2>This laptop</h2></div>
+    <div class="card__head"><h2>What this laptop does</h2></div>
     <div class="row" role="group" aria-label="What this laptop does" style="gap:8px">
       <button class="btn grow" id="mode-ocr" type="button" data-mode="ocr" aria-pressed="true">Read text</button>
       <button class="btn grow" id="mode-review" type="button" data-mode="review" aria-pressed="false">Check pages</button>
     </div>
     <p class="small dimmer" id="mode-line" style="margin-top:10px">
       Reading the text off each page the Host sends.
+    </p>
+  </div>
+
+  <!-- this laptop's own dashboard: its work, not the party's -->
+  <div id="dash-card" class="card" style="margin-top:16px" hidden>
+    <div class="card__head">
+      <h2>What this laptop has done</h2>
+      <span class="pill" id="dash-count">0 pages</span>
+    </div>
+    <p class="small dimmer" style="margin-top:6px">
+      Only this laptop's own work. The Host's screen has the whole party.
+    </p>
+    <table class="wtable" id="dash-table" hidden style="margin-top:12px">
+      <colgroup><col style="width:34%"><col style="width:44%"><col style="width:22%"></colgroup>
+      <thead>
+        <tr><th scope="col">Page</th><th scope="col">Done here</th><th scope="col">Took</th></tr>
+      </thead>
+      <tbody id="dash-rows"></tbody>
+    </table>
+    <p class="small dimmer" id="dash-empty" style="margin-top:10px">
+      Nothing yet. The Host sends a page over when one needs work.
     </p>
   </div>
 
@@ -99,8 +133,8 @@
   </div>
 
   <p class="small dimmer" style="margin-top:20px">
-    Leave this tab open. Nothing is uploaded anywhere: the Host sends each page over the local
-    link, this laptop returns plain text, and the image is discarded.
+    Leave this tab open while the party runs. Nothing is uploaded anywhere: the Host sends each
+    page over the local link, this laptop returns plain text, and the image is discarded.
   </p>
 </div>
 

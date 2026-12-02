@@ -807,6 +807,31 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   phone, a real network drop mid-page (the outbox and `lateVerdicts` were only driven by stubs),
   and iOS Safari.
 
+### 15.1 The laptop that lends itself — `worker.html`
+
+- **Write it from the lender's side.** The page is somebody handing their own machine to the party,
+  so it says "Lend this laptop to the scanning party" (heading), "Lend this laptop" (the join
+  button) and "Stop lending this laptop" (leaving). "Borrow this laptop to the scan room" put the
+  party in the wrong grammatical seat and named a room nobody had mentioned; the owner asked for
+  this wording on 2026-12-02 and it should not drift back.
+- **It shows its own work, not the party's.** `#dash-card` — *What this laptop has done* — carries a
+  count pill and a three-column table (*Page · Done here · Took*), newest first, capped at 40 rows:
+  one row per page this laptop read (`Read 226 characters`, with the milliseconds) or checked
+  (`Marked page of text`, `Private text cleared`, `Skipped — left for the Host`). The Host's screen
+  remains the party's dashboard; this is the only place the person who lent the machine can see that
+  it was worth lending, and the copy says so under the heading.
+- **One tally, two labels.** The first stat card reads **Pages read** in Read text mode and **Pages
+  checked** in Check pages mode, counting those kinds of rows — a mode never claims work the laptop
+  did not do. **Reading time** is OCR time only, so it stays 0s on a checking laptop.
+- **The read row is not reachable from the host in this build.** The host pumps OCR on its own
+  laptop and never dispatches `kind:'ocr'` jobs, so `runJob`'s history push is exercised only by a
+  synthetic entry (measured 2026-12-02: row renders, label switches, checked count unaffected). The
+  check-page row was driven end to end against a real host.
+- **Measured 2026-12-02:** joined `7AVJV4` from `worker.html`, took a real review job (`WT-0011 p2`,
+  "It may repeat another page"), answered it, and the dashboard showed `WT-0011 p2 · Marked page of
+  text` with the count at 1 and the Host recording `materialBy: Volunteer-02`. At 390×845 the table
+  fits with no horizontal scroll.
+
 ---
 
 ## 16. Scanning on the laptop, and the sheet for the table
@@ -865,26 +890,32 @@ reason to photograph the paper again. `bulk.html` feeds those files into the sam
 as a volunteer phone, over the same DataChannel, with the host still minting every id. It is the
 third link on the host's join card, opened with `?host=CODE` so it joins itself.
 
-- **Four steps, one question at a time: join → what this batch is → files → check and send.**
-  Only the current `<section class="step">` is on screen (`hidden`, with `.step[hidden]{display:none}`
-  so the class cannot beat the attribute), the rail of four chips carries `aria-current="step"` and
-  marks visited steps, and each step's heading takes focus on arrival so a screen reader announces
-  where the page moved. The order is the answer to the one thing people get wrong: the shape of the
-  batch is asked *before* files exist, and the files are confirmed *before* anything is sent.
-  - **A send restarts the wizard at step 2**, with a note saying what landed ("6 pages sent in 4
-    documents"). That is the loop this page exists for, and the next batch is one choice away. The
-    note stays until the next files are added.
-  - **Joining advances by itself**, to step 2 — or to step 4 when a batch was already read and the
-    link came back, because those pages are still in memory and waiting.
-  - **A dropped link goes back to step 1 and never strands the batch.** `conn.on('close')` shows the
-    join card, says how many pages are still in the browser, and leaves the code in the box; pressing
-    Enter rejoins and returns straight to the confirm step (measured: 4 files / 6 pages survived a
-    deliberate `conn.close()`, rejoined by Enter, and sent).
-  - **The file list is one element, moved between steps** (`#files` into `files-slot-3` or
-    `files-slot-4`), so "what landed" and "what will be sent" can never disagree.
-  - Adding files auto-advances 3 → 4 once everything readable is in; a batch where nothing could be
-    read stays on 3 with the reasons on the rows, and "Check the files" is there for the case where
-    somebody wants to look again.
+- **Joining is a gate in front of the wizard, not a step in it.** There is nothing to decide at a
+  code box, and numbering it made the two real questions look like the third and fourth thing you
+  do. `#gate` is its own card with its own pill ("Not joined" / "Joining…" / "Joined"); the rail,
+  the steps and the keys hint stay inside `#workbench`, which is `hidden` until a session opens.
+  `showGate()` / `showWork(step)` replace what used to be "step 1", and `goStep()` never leaves
+  1–2.
+- **Two steps, because the shape is the only question.** `1` *What this batch is*, `2` *Files and
+  send*. Only the current `<section class="step">` is on screen (`hidden`, with
+  `.step[hidden]{display:none}` so the class cannot beat the attribute), the rail carries
+  `aria-current="step"` and marks the visited one, and each step's heading takes focus on arrival.
+  The shape is still asked *before* files exist, because it decides where the pages land.
+  - **The workbench does not move.** Step 2 is one screen: heading, the drop zone at a fixed height,
+    the actions, and the table of files underneath. Adding files never navigates — it appends rows
+    to the table (`#files` is a `<tbody>`), so the zone keeps its own rectangle (measured at
+    35,396 720×300 before and after a drop, after a send, and after the next drop). Send sits above
+    the table precisely so a stack is **drop → send → drop again** with the pointer never losing its
+    place, and the picker is still one `A` away.
+  - **A send clears the batch and stays on step 2**, with a note saying what landed ("2 pages sent
+    in 1 document. Drop the next batch…"). The shape answer is kept, because a stack of files is
+    usually the same shape; *Change what this batch is* is the button next to Clear.
+  - **Send waits for the reader.** The button is disabled while any file is still being read, so a
+    batch half-decoded can never be sent as "whatever is ready so far".
+  - **A dropped link goes back to the gate and never strands the batch.** `conn.on('close')` shows
+    the gate, says how many pages are still in the browser, keeps the code in the box and focuses
+    it; pressing Enter rejoins and lands straight on the workbench with the rows intact (measured:
+    1 file / 1 page survived a deliberate `conn.close()`, rejoined by Enter, zone in the same place).
 
 - **Two shapes, and no third one.** *One document* — every file is another page, in the order
   listed, a PDF's own pages keeping their order. *One document per file* — each file starts its own
@@ -921,10 +952,10 @@ third link on the host's join card, opened with `?host=CODE` so it joins itself.
 - **A batch can be cleared, but not by accident.** `Clear` is one press once every page is sent and
   two presses while pages are unsent (the second press is armed for 5 s and the button turns
   `btn--danger`); `beforeunload` asks before a reload or close that would drop unsent pages.
-- **Speed mode is the point of the page, and every key means the one thing the step in front of
-  you does.** Step 2: `1`/`2` answer the shape. Step 3: `A` choose files, `S` check what landed.
-  Step 4: `S` send, `A` back to the files, `C` clear. On any other step those keys do nothing (a
-  key that silently meant something else a step later is how a batch gets sent twice). Wired
+- **Speed mode is the point of the page, and every key means the one thing on the screen in front
+  of you.** At the gate `Enter` joins. Step 1: `1`/`2` answer the shape. Step 2: `A` choose files,
+  `S` send, `C` clear. Anywhere else those keys do nothing (a key that silently meant something
+  else a step later is how a batch gets sent twice). Wired
   through `wireShortcuts()` (§16), gated on the `Speed mode` checkbox, remembered in
   `localStorage['sb-bulk-speed']`; the help line under the wizard changes per step. The checkbox,
   the `<kbd>` chips and the help block only exist at ≥900 px with a fine pointer — the same test

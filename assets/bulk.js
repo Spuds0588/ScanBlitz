@@ -6,10 +6,11 @@
    and the same frames a phone uses. The host still mints every document id and page sequence, and
    it still writes the bytes: this page reads files and never keeps an archive.
 
-   It is a wizard, in four steps, because the one thing somebody can get wrong here is the shape of
-   the batch — and that answer decides where the pages land. Join, say what the batch is, drop the
-   files, check and send. Sending puts the page back on step 2 with what just landed on the host, so
-   the next batch is one choice away.
+   Joining is a gate in front of the wizard, not a step in it: there is nothing to decide at a code
+   box. After that there are two steps, because the one thing somebody can get wrong here is the
+   shape of the batch — and that answer decides where the pages land. Step 2 is a workbench: the
+   drop zone keeps its place and its height, the table of files grows underneath it, and Send sits
+   above the table, so a stack is drop → send → drop again without the page moving under the hand.
 
    Two shapes only, because the host cannot be told anything finer than this:
      - one document, every file another page of it;
@@ -36,10 +37,9 @@ const SPEED_KEY = 'sb-bulk-speed';
    `const` reached from a function that runs at the top of the module is a dead-zone ReferenceError
    (measured twice on this page now — goStep read KEYS_HELP before it was initialised). */
 const KEYS_HELP = {
-  1: '<kbd>Enter</kbd> joins once the code is typed',
-  2: '<kbd>1</kbd> one document &nbsp;·&nbsp; <kbd>2</kbd> one document per file',
-  3: '<kbd>A</kbd> choose files &nbsp;·&nbsp; <kbd>S</kbd> check what landed',
-  4: '<kbd>S</kbd> send &nbsp;·&nbsp; <kbd>A</kbd> back to the files &nbsp;·&nbsp; <kbd>C</kbd> clear the batch',
+  gate: '<kbd>Enter</kbd> joins once the code is typed',
+  1: '<kbd>1</kbd> one document &nbsp;·&nbsp; <kbd>2</kbd> one document per file',
+  2: '<kbd>A</kbd> choose files &nbsp;·&nbsp; <kbd>S</kbd> send &nbsp;·&nbsp; <kbd>C</kbd> clear the batch',
 };
 
 const B = {
@@ -48,7 +48,7 @@ const B = {
   conn: null,
   state: 'idle',           // idle | connecting | connected
   station: '',
-  step: 1,                 // 1 join · 2 shape · 3 files · 4 send
+  step: 1,                 // 1 what this batch is · 2 files and send (joining is not a step)
   seen: new Set(),         // steps visited, for the rail
   joinError: '',
   sentNote: '',
@@ -85,7 +85,7 @@ try { B.speed = localStorage.getItem(SPEED_KEY) !== 'off'; } catch { /* private 
 
 wireUi();
 wireKeys();
-goStep(1, { focus: false });
+showGate({ focus: false });
 paint();
 
 /* ------------------------------------------------------------------ *
@@ -139,9 +139,9 @@ async function connect(code) {
     /* The same hello a phone sends: the host answers with the document to append to. */
     conn.send({ t: 'hello', role: 'phone', name: 'Bulk upload', resumeDocId: null });
     log.ok('joined session', B.code);
-    /* Step 2 is the question this page exists to ask; a batch left over from a dropped link
-       resumes at the confirm step instead, because its pages are still read and waiting. */
-    goStep(totalPages() ? 4 : 2);
+    /* The shape question is the first thing this page asks; a batch left over from a dropped link
+       reopens on the workbench instead, because its pages are still read and waiting. */
+    showWork(totalPages() ? 2 : 1);
   });
   conn.on('data', (data) => onData(conn, data));
   conn.on('close', () => {
@@ -149,13 +149,9 @@ async function connect(code) {
     B.conn = null;
     B.state = 'idle';
     setConn('Link closed', 'err');
-    /* Never strand somebody on a send step with nowhere to send: back to the join, files intact. */
-    if (B.step !== 1) {
-      B.joinError = 'The link to the host closed.';
-      goStep(1);
-    } else {
-      paint();
-    }
+    /* Never strand somebody on a send screen with nowhere to send: back to the gate, files intact. */
+    B.joinError = 'The link to the host closed.';
+    showGate();
   });
   peer.on('error', (e) => log.warn('peer error', e && e.type ? e.type : e));
   peer.on('disconnected', () => {
@@ -239,8 +235,27 @@ function setConn(text, tone = '') {
 /* ------------------------------------------------------------------ *
  * the wizard
  * ------------------------------------------------------------------ */
+/** The gate in front of the wizard. Joining is not a step, so it has no chip and no number. */
+function showGate(opts = {}) {
+  for (const el of $$('.step')) el.hidden = true;
+  $('#workbench').hidden = true;
+  $('#gate').hidden = false;
+  $('#keys').hidden = !B.speed;
+  $('#keys-line').innerHTML = KEYS_HELP.gate;
+  paint();
+  if (opts.focus === false) return;
+  $('#code').focus({ preventScroll: true });
+}
+
+/** In the wizard. Step 1 asks the shape; step 2 is the workbench that never moves. */
+function showWork(step) {
+  $('#gate').hidden = true;
+  $('#workbench').hidden = false;
+  goStep(step, { focus: false });
+}
+
 function goStep(n, opts = {}) {
-  const step = Math.min(4, Math.max(1, Math.round(Number(n) || 1)));
+  const step = Math.min(2, Math.max(1, Math.round(Number(n) || 1)));
   B.step = step;
   B.seen.add(step);
 
@@ -257,30 +272,22 @@ function goStep(n, opts = {}) {
     }
   }
 
-  /* One list element, moved to whichever step is showing it — so a row can never disagree
-     with itself between "what landed" and "what will be sent". */
-  const slot = $(step === 4 ? '#files-slot-4' : '#files-slot-3');
-  if (slot && $('#files').parentElement !== slot) slot.appendChild($('#files'));
-
   $('#keys-line').innerHTML = KEYS_HELP[step] || '';
   paint();
 
   if (opts.focus === false) return;
-  if (step === 1) $('#code').focus({ preventScroll: true });
-  else {
-    const head = $(`#step-${step} h2`);
-    if (head) head.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }
+  const head = $(`#step-${step} h2`);
+  if (head) head.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-/** Picking a shape is the answer to step 2, so it moves the wizard on. */
+/** Picking a shape is the answer to step 1, so it moves the wizard on to the workbench. */
 function pickMode(mode) {
   if (mode !== 'one' && mode !== 'separate') return false;
   B.mode = mode;
   log.info('batch shape', mode);
   paint();
-  goStep(3);
+  goStep(2);
   return true;
 }
 
@@ -305,7 +312,6 @@ async function addFiles(list) {
   if (!files.length) return;
   log.info('added', files.length, 'file(s)');
   B.sentNote = '';                       // a new batch is under way; the last send's note can go
-  if (B.step === 4) goStep(3);
   for (const f of files) {
     const item = {
       id: `it-${B.items.length + 1}-${Date.now().toString(36)}`,
@@ -325,9 +331,9 @@ async function addFiles(list) {
     /* One file at a time on purpose: a batch of PDFs decoded together is a memory spike. */
     await readFile(f, item);
   }
+  /* No navigation: the zone stays where it is and the rows appear under it, so a stack is
+     drop → send → drop again with the pointer never losing its place. */
   paint();
-  /* Everything readable is in: show the confirmation, which is what the next step is for. */
-  if (B.step === 3 && totalPages() > 0 && !B.items.some((it) => it.state === 'reading')) goStep(4);
 }
 
 async function readFile(file, item) {
@@ -525,7 +531,7 @@ function pageId() {
 
 async function sendBatch() {
   if (B.sending) return;
-  if (!online()) { toast('Join the session first.'); goStep(1); return; }
+  if (!online()) { toast('Join the session first.'); showGate(); return; }
   const queue = readyItems();
   if (!queue.length) { toast('Nothing waiting to send.'); return; }
 
@@ -587,11 +593,13 @@ async function sendBatch() {
       + (B.dupPages
         ? ` ${B.dupPages} of them the host already had — kept in duplicates/, nothing was thrown away.`
         : '')
-      + ' Choose the next batch, or close this tab.';
+      + ' Drop the next batch, or close this tab.';
     log.ok('batch sent', B.totalPages, 'page(s)');
-    /* The batch is on the host, so the wizard restarts at the question that shapes a batch. */
+    /* The batch is on the host and this page stays exactly where it is: the zone has not moved,
+       so the next stack goes straight in. The shape is still the answer given a moment ago, and
+       "Change what this batch is" is one button away when it is not. */
     clearBatch({ keepNote: true });
-    goStep(2);
+    paint();
   } catch (e) {
     const left = pendingPages();
     log.warn('send stopped', e && e.message ? e.message : e);
@@ -628,7 +636,6 @@ function clearPress() {
   if (B.sending) return false;
   if (pendingPages() === 0 || B.clearArmed) {
     clearBatch();
-    goStep(2);
     return true;
   }
   B.clearArmed = true;
@@ -677,9 +684,7 @@ function wireUi() {
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => e.preventDefault());
 
-  $('#review-btn').addEventListener('click', () => goStep(4));
-  $('#back-2').addEventListener('click', () => goStep(2));
-  $('#more-btn').addEventListener('click', () => goStep(3));
+  $('#back-2').addEventListener('click', () => goStep(1));
   $('#send-btn').addEventListener('click', () => sendBatch());
   $('#clear-btn').addEventListener('click', () => clearPress());
 
@@ -699,17 +704,17 @@ function wireUi() {
 function wireKeys() {
   wireShortcuts({
     a: () => {
-      if (B.step === 3) { $('#file-input').click(); return true; }
-      if (B.step === 4) { goStep(3); return true; }
-      return false;
+      if (B.step !== 2 || $('#workbench').hidden) return false;
+      $('#file-input').click();
+      return true;
     },
     s: () => {
-      if (B.step === 3 && !$('#review-btn').disabled) { goStep(4); return true; }
-      if (B.step === 4 && !$('#send-btn').disabled) { sendBatch(); return true; }
-      return false;
+      if (B.step !== 2 || $('#send-btn').disabled) return false;
+      sendBatch();
+      return true;
     },
     c: () => {
-      if (B.step !== 4 || $('#clear-btn').disabled) return false;
+      if (B.step !== 2 || $('#clear-btn').disabled) return false;
       return clearPress();
     },
     1: () => (B.step === 2 ? pickMode('one') : false),
@@ -757,11 +762,16 @@ function paint() {
   } else if (bad) {
     waiting.push(`${bad} file${bad === 1 ? '' : 's'} could not be read.`);
   }
-  setNote($('#step1-note'), waiting.join(' '));
+  setNote($('#gate-note'), waiting.join(' '));
+  const gatePill = $('#gate-pill');
+  if (gatePill) {
+    gatePill.textContent = B.state === 'connecting' ? 'Joining…' : B.state === 'connected' ? 'Joined' : 'Not joined';
+    gatePill.className = `pill${B.state === 'connected' ? ' pill--ok' : B.state === 'connecting' ? ' pill--warn' : ''}`;
+  }
 
   const wait = pendingPages();
-  $('#review-btn').disabled = !pages || reading;
-  $('#send-btn').disabled = !online() || B.sending || wait === 0;
+  /* Send waits for the reader: a batch half-decoded must never be sent as "whatever is ready". */
+  $('#send-btn').disabled = !online() || B.sending || wait === 0 || reading;
   $('#send-btn').firstChild.textContent = B.sending ? 'Sending… ' : 'Send to the host';
   $('#clear-btn').disabled = B.sending || B.items.length === 0;
   $('#clear-btn').firstChild.textContent = B.clearArmed
@@ -778,6 +788,8 @@ function setNote(el, text) {
 
 function paintFiles() {
   const box = $('#files');
+  const table = $('#ftable');
+  if (table) table.hidden = B.items.length === 0;
   box.innerHTML = B.items.map((it) => {
     const total = it.pages.length;
     const state = it.state;
@@ -788,13 +800,13 @@ function paintFiles() {
             : state === 'sending' ? `${it.sent} of ${total} sent`
               : `${total} page${total === 1 ? '' : 's'}`;
     const kind = it.kind === 'pdf' ? 'PDF' : it.kind === 'zip' ? 'ZIP' : it.kind === 'image' ? 'image' : 'file';
-    return `<div class="file" data-state="${escapeHtml(state)}">
-      <span class="file__name">${escapeHtml(it.name)} <span class="small dimmer">${kind}</span></span>
-      <span class="file__pages">${escapeHtml(label)}</span>
-      <span class="pill${state === 'sent' ? ' pill--ok' : state === 'error' ? ' pill--warn' : ''}">${escapeHtml(state)}</span>
-      ${it.error ? `<span class="file__err">${escapeHtml(it.error)}</span>` : ''}
-      ${it.skipped ? `<span class="file__err" style="color:var(--ink-3)">${it.skipped} other file(s) in the ZIP were ignored</span>` : ''}
-    </div>`;
+    return `<tr data-state="${escapeHtml(state)}">
+      <td title="${escapeHtml(it.name)}">${escapeHtml(it.name)} <span class="ftable__kind">${kind}</span></td>
+      <td>${escapeHtml(label)}</td>
+      <td><span class="pill${state === 'sent' ? ' pill--ok' : state === 'error' ? ' pill--warn' : ''}">${escapeHtml(state)}</span></td>
+    </tr>`
+      + (it.error ? `<tr class="ftable__err"><td colspan="3">${escapeHtml(it.error)}</td></tr>` : '')
+      + (it.skipped ? `<tr class="ftable__err"><td colspan="3" class="dimmer">${it.skipped} other file(s) in the ZIP were ignored</td></tr>` : '');
   }).join('');
 }
 
@@ -816,8 +828,8 @@ function paintStatus() {
       + `${bad ? ` · ${bad} file${bad === 1 ? '' : 's'} skipped` : ''}.`;
   } else if (bad) three = `${bad} file${bad === 1 ? '' : 's'} could not be read — the reason is on its row.`;
 
-  /* step 3 is about reading; the file list is repainting itself as it goes */
-  if ($('#step3-status')) $('#step3-status').textContent = three;
+  /* the table is repainting itself as the reader works through the files */
+  if ($('#read-status')) $('#read-status').textContent = three;
   if (B.sending) $('#status').textContent = `Sending ${done} of ${total} page${total === 1 ? '' : 's'}…`;
 }
 
@@ -833,5 +845,5 @@ if (hostParam) {
 /* handles for the headed test harness */
 window.__SB = {
   B, addFiles, sendBatch, clearBatch, connect, readZip, unzipEntry, goStep, pickMode,
-  setMode: pickMode, totalPages, pendingPages,
+  setMode: pickMode, totalPages, pendingPages, showGate, showWork,
 };

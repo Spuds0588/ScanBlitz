@@ -11,9 +11,12 @@
 <link rel="stylesheet" href="assets/theme.css">
 <script type="module" src="assets/bulk.js"></script>
 <style>
-  /* The batch page: a laptop with a stack of already-scanned files, not a camera. One question at a
-     time — join, say what the batch is, drop the files, send — because the two document shapes are
-     the one thing somebody can get wrong here and the answer decides where the pages land. */
+  /* The batch page: a laptop with a stack of already-scanned files, not a camera.
+     Joining is a gate in front of the wizard, not a numbered step — there is nothing to decide
+     there, and numbering it made the real questions look like the third and fourth thing you do.
+     After that there are two steps, and the second one is a workbench: the drop zone sits at a
+     fixed height and never leaves, the table of files grows underneath it, and Send is above the
+     table so a batch is drop → send → drop again without the page moving under the pointer. */
   .bulk { width: min(1080px, 100%); }
 
   /* ---- the step rail ------------------------------------------------------------------ */
@@ -33,7 +36,7 @@
   .step > h2 { margin: 0; }
   .step > h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
-  /* ---- drop zone, largest on the step that asks for files ----------------------------- */
+  /* ---- drop zone: fixed size, never hidden, never collapsed ---------------------------- */
   .drop {
     position: relative;
     display: grid; gap: 12px; place-items: center; text-align: center;
@@ -42,7 +45,7 @@
     background: var(--surface);
     transition: border-color var(--step) linear, background-color var(--step) linear;
   }
-  .drop--big { padding: 52px 22px; min-height: 330px; }
+  .drop--big { padding: 44px 22px; min-height: 300px; }
   .drop[data-over="1"] { border-color: var(--accent); background: var(--accent-soft); }
   .drop h3 { margin: 0; font-size: 1.3rem; }
   .drop p { margin: 0; max-width: 46ch; }
@@ -78,17 +81,23 @@
     background: var(--surface-2); font-size: 0.9rem;
   }
 
-  .files { display: grid; gap: 8px; }
-  .file {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center;
-    padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm);
-    background: var(--surface);
+  /* ---- the table of files, under the zone --------------------------------------------- */
+  .ftable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.92rem; }
+  .ftable th {
+    text-align: left; padding: 0 10px 7px; border-bottom: 1px solid var(--line);
+    font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
   }
-  .file__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .file__pages { font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--ink-2); }
-  .file[data-state="sent"] { opacity: 0.72; }
-  .file[data-state="error"] { border-color: var(--err); }
-  .file__err { grid-column: 1 / -1; font-size: 0.82rem; color: var(--err); }
+  .ftable td { padding: 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .ftable td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .ftable td:nth-child(2) { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .ftable tr[data-state="sent"] td { opacity: 0.72; }
+  .ftable tr[data-state="error"] td:last-child { color: var(--err); }
+  .ftable tr.ftable__err td {
+    border-bottom: 1px solid var(--line-soft); padding-top: 0;
+    font-size: 0.82rem; color: var(--err); white-space: normal;
+  }
+  .ftable tr.ftable__err td.dimmer { color: var(--ink-3); }
+  .ftable__kind { font-weight: 400; color: var(--ink-3); font-size: 0.8rem; }
 
   .bar {
     height: 10px; border-radius: 999px; background: var(--surface-2);
@@ -96,11 +105,11 @@
   }
   .bar > span { display: block; height: 100%; width: 0; background: var(--accent); }
 
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .actions .btn--primary { min-height: calc(var(--tap) + 4px); }
 
   /* Keys and speed mode need a keyboard: same test theme.css uses for .kbd. A phone keeps the
-     drop zone, the buttons and the list — it just is not offered shortcuts it cannot press. */
+     drop zone, the buttons and the table — it just is not offered shortcuts it cannot press. */
   .keys { display: none; gap: 6px; font-size: 0.86rem; color: var(--ink-2); margin-top: 16px; }
   .speed-label { display: none; gap: 8px; align-items: center; cursor: pointer; }
   @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
@@ -117,7 +126,9 @@
   body.no-speed .kbd { display: none !important; }
 
   @media (max-width: 760px) {
-    .drop--big { min-height: 240px; padding: 32px 16px; }
+    .drop--big { min-height: 220px; padding: 30px 16px; }
+    .ftable { font-size: 0.86rem; }
+    .ftable th, .ftable td { padding-left: 6px; padding-right: 6px; }
   }
 </style>
 </head>
@@ -147,22 +158,15 @@
     and only the host writes anything down.
   </p>
 
-  <div class="row row--between" style="gap:12px;flex-wrap:wrap;align-items:center">
-    <ol class="rail" id="rail" aria-label="Steps">
-      <li class="stepchip" data-step="1"><span class="stepchip__n" aria-hidden="true">1</span>Join</li>
-      <li class="stepchip" data-step="2"><span class="stepchip__n" aria-hidden="true">2</span>What this batch is</li>
-      <li class="stepchip" data-step="3"><span class="stepchip__n" aria-hidden="true">3</span>Files</li>
-      <li class="stepchip" data-step="4"><span class="stepchip__n" aria-hidden="true">4</span>Send</li>
-    </ol>
-    <label class="small speed-label" for="speed">
-      <input type="checkbox" id="speed" checked> Speed mode
-    </label>
-  </div>
-
-  <!-- ---------------------------------------------------------------- 1 · join -->
-  <section class="card step" id="step-1" data-step="1" aria-labelledby="h-1">
-    <h2 id="h-1" tabindex="-1">Join the host's session</h2>
-    <p class="small dimmer" style="margin-top:6px">Six characters, on the host laptop's screen.</p>
+  <!-- ------------------------------------------------------------ the gate: join -->
+  <section class="card gate" id="gate" aria-labelledby="h-join">
+    <div class="card__head">
+      <h2 id="h-join" tabindex="-1">Join the host's session</h2>
+      <span class="pill" id="gate-pill">Not joined</span>
+    </div>
+    <p class="small dimmer" style="margin-top:6px">
+      Six characters, on the host laptop's screen. The two steps below start once you are in.
+    </p>
     <form id="join-card" style="margin-top:12px">
       <div class="row row--between" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
         <div class="field grow">
@@ -173,87 +177,91 @@
         <button class="btn btn--primary" type="submit" id="join-btn">Join the session</button>
       </div>
     </form>
-    <p class="note" id="step1-note" hidden></p>
+    <p class="note" id="gate-note" hidden></p>
     <p class="small dimmer" style="margin-top:10px">Nothing is uploaded anywhere else.</p>
   </section>
 
-  <!-- ---------------------------------------------------------------- 2 · shape -->
-  <section class="card step" id="step-2" data-step="2" aria-labelledby="h-2" hidden>
-    <h2 id="h-2" tabindex="-1">What is this batch?</h2>
-    <p class="small dimmer" style="margin-top:6px">This decides the documents, not the pages. Picking one takes you to the files.</p>
-    <p class="note" id="sent-note" hidden></p>
-    <div class="modes" id="modes">
-      <button class="mode" id="mode-one" type="button" aria-pressed="false">
-        <strong>One document</strong>
-        <span>Every file is another page of the same document, in the order listed. A PDF's own pages keep their order.</span>
-        <kbd class="kbd">1</kbd>
-      </button>
-      <button class="mode" id="mode-separate" type="button" aria-pressed="true">
-        <strong>One document per file</strong>
-        <span>Each file starts its own document with its own page 1. Images inside a ZIP count as files; a PDF stays one document.</span>
-        <kbd class="kbd">2</kbd>
-      </button>
-    </div>
-    <p class="caveat" id="caveat">
-      <strong>Parts of several documents in one batch are not supported.</strong>
-      A batch is one document, or one document per file — nothing in between, so we cannot be told
-      that files 1–2 belong to one book and file 3 to another. Those are two passes: send this
-      batch, and the page comes back here for the next one.
-    </p>
-  </section>
+  <!-- ------------------------------------------------------------ the wizard -->
+  <div id="workbench" hidden>
 
-  <!-- ---------------------------------------------------------------- 3 · files -->
-  <section class="card step" id="step-3" data-step="3" aria-labelledby="h-3" hidden>
-    <div class="card__head">
-      <h2 id="h-3" tabindex="-1">Drop the files</h2>
-      <span class="pill" id="total-pill">0 pages</span>
+    <div class="row row--between" style="gap:12px;flex-wrap:wrap;align-items:center">
+      <ol class="rail" id="rail" aria-label="Steps">
+        <li class="stepchip" data-step="1"><span class="stepchip__n" aria-hidden="true">1</span>What this batch is</li>
+        <li class="stepchip" data-step="2"><span class="stepchip__n" aria-hidden="true">2</span>Files and send</li>
+      </ol>
+      <label class="small speed-label" for="speed">
+        <input type="checkbox" id="speed" checked> Speed mode
+      </label>
     </div>
-    <p class="small dimmer" style="margin-top:6px" id="shape-note"></p>
 
-    <div class="drop drop--big" id="drop" style="margin-top:14px">
-      <h3>Drop images, PDFs or ZIPs here</h3>
-      <p class="small dimmer">JPEG, PNG, WebP, PDF, or a ZIP of those. Each page is read in this browser before anything is sent.</p>
-      <div class="row" style="gap:10px;justify-content:center">
-        <button class="btn" id="pick-btn" type="button">Choose files…<kbd class="kbd">A</kbd></button>
+    <!-- 1 · shape -->
+    <section class="card step" id="step-1" data-step="1" aria-labelledby="h-1" hidden>
+      <h2 id="h-1" tabindex="-1">What is this batch?</h2>
+      <p class="small dimmer" style="margin-top:6px">This decides the documents, not the pages. Picking one takes you to the files.</p>
+      <div class="modes" id="modes">
+        <button class="mode" id="mode-one" type="button" aria-pressed="false">
+          <strong>One document</strong>
+          <span>Every file is another page of the same document, in the order listed. A PDF's own pages keep their order.</span>
+          <kbd class="kbd">1</kbd>
+        </button>
+        <button class="mode" id="mode-separate" type="button" aria-pressed="true">
+          <strong>One document per file</strong>
+          <span>Each file starts its own document with its own page 1. Images inside a ZIP count as files; a PDF stays one document.</span>
+          <kbd class="kbd">2</kbd>
+        </button>
       </div>
-      <input id="file-input" type="file" multiple accept="image/*,.pdf,.zip,application/pdf,application/zip" hidden>
+      <p class="caveat" id="caveat">
+        <strong>Parts of several documents in one batch are not supported.</strong>
+        A batch is one document, or one document per file — nothing in between, so we cannot be told
+        that files 1–2 belong to one book and file 3 to another. Those are two passes: send this
+        batch, and the page stays here for the next one.
+      </p>
+    </section>
+
+    <!-- 2 · the workbench: one screen, the zone never moves -->
+    <section class="card step" id="step-2" data-step="2" aria-labelledby="h-2" hidden>
+      <div class="card__head">
+        <h2 id="h-2" tabindex="-1">Files and send</h2>
+        <span class="pill" id="total-pill">0 pages</span>
+      </div>
+      <p class="small dimmer" style="margin-top:6px" id="shape-note"></p>
+
+      <div class="drop drop--big" id="drop" style="margin-top:14px">
+        <h3>Drop images, PDFs or ZIPs here</h3>
+        <p class="small dimmer">JPEG, PNG, WebP, PDF, or a ZIP of those. Each page is read in this browser before anything is sent.</p>
+        <div class="row" style="gap:10px;justify-content:center">
+          <button class="btn" id="pick-btn" type="button">Choose files…<kbd class="kbd">A</kbd></button>
+        </div>
+        <input id="file-input" type="file" multiple accept="image/*,.pdf,.zip,application/pdf,application/zip" hidden>
+      </div>
+
+      <div class="actions" style="margin-top:14px">
+        <button class="btn btn--primary" id="send-btn" type="button" disabled>Send to the host<kbd class="kbd">S</kbd></button>
+        <button class="btn btn--quiet" id="clear-btn" type="button" disabled>Clear this batch<kbd class="kbd">C</kbd></button>
+        <button class="btn btn--quiet" id="back-2" type="button">← Change what this batch is</button>
+        <span class="small dimmer" id="plan">Nothing to send yet</span>
+      </div>
+
+      <div class="bar" id="bar" hidden style="margin-top:14px" role="progressbar" aria-label="Sending pages" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="bar-fill"></span></div>
+      <p class="note" id="sent-note" hidden></p>
+      <p class="small" id="status" role="status" aria-live="polite" style="margin-top:10px"></p>
+
+      <table class="ftable" id="ftable" hidden style="margin-top:14px">
+        <colgroup><col style="width:52%"><col style="width:20%"><col style="width:28%"></colgroup>
+        <thead>
+          <tr><th scope="col">File</th><th scope="col">Pages</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody id="files"></tbody>
+      </table>
+      <p class="small dimmer" id="empty-note" style="margin-top:12px">No files yet — drop some, or choose them.</p>
+      <p class="small" id="read-status" role="status" aria-live="polite" style="margin-top:8px"></p>
+    </section>
+
+    <div class="keys" id="keys" hidden>
+      <div id="keys-line"></div>
+      <div class="dimmer">Speed mode is on: the keys above work on the step you are on. Keys are ignored while typing in the code box.</div>
     </div>
 
-    <div id="files-slot-3" style="margin-top:14px">
-      <div class="files" id="files"></div>
-    </div>
-    <p class="small dimmer" id="empty-note" style="margin-top:10px">No files yet — drop some, or choose them.</p>
-    <p class="small" id="step3-status" role="status" aria-live="polite" style="margin-top:10px"></p>
-
-    <div class="actions">
-      <button class="btn btn--primary" id="review-btn" type="button" disabled>Check the files<kbd class="kbd">S</kbd></button>
-      <button class="btn btn--quiet" id="back-2" type="button">← Change what this batch is</button>
-    </div>
-  </section>
-
-  <!-- ---------------------------------------------------------------- 4 · send -->
-  <section class="card step" id="step-4" data-step="4" aria-labelledby="h-4" hidden>
-    <div class="card__head">
-      <h2 id="h-4" tabindex="-1">Check, then send</h2>
-      <span class="pill" id="plan">Nothing to send yet</span>
-    </div>
-    <p class="small dimmer" style="margin-top:6px">These are the pages this browser read. Nothing has been sent to the host yet.</p>
-
-    <div id="files-slot-4" style="margin-top:14px"></div>
-
-    <div class="bar" id="bar" hidden style="margin-top:16px" role="progressbar" aria-label="Sending pages" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="bar-fill"></span></div>
-    <p class="small" id="status" role="status" aria-live="polite" style="margin-top:10px"></p>
-
-    <div class="actions">
-      <button class="btn btn--primary" id="send-btn" type="button" disabled>Send to the host<kbd class="kbd">S</kbd></button>
-      <button class="btn" id="more-btn" type="button">Add more files<kbd class="kbd">A</kbd></button>
-      <button class="btn" id="clear-btn" type="button" disabled>Clear this batch<kbd class="kbd">C</kbd></button>
-    </div>
-  </section>
-
-  <div class="keys" id="keys">
-    <div id="keys-line"></div>
-    <div class="dimmer">Speed mode is on: the keys above work on the step you are on. Keys are ignored while typing in the code box.</div>
   </div>
 
 </div>
