@@ -26,42 +26,42 @@ const ROLES = {
     what: 'Join a scanning party',
     h1: 'Scan a page with your phone',
     steps: [
-      'Open the camera app on your phone.',
-      'Point it at the square and tap the link that appears.',
-      'Press <strong>Start scanning</strong>, then hold the page under your phone.',
+      'Open the camera on your phone.',
+      'Point it at the square and tap the link.',
+      'Press <strong>Start scanning</strong>.',
     ],
   },
   check: {
     page: 'check.html',
     label: 'Checking pages',
     what: 'Check pages for the archive',
-    h1: 'Check the pages, one at a time',
+    h1: 'Check the pages',
     steps: [
-      'Tap the link below, or scan the square.',
+      'Scan the square with your phone.',
       'Press <strong>Join and check pages</strong>.',
-      'Answer one question for each page. Skip anything you are unsure of — nothing is decided by a guess.',
+      'Answer the questions.',
     ],
   },
   upload: {
     page: 'bulk.html',
     label: 'Uploading files',
     what: 'Send files that are already scanned',
-    h1: 'Send the files you already scanned',
+    h1: 'Send the files you scanned',
     steps: [
-      'Tap the link below, or scan the square.',
-      'Drop the images or PDFs into the page, or choose them.',
-      'Press <strong>Send to the host</strong>. Each file is saved straight into the archive folder.',
+      'Scan the square with your phone.',
+      'Choose the files you scanned.',
+      'Press <strong>Send to the host</strong>.',
     ],
   },
   lend: {
     page: 'lend.html',
     label: 'Lending a computer',
-    what: 'Lend this computer to the party',
-    h1: 'Lend this computer to read pages',
+    what: 'Lend a computer to the party',
+    h1: 'Lend this computer',
     steps: [
-      'Tap the link below, or scan the square.',
+      'Open the address above on this computer.',
       'Press <strong>Lend this computer</strong>.',
-      'Leave the tab open. You never see a page — only how many this computer read.',
+      'Leave the tab open.',
     ],
   },
 };
@@ -118,7 +118,6 @@ function paint() {
     .join('');
   $('#bar-title').textContent = `Join sheet — ${cfg.label.toLowerCase()}`;
   $('#sheet-url').textContent = typedUrl();
-  $('#sheet-code-inline').textContent = code || '— — — — — —';
 
   if (!code) {
     $('#sheet-code').textContent = 'no code';

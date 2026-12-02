@@ -5,6 +5,24 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-fifth round) — the sheet reads as one instruction
+
+- **Owner, on the printed sheet:** the code and the short link should be together, there is more
+  technical how on the page than needed, and the logo should sit beside the name.
+- **Code and link are now one block:** label, the 64 pt code, then "or go to `bit.ly/scanningparty`
+  and enter it" directly underneath. The footer keeps a single sentence — “Pages go straight to the
+  host laptop. Nothing is uploaded anywhere.”
+- **The logo mark is in the band** beside the wordmark (`assets/icon.svg`, 46 px, loaded and printed
+  same-origin — measured natural width 150 px, drawn 46×46).
+- **Steps cut to three short actions per job:** scanning *open the camera / point it at the square /
+  press Start scanning*; checking *scan the square / press Join and check pages / answer the
+  questions*; uploading *scan the square / choose the files / press Send to the host*; lending *open
+  the address on this computer / press Lend this computer / leave the tab open*. The explanations
+  (“each file is saved into the archive folder”, “you never see a page”) are gone from paper.
+- Measured after the change: still 816×1056 px, nothing overflowing, footer and QR in place.
+- Not seen: a screenshot. The preview window was minimized again, so the capturer refused; the
+  layout is verified by block geometry, not by eye.
+
 ## 2026-12-02 (thirty-fourth round) — the link and the code are two things
 
 - **Owner:** stop appending the code to the short link. Show the link and the code, and let a person

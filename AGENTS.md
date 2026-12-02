@@ -403,11 +403,12 @@ cost a page, a reading job, or a phone's place in the session.
   changed to "Have a code to check pages?" / "…to send files?" / "…to lend a computer?". Without
   this box the sheet's own instruction ("go to … and type the code") was a dead end.
 - **The printed sheet is printed for one job.** `join.html?host=CODE&role=scan|check|upload|lend`:
-  the chip, the headline, the three steps and the QR all change; the footer says "Go to *link* and
-  type the code *CODE*", with the link and the code as two separate things like the sign. The sheet
-  is letter size in
-  full colour (deep green band and QR frame, amber step numbers and role chip, mint footer) with
-  `print-color-adjust: exact`. `Print a sheet…` on the dashboard opens a four-button dialog rather
+  the chip, the headline, the three steps and the QR all change. **The code and the short link share
+  one block** (owner, 2026-12-02: they are one instruction — big code, then "or go to *link* and
+  enter it"), and the footer carries one sentence, the privacy promise. The sheet is letter size in
+  full colour (deep green band with the **logo mark beside the wordmark**, deep green QR frame,
+  amber step numbers and role chip, mint footer) with `print-color-adjust: exact`. Steps are three
+  short actions, not an explanation of the machinery — the how lives on `how.html`. `Print a sheet…` on the dashboard opens a four-button dialog rather
   than guessing. Measured 2026-12-02: 816×1056 px with no overflow, QR 4.1 in, content spread down
   the page with `justify-content: space-between` so the footer sits at the bottom instead of a dead
   hand-width of white under it.
