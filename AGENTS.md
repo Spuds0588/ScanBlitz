@@ -1139,6 +1139,19 @@ audibility monitor, not for the room.
   nothing was clamped and intensive throttling never bit. **Caveat, stated plainly:** that page also
   holds an open RTC data channel, which is another exemption signal, and no no-tone control was run,
   so the ticks show the tab kept working, not that the tone is the reason.
+- **Document Picture-in-Picture was considered and is not the answer.** A doc-PiP window *is* a
+  visible window, so code inside it is unthrottled — but the spec is explicit that the opener does not
+  inherit that: user agents throttle windows that are not visible, and “developers are encouraged to
+  execute application logic within the picture-in-picture window itself” (Document PiP §6.2). Chrome
+  keeps a PiP-driving opener in a *hidden but painting* state, which buys frames, not our worker
+  messages; Firefox's equivalent bug (2008334) says the same thing. It also costs a transient
+  activation (a click), an always-on-top window on a stranger's screen, and a second document plus a
+  second module graph. It would be a UI feature for the host (a floating party status), never the
+  keep-awake mechanism. `window.open` is worse still: background windows are throttled harder and
+  popups are blocked.
+- **What actually keeps the work running is already in place.** Pages are worker-driven (workers are
+  not visibility-throttled), the peer link is WebRTC — which MDN lists as an explicit no-throttle
+  exemption — and the tone covers the audibility exemption. Measured: 902 ticks over 7 min 20 s hidden.
 - **The OS is still the only real answer on some machines**, so both lending pages end with a quiet
   `details.foot-note` — “Screen still going to sleep?” — carrying the two-tap setting for Windows,
   macOS, GNOME and KDE. It is collapsed, 56 px to tap, and says that a browser cannot override it.

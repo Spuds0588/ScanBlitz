@@ -385,6 +385,9 @@ Google Books, postcards, prints.
       silent audio earns nothing from Chromium's exemptions, an audible-but-inaudible tone does.
       Verified on the accept path and over a hidden 7-minute tab; the OS-instruction footer is
       collapsed at the bottom of both lending pages.
+- [x] **Document PiP / popup as a keep-awake route — considered, rejected** (2026-12-02): code in a
+      PiP window is unthrottled, the opener is not (Document PiP §6.2), and it costs a click plus a
+      floating window. Reasoning in AGENTS §18.3. A PiP *status* window for the host remains a maybe.
 - [ ] **No-tone control for the keep-awake measurement**: hide the same lending page with the tone
       suppressed and compare ticks past the five-minute mark, so the exemption can be attributed to
       the tone rather than to the open data channel.
