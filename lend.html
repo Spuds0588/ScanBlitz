@@ -28,10 +28,7 @@
      document id anywhere. */
   .lend { width: min(620px, 100%); }
   .lend h1 { font-size: clamp(1.5rem, 5vw, 2rem); margin: 0; }
-  .lend__mark {
-    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-    background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; font-size: 0.85rem;
-  }
+  .lend__mark { width: 30px; height: 30px; display: block; flex: 0 0 auto; }
   .lend__warn { border-color: var(--warn); }
   .lend__warn h2 { margin: 0; font-size: 1.05rem; }
   .lend__warn p { margin-top: 8px; }
@@ -46,7 +43,7 @@
 
   <div class="row row--between" style="margin-bottom:16px">
     <div class="row" style="gap:10px">
-      <span class="lend__mark" aria-hidden="true">SB</span>
+      <img class="lend__mark" src="assets/icon.svg" width="30" height="30" alt="">
       <strong>ScanBlitz</strong>
     </div>
     <div class="row" style="gap:8px">

@@ -2472,16 +2472,30 @@ function paintTrend() {
        width; `non-scaling-stroke` keeps the ink 2 px however far it stretches. The floor at the
        top is the series maximum, so a flat party is a flat line near the top, not a dead strip. */
     const W = 100;
-    const H = 28;
+    const H = 34;
+    const BASE = H - 6;          /* the axis sits 6 px above the bottom of the box */
+    const TOP = 5;
     const max = Math.max(1, ...vals);
     const n = vals.length;
+    /* Nothing has moved yet: one dashed line across the middle, which reads as "waiting for a
+       sample" instead of as a rule someone left under the number. A flat solid line at the
+       bottom looked like a border and was measured doing exactly that. */
+    if (!vals.some((v) => v > 0)) {
+      box.classList.add('spark--idle');
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
+        + `<line class="spark__idle" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/>`
+        + '</svg>';
+      continue;
+    }
+    box.classList.remove('spark--idle');
     const x = (i) => (n === 1 ? 0 : (i / (n - 1)) * W);
-    const y = (v) => (H - 2 - (v / max) * (H - 4)).toFixed(1);
+    const y = (v) => (BASE - (v / max) * (BASE - TOP)).toFixed(1);
     const line = n === 1
       ? `M0 ${y(vals[0])} L${W} ${y(vals[0])}`
       : vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v)}`).join(' ');
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
-      + `<path class="spark__area" d="${line} L${W} ${H} L0 ${H} Z"/>`
+      + `<path class="spark__area" d="${line} L${W} ${BASE} L0 ${BASE} Z"/>`
+      + `<line class="spark__base" x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}"/>`
       + `<path class="spark__line" d="${line}"/>`
       + '</svg>';
   }

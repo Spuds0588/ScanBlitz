@@ -19,10 +19,7 @@
     display: flex; align-items: center; gap: 14px;
     padding: 12px 20px; border-bottom: 1px solid var(--line);
   }
-  .cast-mark {
-    width: 38px; height: 38px; border-radius: 10px; background: #0e6650;
-    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1rem;
-  }
+  .cast-mark { width: 38px; height: 38px; display: block; flex: 0 0 auto; }
   .cast-name { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
   .cast-chip {
     border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
@@ -91,7 +88,7 @@
 <body>
 
 <header class="cast-top">
-  <span class="cast-mark" aria-hidden="true">SB</span>
+  <img class="cast-mark" src="assets/icon.svg" width="38" height="38" alt="">
   <span class="cast-name">ScanBlitz</span>
   <span class="cast-chip">Scan party</span>
   <span class="grow"></span>

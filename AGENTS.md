@@ -357,6 +357,13 @@ cost a page, a reading job, or a phone's place in the session.
 - **`window.__SB.cast`** exposes the request, the attach, a manual post and the connection, so a
   headed run can check both branches with a stubbed `start()` and no cast hardware (done
   2026-12-02: fallback and connected paths both, 5 snapshots over the fake connection).
+- **The join card is sized by the card, never by the viewport.** Measured 2026-12-02 in the live
+  view at 1280 px: the card was 670 wide, the QR was `min(420px, 38vw)`, and the six characters got
+  162 px for 318 px of text — the code rendered as `BDZX` and the link broke as `bit.ly/scanni /
+  ngparty`. The QR is now `min(290px, 30vw)` with 12 px padding, the code is
+  `clamp(2rem, 4.6vw, 3.8rem)` with `white-space: nowrap`, and the link is `nowrap` at
+  `clamp(0.95rem, 1.5vw, 1.2rem)`. Measured after: code 296 px in a 296 px column, link the same,
+  QR 316. **Any sizing here that grows with the window will clip the code on a laptop.**
 - **The join card is a sign, not a control panel.** It carries three things: the six-character
   code, the short link under it, and the QR. Every button that used to sit there — print the join
   sheet, a scanner on this laptop, upload files, lend laptops — moved to a quiet `.tools` strip
@@ -423,8 +430,10 @@ cost a page, a reading job, or a phone's place in the session.
   Pages, Documents and Volunteers: one inline SVG polyline, one point per 15-second sample, 26 of
   them (about six minutes), in memory only, no axis, no hover, no canvas. It is a 100×28 viewBox
   stretched to the card with `preserveAspectRatio="none"` and `vector-effect: non-scaling-stroke`,
-  so the ink stays 2 px at any width; the area under it is `currentColor` at 12%, and a one-sample
-  window draws a flat line instead of nothing.
+  so the ink stays 2 px at any width; the area under it is `currentColor` at 12% and a faint axis
+  sits at the bottom. **A series with no movement yet draws one dashed muted line across the
+  middle** — a solid line 2 px off the bottom read as a stray underline under the number (measured,
+  then fixed). Scale is 0..max, so a quiet party is a flat line and a climbing one touches the top.
   Each bar is the count at that sample scaled to the window's maximum with a 6% floor, so a party
   that stops is a flat line at the top of the card and freshly arriving pages step it up. The number
   above is the truth; the strip only answers "is it moving?". Reset when a session starts or ends.
@@ -558,6 +567,12 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   scanner pages are reachable from the host flow and from the FAQ, never as equal choices
   on the landing page. A visitor should never have to decide what role they are before they
   understand the idea.
+- **One mark, everywhere.** `assets/icon.svg` is the header mark on every page — host, how, lend,
+  bulk, worker, cast, join code. Six pages shipped an “SB” text tile instead (found headed
+  2026-12-02) and the owner had already asked why the logo was missing next to the name; a
+  monogram beside a hat on the next screen reads as two products. **`.topbar` and `.brand` are not
+  in `theme.css`** — a page that uses them must define them or its header stacks down one edge
+  (that is exactly what happened to `how.html`).
 - **The mark is the idea.** The party hat from SVG Repo (`svg/296775/party-hat`, CC0, no
   attribution required), restyled to the palette: amber hat and brim, a white band, mint
   streamers. It is cropped around the hat and inset into the brand badge, because the

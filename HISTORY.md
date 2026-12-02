@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-seventh round) — a headed sweep, and the bugs it found
+
+The owner opened the preview window, so this round is what a real look found (not geometry).
+
+- **The join card clipped the code on any laptop.** At 1280 the card was 670 px wide, the QR was
+  `min(420px, 38vw)` in an `auto` column and the six characters got 162 px for 318 px of text: the
+  sign read `BDZX` with the QR sitting on top of it, and the link broke as `bit.ly/scanni ngparty`.
+  Fixed by sizing the QR track as a fraction of the card (`min(320px, 45%)`, svg `width: 100%`),
+  `nowrap` on code and link, and `clamp(2rem, 4.2vw, 3.6rem)`. Measured: 1000 px → 253/253, QR 198;
+  1280 → 296/296; 1440 → 328/328, QR 259. **A viewport-sized QR inside a card-sized column is what
+  broke it.**
+- **`how.html` had no header layout at all.** It used `.topbar` and `.brand`, which are in
+  `theme.css` only as `.brand__mark`… they are not there at all — the logo, the name and the theme
+  switch stacked down the left edge and the 720 px column hung off the left of a 1120 px wrap. Both
+  rules now live in the page (flex row; `margin: 0 auto` on the column) and the header reads as one
+  line.
+- **“SB” tiles were standing in for the logo on six pages** (host, how, lend, bulk, worker, cast).
+  §12 says `assets/icon.svg` is the single source; every one of them is now the party hat.
+- **The trend lines looked like an underline.** A zero series drew a solid accent line 2 px from the
+  bottom of the card, next to an axis line — two rules under the number. Now a series with nothing
+  in it draws one dashed muted line across the middle (“waiting”), and a live series draws the solid
+  line, the 12% area and the faint axis. Measured with four pages pushed through the real
+  `commitPage` path: `M0.0 20.3 L100.0 5.0`, non-idle, 2 paths, zero console errors.
+- **Also checked headed, at 1440/1280/1000/390 and in both colour schemes:** landing (hero, both
+  buttons, confetti), `joincode.html` (rejects `abc`, routes `kfva kg`), live dashboard (join card,
+  4 stat cards, rankings, Reading pages, tools strip, print dialog, Pages tab with 4 thumbs and
+  “1 repeat set aside”), `join.html` for scan and lend (code + link together, logo in the band,
+  steps centred against the QR), `lend.html`, `check.html`, `scan.html` (refuses a closed session),
+  `bulk.html`, `how.html`.
+- **Fixed in passing:** `joincode.html`'s “Back to the start” was a 44 px tap target; it is 56.
+- **Not tested:** a real P2P capture from a phone, a real print on paper, and the camera paths —
+  pages were pushed through `__SB.commitPage` with a stubbed folder instead.
+
 ## 2026-12-02 (thirty-sixth round) — the code gets its own page
 
 - **Owner:** replace the join form on the home page with a button that says *Join an existing

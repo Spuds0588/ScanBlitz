@@ -15,7 +15,15 @@
   /* The explanation page. Every paragraph that used to sit on a button card lives here instead,
      in the order somebody would ask the questions: what do I do, where do the pages go, what is
      the laptop doing. One column, 60-70 characters a line, nothing to click except the way back. */
-  .how { width: min(720px, 100%); }
+  /* These two were never in theme.css: without them the header stacked its logo, name and theme
+     switch down the left edge and the whole page hung off one side. */
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; }
+  .brand a { color: var(--ink); text-decoration: none; }
+  .how { width: min(720px, 100%); margin: 0 auto; }
   .how h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0; }
   .how h2 { font-size: 1.05rem; margin: 0 0 6px; }
   .how p, .how li { font-size: 0.95rem; line-height: 1.55; color: var(--ink-2); }
@@ -30,7 +38,7 @@
 
 <header class="topbar">
   <div class="brand">
-    <span class="brand__mark" aria-hidden="true">SB</span>
+    <img class="brand__mark" src="assets/icon.svg" width="30" height="30" alt="" style="width:30px;height:30px;display:block">
     <a href="./">ScanBlitz</a>
   </div>
   <span class="grow"></span>
