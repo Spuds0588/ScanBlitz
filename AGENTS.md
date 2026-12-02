@@ -360,6 +360,15 @@ cost a page, a reading job, or a phone's place in the session.
   of making the qr code and join code and short link as big and easy to read from far away as
   possible". Anything added to that card competes with the code from across a table — add it to the
   tools strip instead.
+- **A shortener works only if it points at the site root.** The typed link is `<short>/#CODE`:
+  the fragment survives a cross-origin redirect when the `Location` header carries none of its own
+  (HTML's redirect handling inherits the original fragment), and `index.html` turns it into
+  `scan.html?host=…`. Measured 2026-12-02 against a local 302 server: `127.0.0.1:8125/short#7AVJV4`
+  → `…:8124/` → `scan.html?host=7AVJV4`. So the **destination must be
+  `https://spuds0588.github.io/ScanBlitz/` exactly** — HTTPS, trailing slash, no `scan.html`, no
+  query. A destination of `scan.html?host=` cannot carry a code, and one that sets its own fragment
+  breaks the chain. There is no per-party short link: minting one per code needs a shortener API and
+  a key in a static page (§2.6), which is why it is one link plus the six characters.
 - **The short link is a real address, not a caption.** `spuds0588.github.io/ScanBlitz/#7AVJV4`:
   `index.html` runs a tiny classic script in the head that turns a six-character hash into
   `scan.html?host=…` before anything paints (anchors such as `#faq` do not match the shape), so the

@@ -385,6 +385,10 @@ Google Books, postcards, prints.
       silent audio earns nothing from Chromium's exemptions, an audible-but-inaudible tone does.
       Verified on the accept path and over a hidden 7-minute tab; the OS-instruction footer is
       collapsed at the bottom of both lending pages.
+- [ ] **Short link in production** — waiting on the owner's URL. It must resolve to
+      `https://spuds0588.github.io/ScanBlitz/` (root, trailing slash) so `<short>/#CODE` survives the
+      redirect; then it replaces the `host/path/#CODE` line on the join card and goes on the printed
+      sheet in `join.html`. Reasoning and the measured redirect in AGENTS §11.
 - [x] **Dashboard: a sign, not a manual** (2026-12-02): join card cut to code + short link + QR,
       the four tools moved to a strip underneath, trend bars under Pages/Documents/Volunteers, and
       the explaining text moved to `how.html` (linked from the dashboard and the landing footer).
