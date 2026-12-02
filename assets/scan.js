@@ -136,6 +136,7 @@ function wireUi() {
     nameEl.addEventListener('change', () => {
       S.name = nameField();
       rememberName(S.name);
+      sendName();
     });
   }
   $('#code-form').addEventListener('submit', async (e) => {
@@ -451,6 +452,20 @@ function rememberName(v) {
   } catch { /* private mode */ }
 }
 
+/**
+ * Tell the host the name now.
+ *
+ * The `hello` is sent the moment the channel opens, which on a scanned QR is before anyone has
+ * typed anything — measured on the owner's first text-book run: the phone joined as
+ * `Volunteer-01`, the name arrived later, and the host had already given the station its own
+ * name (a reconnect then opened a *second* station with the typed name and zero pages). So the
+ * name travels on its own, as a rename, and never as a new station.
+ */
+function sendName() {
+  if (!S.conn || !S.conn.open) return;
+  try { S.conn.send({ t: 'name', name: S.name || null }); } catch { /* closing */ }
+}
+
 /** What is in the field right now, trimmed and bounded. */
 function nameField() {
   const el = $('#name-input');
@@ -602,6 +617,11 @@ function wireLaptopUi() {
  * ------------------------------------------------------------------ */
 async function startScanning() {
   unlockAudio();             // must happen inside this tap for iOS
+
+  /* Anything typed on the start screen goes to the host before the first page does. */
+  S.name = nameField();
+  rememberName(S.name);
+  sendName();
 
   /* A phone with one camera, or an odd driver, must still be able to join (openCamera falls
      back to whatever the browser offers). */

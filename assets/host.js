@@ -10,7 +10,7 @@ import {
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
-  classifyPage, refineMaterial, photoLike,
+  classifyPage, refineMaterial, photoLike, READ_CONF,
 } from './archive.js';
 import { correctPage, renderCorrected, isDefaultCorrection, DEFAULT_CORRECTION } from './enhance.js';
 import {
@@ -1047,6 +1047,20 @@ function handleData(conn, data) {
   st.lastSeen = Date.now();
 
   switch (data.t) {
+    case 'name': {
+      /* The volunteer typed a name after joining. Rename the station in place: answering this
+         with a fresh `hello` would mint a new document and a new station, and the pages already
+         scanned would stay on the one nobody is looking at. */
+      const said = typeof data.name === 'string'
+        ? data.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24)
+        : '';
+      if (!said || said === st.name) break;
+      st.name = said;
+      log.info('station renamed', st.id, said);
+      paintLeaderboard();
+      break;
+    }
+
     case 'hello': {
       st.role = data.role === 'worker' ? 'worker' : 'phone';
       /* A volunteer can type their own name now, so this arrives as text from outside: strip
@@ -1696,6 +1710,20 @@ function readEta(pending) {
   return `about ${Math.round(secs / 60)} min left`;
 }
 
+/**
+ * Pages the reader finished but could not stand behind: done, words on them, and a confidence
+ * under the bar the app trusts (`READ_CONF`). Two live book runs produced 20 of these in a row.
+ */
+function pagesReadAsNoise() {
+  /* `ocrConf > 0` matters: a page seeded or imported with text but no read has confidence 0, and
+     counting that as noise would accuse a perfectly good archive (measured: 23 of 24 instead of
+     the 20 that were really noise). */
+  return archive.pages.filter((p) => p.ocrStatus === 'done'
+    && (p.ocrConf || 0) > 0
+    && (p.ocrConf || 0) < READ_CONF
+    && (p.ocrText || '').split(/\s+/).filter(Boolean).length >= 25).length;
+}
+
 function paintOcrLine() {
   const pill = $('#read-pill');
   if (!pill) return;
@@ -1741,7 +1769,13 @@ function paintOcrLine() {
     } else if (c.error) {
       now.textContent = `${c.error} page${c.error === 1 ? '' : 's'} could not be read — Try again re-queues them.`;
     } else if (c.total) {
-      now.textContent = 'Every page has been reviewed.';
+      /* "All pages reviewed" is true and useless when the reader returned noise on every one:
+         measured on two live books, 20 pages finished at confidence 23–32 with no readable word
+         at all, and the card still said everything was fine. Say what the numbers say. */
+      const noise = pagesReadAsNoise();
+      now.textContent = noise >= 3
+        ? `${noise} of ${c.done} pages read as noise — the photographs may be too dim, or the print too small for the camera. A person still has to look at them.`
+        : 'Every page has been reviewed.';
     } else {
       now.textContent = '';
     }

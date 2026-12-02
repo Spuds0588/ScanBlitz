@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (forty-fourth round) — the second book, and a name that arrived too late
+
+- **The owner scanned a text-heavy book** into the new session (code 4CTJYY, `Doc-0005`, 8 pages,
+  brightness 124–131). Same result as the picture book: **every page read as noise**, confidence
+  24–28, 320–613 tokens, word-shape share 0.033–0.071, ink 0.87–0.97, colour 0.01–0.04.
+- **The engine is not at fault, and neither is preparation.** A control page from the same folder
+  (a stored fixture) read at **confidence 95 with the right words** in the same tab, seconds later.
+  A 2%–50% percentile tone stretch and a 2× upscale on two of the book's pages changed nothing
+  (27/30 and 25/29). Twenty real captures across two books, none readable.
+- **A paper-level rule was measured and rejected.** A page whose paper never reaches white looked
+  like the explanation until the bed was measured: **many correctly-read text pages have p95 153–181
+  and a paper share of 0.000** — identical to the live pages (p95 182, share 0.017). Any rule on
+  paper brightness would throw away good pages.
+- **The name arrived after the handshake, so the host had already named the station.** Production
+  showed two stations: `Volunteer-01` with 8 pages, and `Test User 1` with 0 — the typed name came
+  through on a reconnect as a *second* station. `hello` is sent when the channel opens, which on a
+  scanned QR is before anyone types. The phone now sends `{ t: 'name' }` when the field changes and
+  when scanning starts; the host renames the station in place (`case 'name'`) instead of minting a
+  new document. Verified against a fake host: `{ t:'name', name:'Test User 1' }` on change, no
+  second station, 8 pages stay on the renamed one.
+- **The card no longer says "everything is fine" when nothing was read.** `paintOcrLine` counts
+  pages that finished with words but under `READ_CONF` and, when three or more, says so: "20 of 24
+  pages read as noise — the photographs may be too dim, or the print too small for the camera."
+  Pages seeded with text but no read (confidence 0) are excluded; without that guard it accused 23
+  of 24.
+
 ## 2026-12-02 (forty-third round) — the phone remembers your name
 
 - **Owner's report:** "scan.html should be saving the volunteer name in local storage and reloading

@@ -490,6 +490,15 @@ Google Books, postcards, prints.
 - [ ] **Label the twelve live-run pages.** Whether they are pictures or text decides which of the two
       fixes above is right; the record alone cannot tell (word-shape share is 0.06 for a photograph
       and 0.07 for the bed's handwriting).
+- [ ] **Capture quality is the real limit, not the classifier.** Two live books, 20 pages, zero
+      readable words, while a stored fixture in the same folder read at confidence 95. The phone's
+      gate passes brightness 124–131 (floor 52) and nothing tells the volunteer their pages came out
+      dim. Paper brightness is *not* the signal (bed text pages sit at p95 153–181). Find one that
+      is, on the same 20 pages, before changing the gate.
+- [ ] **A reconnect mints a new document.** `hello` re-runs `mintDocId`, so a phone that reconnects
+      after typing a name opened a second station (`Test User 1`, 0 pages) beside its own
+      (`Volunteer-01`, 8 pages). Rename in place is fixed; a re-hello on the same peer should keep
+      its station and document too.
 - [ ] **The start button keeps the label "Reopening session…"** after a resumed session ends —
       `finishSummary()`/`updateStartState()` never reset `textContent`.
 - [ ] **PDF export skips missing files in silence.** A document whose images are absent writes no PDF

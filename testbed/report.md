@@ -394,3 +394,38 @@ second pass hit, and it is why a person is in the loop.
 
 Both are cheap; which one is correct is a question for the person who scanned the book, and this
 run is the reason the question is written down rather than guessed.
+
+---
+
+# Live run 2 — 2026-12-02e: a text-heavy book, and the control that matters
+
+Session `4CTJYY`, `Doc-0005`, **8 pages**, captured 22:18–22:19 UTC, brightness 124–131,
+sharpness 720–1628. All eight finished OCR; all eight are noise.
+
+| | |
+| --- | --- |
+| material | 8 `text` |
+| confidence | 24–28 |
+| words | 320–613 |
+| word-shape share | 0.033–0.071 |
+| ink / colour / spread / rowGap | 0.87–0.97 / 0.009–0.038 / 1.0 / 0 |
+| luminance p05 / p50 / p95, paper share | 11 / 145 / 182, 1.7% |
+
+**The control.** A stored fixture page from the same folder (`Doc-0001`, "COUNTY OF TRAVIS TEXAS
+DEED OF SALE…") was read through the same module in the same tab: **confidence 95, 79 words, the
+right text.** So the engine, the module and the folder path are all working; these photographs are
+what cannot be read.
+
+**Preparation, again.** 2%–50% percentile stretch: 27 and 25 confidence. 2× upscale: 30 and 29.
+Against 28 and 24 stored. No effect, matching the earlier run.
+
+**Paper brightness is not the explanation, and this is the measurement that rules it out.** The live
+pages never reach white (p95 182, paper share 1.7%), which looked like the cause until the same two
+numbers were computed for the 48-page labelled bed set: correctly-read text pages sit at
+**p95 153–181 with a paper share of 0.000** (the SmartDoc-QA set). A rule that rejected dim paper
+would reject a large share of the pages the classifier gets right.
+
+**What is left.** Across 20 real captures in two books and two rooms, the reader has not recovered a
+single word, while the same reader recovers a fixture page perfectly. The captures differ from the
+bed in a way these measurements do not capture — perspective, curvature, distance, or the sheet
+occupying part of a dim frame — and the next step is to look at one of them rather than infer.
