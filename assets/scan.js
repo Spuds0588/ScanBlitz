@@ -51,6 +51,10 @@ const S = {
   lastPong: 0,
   /* Set when the volunteer leaves from the finish dialog: nothing may dial the host again. */
   left: false,
+  /* Which video input is open. A laptop can have two — the lid and a document camera — and a
+     volunteer should not have to unplug one to get the other. Empty until the first frame. */
+  cameraId: '',
+  camSwitching: false,
 };
 
 const RECONNECT_MS = [1000, 2000, 4000, 8000, 15000];
@@ -84,6 +88,7 @@ async function boot() {
   });
 
   wireUi();
+  wireLaptopUi();
 
   /* The role is chosen here: scanning needs a camera, checking only needs the code. A phone
      whose camera will not open can still help with the checking, so this is offered before
@@ -431,26 +436,120 @@ function waitAck(pageId, ms = 30000) {
 }
 
 /* ------------------------------------------------------------------ *
+ * camera choice — the laptop half of this page
+ * ------------------------------------------------------------------ */
+const CAM_KEY = 'sb-camera';
+
+/** A laptop or desktop: wide screen and a pointing device, so it is not a hand-held phone. */
+function isLaptop() {
+  return window.innerWidth >= 900 && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+/**
+ * Open a camera. A phone asks for the rear lens because that is the one pointed at the page;
+ * a laptop passes the device it was told to use, and a device that has gone away falls back to
+ * whatever the browser offers rather than failing the whole start.
+ */
+async function openCamera(deviceId) {
+  const size = { width: { ideal: 2560 }, height: { ideal: 1440 } };
+  const want = deviceId
+    ? { deviceId: { exact: deviceId }, ...size }
+    : { facingMode: { ideal: 'environment' }, ...size };
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: false, video: want });
+  } catch (e) {
+    log.warn('preferred camera refused, asking for any camera', e && e.name);
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: deviceId ? { deviceId: { exact: deviceId } } : true,
+    });
+  }
+}
+
+function storedCamera() {
+  try { return localStorage.getItem(CAM_KEY) || ''; } catch { return ''; }
+}
+
+/** Buttons for every video input — only on a laptop, and only when there is a choice. */
+async function paintCamPicker() {
+  const bar = $('#cam-bar');
+  const box = $('#cam-picker');
+  if (!bar || !box) return;
+  if (!isLaptop() || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+    bar.hidden = true;
+    return;
+  }
+  let devices = [];
+  try {
+    devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  } catch (e) {
+    log.warn('could not list cameras', e && e.name);
+  }
+  if (devices.length < 2) { bar.hidden = true; box.textContent = ''; return; }
+
+  box.textContent = '';
+  for (const [i, d] of devices.entries()) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn--quiet';
+    b.textContent = d.label || `Camera ${i + 1}`;
+    b.dataset.cam = d.deviceId;
+    b.setAttribute('aria-pressed', d.deviceId === S.cameraId ? 'true' : 'false');
+    b.addEventListener('click', () => switchCamera(d.deviceId));
+    box.append(b);
+  }
+  bar.hidden = false;
+}
+
+async function switchCamera(deviceId) {
+  if (!deviceId || deviceId === S.cameraId || S.camSwitching) return;
+  const v = $('#cam');
+  S.camSwitching = true;
+  try {
+    const stream = await openCamera(deviceId);
+    const old = v.srcObject;
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    if (old) old.getTracks().forEach((tr) => tr.stop());
+    /* A new camera is a new picture: the gate must not compare it with the last camera's frame. */
+    S.gate = new Gate(v);
+    /* Trust the id that was asked for: a browser may hand back a hashed id in the track's own
+       settings, and the picker compares against what `enumerateDevices` listed. */
+    S.cameraId = deviceId;
+    const track = stream.getVideoTracks()[0];
+    try { localStorage.setItem(CAM_KEY, S.cameraId); } catch { /* private mode */ }
+    log.info('camera switched to', track && track.label ? track.label : S.cameraId);
+    setHint('Camera changed — hold the page still', '');
+    paintCamPicker();
+  } catch (e) {
+    log.warn('camera switch failed', e && e.name ? e.name : e);
+    toast('That camera would not open.');
+  } finally {
+    S.camSwitching = false;
+  }
+}
+
+/** On a laptop nobody props a phone against a cup, so say what the camera is doing instead. */
+function wireLaptopUi() {
+  if (!isLaptop()) return;
+  const steps = $('#steps');
+  if (steps) {
+    steps.innerHTML = '<li><b>1</b><span>Aim the camera at the page. A document camera on a stand gives the sharpest pages.</span></li>'
+      + '<li><b>2</b><span>Hold the page still. It captures on its own and chimes.</span></li>'
+      + '<li><b>3</b><span>Turn the page. For a new document, tap New document.</span></li>';
+  }
+  log.info('laptop scan layout: camera preview left, controls right');
+}
+
+/* ------------------------------------------------------------------ *
  * start scanning
  * ------------------------------------------------------------------ */
 async function startScanning() {
   unlockAudio();             // must happen inside this tap for iOS
 
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 2560 },
-        height: { ideal: 1440 },
-      },
-    });
-  } catch (e) {
-    /* A phone with one camera, or an odd driver, must still be able to join. */
-    log.warn('rear camera refused, asking for any camera', e && e.name);
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
-  }
+  /* A phone with one camera, or an odd driver, must still be able to join (openCamera falls
+     back to whatever the browser offers). */
+  const stream = await openCamera();
 
   const v = $('#cam');
   v.srcObject = stream;
@@ -465,6 +564,7 @@ async function startScanning() {
     if (adv.length) await track.applyConstraints({ advanced: adv }).catch(() => {});
     const settings = track.getSettings ? track.getSettings() : {};
     S.cameraFacing = settings.facingMode || '';
+    S.cameraId = settings.deviceId || '';
     log.info('camera', JSON.stringify(settings));
   }
 
@@ -483,6 +583,11 @@ async function startScanning() {
   }
   startLoop();
   log.ok('scanning started');
+
+  /* A laptop that chose its document camera last time starts on it again. */
+  paintCamPicker();
+  const remembered = storedCamera();
+  if (remembered && remembered !== S.cameraId) switchCamera(remembered).catch(() => {});
 
   flushQueue();
 }

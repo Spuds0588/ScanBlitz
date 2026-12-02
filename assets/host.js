@@ -389,9 +389,6 @@ function wireSetup() {
   /* No copy-link button: the laptop sits untouched on the table and nobody is standing at
      it. A short link for a laptop that would rather type is a later addition. */
   wireTabs();
-  $('#open-scan').addEventListener('click', () => {
-    window.open(scanUrl(), '_blank', 'noopener');
-  });
   /* Done on the summary ends the session for real: back to the start screen, folder untouched. */
   $('#summary-close').addEventListener('click', finishSummary);
   /* Escape on the summary is the same answer as Done: the session is over either way, and
@@ -493,6 +490,23 @@ function scanUrl() {
   const u = new URL('scan.html', location.href);
   if (code) u.searchParams.set('host', code);
   return u.toString();
+}
+
+/** The printable join sheet: the same code the QR carries, on one letter page. */
+function joinUrl() {
+  const u = new URL('join.html', location.href);
+  if (code) u.searchParams.set('host', code);
+  u.searchParams.set('print', '1');
+  if (archive.collection && archive.collection.title) u.searchParams.set('title', archive.collection.title);
+  return u.toString();
+}
+
+/** Keep the join card's two links pointing at this session, whichever way it was resumed. */
+function paintJoinLinks() {
+  const scan = $('#open-scan');
+  if (scan) scan.href = scanUrl();
+  const sheet = $('#print-join');
+  if (sheet) sheet.href = joinUrl();
 }
 
 /* ------------------------------------------------------------------ *
@@ -798,6 +812,7 @@ async function startSession(opts = {}) {
   $('#code-pill-text').textContent = code;
   $('#join-code').textContent = code;
   renderQr(scanUrl());
+  paintJoinLinks();
 
   paintStats();
   paintGallery();

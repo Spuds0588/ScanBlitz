@@ -103,6 +103,27 @@
   .dock__meta strong { color: var(--ink); font-family: var(--mono); font-size: 0.92rem; }
   .dock__row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
 
+  /* Camera choice, drawn only when the machine has more than one video input. */
+  .dock__cam { display: grid; gap: 8px; }
+  .cams { display: grid; gap: 8px; }
+  .cams .btn { justify-content: flex-start; text-align: left; font-weight: 600; }
+
+  /* ---------- laptop: a document camera, not a hand-held phone ----------
+     On a wide screen the preview takes the left half, big enough to check a page on a stand,
+     and the controls move to a column beside it. The video is letterboxed (`contain`) rather
+     than cropped, because a camera looking down at a sheet must show the whole frame. */
+  @media (min-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: 1fr; }
+    .stage { border-right: 1px solid var(--line); }
+    #cam { object-fit: contain; }
+    .dock {
+      border-top: 0; border-left: 1px solid var(--line);
+      align-content: start; overflow: auto;
+      padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+    .hint { left: 24px; right: 24px; bottom: 24px; font-size: 1.1rem; }
+  }
+
   /* ---------- start screen ---------- */
   .start {
     position: fixed; inset: 0; z-index: 50;
@@ -191,6 +212,11 @@
   </div>
 
   <div class="dock">
+    <div class="dock__cam" id="cam-bar" hidden>
+      <span class="label" id="cam-label">Camera</span>
+      <div class="cams" id="cam-picker" role="group" aria-labelledby="cam-label"></div>
+    </div>
+
     <div class="dock__meta">
       <span>Document</span>
       <strong id="doc-id">—</strong>

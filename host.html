@@ -111,6 +111,12 @@
   }
   #qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: var(--radius-sm); border: 1px solid var(--line); }
   #qr-box svg { width: min(340px, 34vw); height: auto; max-height: 40vh; }
+  /* Two things a person may want from the join card, neither of which may navigate this tab:
+     a scanner on this laptop, and a sheet for the table. They are links, not window.open calls,
+     so they can be middle-clicked, copied, and are never popup-blocked. */
+  .join__acts { display: grid; gap: 8px; margin-top: 16px; }
+  .join__acts .btn { width: 100%; }
+  .join__acts .small { margin: 2px 0 0; }
   @media (max-width: 700px) {
     .join__grid { grid-template-columns: 1fr; justify-items: center; text-align: center; }
     #qr-box svg { width: min(320px, 74vw); max-height: none; }
@@ -363,7 +369,11 @@
               <p class="eyebrow">Join this session</p>
               <div class="join__code" id="join-code">——————</div>
               <p class="small muted" style="margin-top:2px">Point a phone camera at the code.</p>
-              <button class="btn btn--quiet" id="open-scan" type="button" style="margin-top:16px">Open the scanner on this laptop</button>
+              <div class="join__acts">
+                <a class="btn btn--quiet" id="print-join" href="join.html" target="_blank" rel="noopener">Print join info</a>
+                <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Open a scanner on this laptop</a>
+                <p class="small dimmer">Both open in a new tab. This screen keeps running.</p>
+              </div>
             </div>
             <div id="qr-box" aria-hidden="true"></div>
           </div>

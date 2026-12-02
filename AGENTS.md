@@ -794,3 +794,41 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   tap, manual graphic. Skip → nothing written, page still queued. **Not exercised:** a real
   phone, a real network drop mid-page (the outbox and `lateVerdicts` were only driven by stubs),
   and iOS Safari.
+
+---
+
+## 16. Scanning on the laptop, and the sheet for the table
+
+The primary use case is a room of phone cameras with the host laptop doing the reading. A laptop
+with a camera can also be a scanner — an organizer with a document camera, or a second pass over a
+stack nobody photographed — and it has to be able to do that **without disturbing the dashboard**.
+
+- **Nothing on the host navigates the host.** `Open a scanner on this laptop` and `Print join
+  info` on the join card are `<a target="_blank" rel="noopener">` links (not `window.open`), so
+  they can be middle-clicked and are never popup-blocked, and the dashboard — the code, the QR,
+  the live counts, the OCR pump, the running session — keeps going in the tab it was in. Do not
+  "improve" either of them into a same-tab navigation, and do not put them behind a confirm: they
+  are additive.
+- **The join sheet is a page of paper, not a web page.** `join.html` is one letter sheet
+  (`@page { size: letter; margin: 0 }`, `.sheet` exactly 8.5 × 11 in), a 4.3 in QR, the code at
+  62 pt and three steps — for the case where the host laptop is busy scanning or checking pages
+  and cannot be turned round to face the room. It reads its code from `?host=`, prints itself
+  once when opened with `?print=1`, and always prints from its own button. A dead QR (CDN blocked)
+  falls back to the printed URL plus the code in words, so a laminated sheet still works. Anything
+  added to it must still fit one page — measure the blocks, do not eyeball them.
+- **`scan.html` is two layouts, and the laptop one is not a bigger phone.** At ≥900 px with a
+  fine pointer the preview takes the left half, the controls move to a 380 px column, the video
+  becomes `object-fit: contain` (a camera on a stand must show the whole sheet, not a crop), and
+  the start-screen steps talk about aiming a camera instead of propping a phone. `isLaptop()` —
+  width plus `(hover: hover) and (pointer: fine)` — decides, never a user-agent string.
+- **A laptop can have two cameras, and the second one is the point.** When `enumerateDevices()`
+  lists more than one `videoinput` and `isLaptop()` is true, the dock shows one button per camera
+  with `aria-pressed` on the open one, and the choice is remembered in `localStorage['sb-camera']`
+  and restored on the next start. Switching swaps `srcObject`, stops the old tracks and rebuilds
+  the `Gate`: a new camera must not be compared with the last camera's frame.
+- **A scanner is not a camera, and the web cannot drive one.** No browser reaches a flatbed or an
+  ADF: WebUSB/WebHID can *see* a device but cannot run TWAIN, WIA or SANE, every vendor ships its
+  own protocol, and a PDF would have to be rasterised in the page anyway. Batch import of scanner
+  output (images or PDFs, into the same `docId`/`seq`/OCR/caption/audit pumps) is a phase in
+  `TODO.md`, deliberately after the phone pipeline. The app says so by not offering a button that
+  cannot work.

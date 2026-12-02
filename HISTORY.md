@@ -5,6 +5,48 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirteenth round) — the laptop scans in its own tab, and the sheet for the table
+
+- **Reported:** the join card's button ("Open the scanner on this laptop") is not supported that
+  way — the host dashboard must not be interrupted. Plus: a printable join sheet for a table or a
+  wall, and a UI that makes sense when the *laptop* is the scanner (external camera, not a phone),
+  and a question about scanner hookups.
+- **Both join-card actions are now links, opening in their own tab.** `Open a scanner on this
+  laptop` → `scan.html?host=CODE`, `Print join info` → `join.html?host=CODE&print=1`, both
+  `target="_blank" rel="noopener"`, both painted with the session's own code in `paintJoinLinks()`
+  (so a resumed session points at the same place), with one line under them: "Both open in a new
+  tab. This screen keeps running." The `window.open` click handler is gone — an anchor can be
+  middle-clicked, copied and is never popup-blocked.
+- **`join.html` is a letter sheet.** 8.5 × 11 in exactly (816 × 1056 px at 96 dpi measured),
+  `@page { size: letter; margin: 0 }`, a 4.3 in QR (real SVG, 334-unit viewBox), the code at 62 pt,
+  three steps at 15 pt with amber numerals, and the fallback "open scan.html and type the code"
+  in words. `?print=1` prints it once; the button always prints; `print-color-adjust: exact` keeps
+  the amber and green on paper; a blocked QR CDN leaves words instead of an empty box. Measured on
+  one page: header 233 px, QR 429–841, steps to 657, footer 1029–1107, sheet bottom 1161 — 54 px of
+  slack, so nothing spills onto a second page.
+- **`scan.html` has a laptop layout.** At ≥900 px with a fine pointer: `grid-template-columns:
+  minmax(0,1fr) 380px` (measured 900 / 380 at 1280 × 800), `#cam { object-fit: contain }` so a
+  camera on a stand shows the whole sheet, controls in the right column, and the start-screen steps
+  rewritten ("Aim the camera at the page. A document camera on a stand gives the sharpest pages.")
+  instead of "prop the phone so it looks down".
+- **A camera picker, because a laptop has two cameras.** With more than one `videoinput` the dock
+  shows one 56 px button per camera with `aria-pressed` on the open one; the choice goes to
+  `localStorage['sb-camera']` and is restored on the next start. Switching swaps `srcObject`, stops
+  the old tracks and rebuilds the `Gate` (a new camera must not be compared with the last frame).
+  Measured with two synthetic canvas streams: start opened `facingMode: environment`, the picker
+  listed both cameras, tapping *USB Document Camera* called `getUserMedia({deviceId:{exact:'doc'}})`,
+  the video element moved to that stream, the old track went `ended`, the new one stayed `live`,
+  `S.cameraId` became `doc`, the button's `aria-pressed` followed, and `sb-camera` was written.
+  One fix came out of it: `switchCamera` was trusting `getSettings().deviceId`, which can come back
+  hashed and never matches the picker — it now stores the id that was asked for.
+- **"Is there a web hookup for scanners?" No.** WebUSB/WebHID can see a device but cannot run
+  TWAIN, WIA or SANE; vendors ship their own protocols; and a PDF has to be rasterised in-page
+  anyway. Batch import of scanner output is written into `TODO.md` as Phase 4, and nothing in the
+  UI pretends it exists.
+- **Not driven:** a real USB document camera, a real print on paper, the print dialog itself (the
+  button's call was stubbed), and the initial highlight of the open camera when the browser reports
+  a device id the picker does not list (canvas tracks do that; real cameras do not).
+
 ## 2026-12-02 (twelfth round) — ending a session takes two answers when volunteers are connected
 
 - **Asked for:** "require a double confirm if volunteers are still connected before finishing a

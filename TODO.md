@@ -269,6 +269,29 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] A genuine Wi-Fi drop mid-page: the outbox and the host's `lateVerdicts` are only stub-tested
 - [ ] Should a phone checker be able to see the page *after* the host clears it (an undo)? Not built
 
+## Scanning on a laptop and the printed join sheet  (2026-12-02)
+- [x] Join card: **Open a scanner on this laptop** and **Print join info** — both `target="_blank"`
+      links, so the dashboard is never navigated and never interrupted
+- [x] `join.html`: one letter page (8.5 × 11 in, `@page` with no margin), 4.3 in QR, 62 pt code,
+      three steps, prints itself when opened with `?print=1`, falls back to words if the QR cannot draw
+- [x] `scan.html` laptop layout at ≥900 px: preview on the left (`object-fit: contain`), controls in
+      a 380 px column, start-screen steps rewritten for a camera on a stand
+- [x] Camera picker when `enumerateDevices()` lists more than one video input; the choice is kept in
+      `localStorage['sb-camera']` and restored on the next start
+- [ ] A real USB document camera, a real laptop camera switch and a real print on paper: driven with a
+      synthetic canvas stream and a stubbed `window.print` (2026-12-02)
+- [ ] The initial highlight of the open camera relies on `getSettings().deviceId` matching
+      `enumerateDevices()` — true in Chromium, not provable with a canvas stream
+
+## Phase 4 — Scanner and PDF batch import  (not scheduled, 2026-12-02)
+- [ ] Pick a folder of images (or one PDF) exported by the scanner's own software and write them into
+      the same archive, `docId`/`seq` minted host-side, then let the existing OCR → caption → audit
+      pumps pick them up. One page per record, `sha` of the received bytes, `originalPath` kept
+- [ ] Rasterise PDFs in the page (pdf.js, one canvas per page) — this is the reason batch import is a
+      phase and not a button; a 60-page PDF must not become 60 full-resolution bitmaps in memory
+- [ ] There is no web API that drives a scanner: WebUSB/WebHID see a device but cannot run TWAIN/WIA/
+      SANE, and each vendor ships its own protocol. Paper goes through the scanner's own software first
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real
