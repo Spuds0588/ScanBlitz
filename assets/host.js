@@ -262,7 +262,9 @@ function wireSetup() {
   });
 
   $('#end-session').addEventListener('click', endSession);
-  $('#copy-link').addEventListener('click', () => copyJoinLink());
+  /* No copy-link button: the laptop sits untouched on the table and nobody is standing at
+     it. A short link for a laptop that would rather type is a later addition. */
+  wireTabs();
   $('#open-scan').addEventListener('click', () => {
     window.open(scanUrl(), '_blank', 'noopener');
   });
@@ -443,16 +445,6 @@ function wireCast() {
   });
 }
 
-async function copyJoinLink() {
-  const u = scanUrl();
-  try {
-    await navigator.clipboard.writeText(u);
-    toast('Link copied');
-  } catch {
-    toast(u, 6000);
-  }
-}
-
 function renderQr(url) {
   const box = $('#qr-box');
   box.textContent = '';
@@ -469,6 +461,35 @@ function renderQr(url) {
   } catch (e) {
     log.warn('qr render failed', e);
   }
+}
+
+/**
+ * The live dashboard's two views. The page images used to sit on the live screen and were
+ * the first thing to fill it; they live behind their own tab now, so the join code and the
+ * rankings stay the whole story of the screen a table of volunteers is looking at.
+ */
+function wireTabs() {
+  const tabs = [...document.querySelectorAll('#live [role="tab"]')];
+  if (!tabs.length) return;
+  const select = (tab) => {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute('aria-selected', on ? 'true' : 'false');
+      other.tabIndex = on ? 0 : -1;
+      const pane = document.getElementById(other.getAttribute('aria-controls'));
+      if (pane) pane.hidden = !on;
+    }
+    tab.focus({ preventScroll: true });
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      select(next);
+    });
+  });
 }
 
 async function startSession(opts = {}) {
@@ -510,7 +531,6 @@ async function startSession(opts = {}) {
   pill.hidden = false;
   $('#code-pill-text').textContent = code;
   $('#join-code').textContent = code;
-  $('#join-url').textContent = scanUrl();
   renderQr(scanUrl());
 
   paintStats();
@@ -1719,6 +1739,8 @@ function citationCount() {
 }
 
 function paintStats() {
+  const badge = $('#tab-pages-count');
+  if (badge) badge.textContent = archive.pages.length;
   if ($('#stat-pages')) {
     $('#stat-pages').textContent = archive.pages.length;
     $('#stat-docs').textContent = docCount();

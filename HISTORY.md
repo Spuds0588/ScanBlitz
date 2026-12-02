@@ -5,6 +5,29 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (fifth round) — the host dashboard, rebuilt to be read from across a table
+
+- **The live view is now a dashboard, not a feed.** Join code at 44–58 px with the QR beside it
+  at 340 px (was 208), the four counts as individual cards, and **Rankings pinned to the top
+  right**. Measured at 1280×800: everything — join card, four stat cards, session card and
+  rankings — sits above the fold, which the first arrangement did not (the stats began at y 823
+  on an 800 px screen).
+- **No Copy-link button and no long URL.** Nobody is standing at the host laptop. `copyJoinLink`
+  is gone with its button; a short link for laptops joining by hand is still the later item.
+- **The page images moved behind a `Pages` tab.** The live view had been one column of
+  thumbnails that filled first; the same `#gallery` element lives in the tab now, with the page
+  count in the tab label. Tabs are `role="tab"` with arrow-key support, and narrow windows
+  order them join → rankings → counts → session.
+- **The page cue is much louder** (`assets/sound.js`): peaks 0.46 / 0.40 with a bright tail
+  instead of 0.15 / 0.13, because it is the only signal that a page is safely on disk and it
+  plays on a phone lying on a table. The document cue was raised with it.
+- Checked in the preview browser at 1280×800 and 820×1000: no console errors, tab switching
+  swaps the panes, and the QR renders from the real `qrcode-generator` CDN library.
+- **Not checked:** a live session with real phones (the dashboard was inspected with `#live`
+  forced visible), and the louder cue was not listened to.
+
+---
+
 ## 2026-12-02 (fourth round) — a second testbed pass: 45/48, the cut keeps a margin, and a write bug
 
 - **Classification measured on 48 labelled pages: 45/48 = 93.8%**, controls 3/3 (map, line

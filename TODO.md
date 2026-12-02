@@ -224,6 +224,13 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).
 - [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.
 
+## Host dashboard  (2026-12-02)
+- [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button
+- [x] Rankings pinned to the top right; the four counts as individual cards
+- [x] Page images out of the live view, behind a `Pages` tab with a live count
+- [ ] A short join link for a laptop that would rather type than scan
+- [ ] Listen to the raised page cue on a real phone at room volume, and check it is not harsh
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real

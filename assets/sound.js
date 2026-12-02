@@ -39,7 +39,8 @@ export function unlockAudio() {
   return ctx;
 }
 
-/** Play one note. gain is small on purpose: this plays next to people's faces. */
+/** Play one note. Kept short and clean, not quiet: the page cue is the one sound a room of
+    volunteers acts on, and the owner asked for it to carry across a table. */
 function note(freq, at, dur, peak = 0.16, type = 'sine') {
   if (!ctx) return;
   const osc = ctx.createOscillator();
@@ -66,20 +67,23 @@ function play(seq, type = 'sine') {
   for (const [freq, offset, dur, peak] of seq) note(freq, t0 + offset, dur, peak, type);
 }
 
-/** Accepted page — "turn the page or bring the next document." */
+/** Accepted page — "turn the page or bring the next document." The loudest cue in the app:
+    it plays on a phone lying on a table, sometimes a room away from the person who set it up,
+    and it is the only signal that the page is safely on disk. */
 export function cuePage() {
   play([
-    [880.0, 0.0, 0.09, 0.15],
-    [1174.7, 0.075, 0.13, 0.13],
+    [880.0, 0.0, 0.13, 0.46],
+    [1174.7, 0.095, 0.19, 0.40],
+    [1760.0, 0.25, 0.10, 0.16],
   ]);
 }
 
 /** New document minted — a slightly longer, brighter shape so it is distinguishable. */
 export function cueDoc() {
   play([
-    [659.3, 0.0, 0.085, 0.13],
-    [880.0, 0.075, 0.085, 0.13],
-    [1318.5, 0.15, 0.13, 0.12],
+    [659.3, 0.0, 0.11, 0.34],
+    [880.0, 0.085, 0.11, 0.34],
+    [1318.5, 0.17, 0.16, 0.30],
   ]);
 }
 

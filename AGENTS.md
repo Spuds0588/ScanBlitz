@@ -297,6 +297,15 @@ cost a page, a reading job, or a phone's place in the session.
   that is genuinely resuming is a session start and may.
 - **The phone is always the dialler; the host only listens.** That is what makes a host
   restart recoverable, and nothing on the host may ever dial a phone.
+- **The host screen is for a room, not for a person at the keyboard.** Nobody stands at the
+  host laptop: it sits on a table and volunteers read it from a pace away. So the live view is
+  the join code and QR large enough to scan from there, the counts as separate cards, and the
+  **rankings held to the top right** where they are the second thing anyone looks for. There is
+  no Copy-link button and no long URL on the screen — a short link for laptops that would
+  rather type one is a later addition. The page images are **not** on the live view at all;
+  they live behind their own **Pages** tab (the same `#gallery` element, so nothing in the
+  archive code had to move), and the tab carries the page count. Adding a view means adding a
+  tab, not another column on the dashboard.
 - **A big screen is a snapshot, not a second connection.** Cast opens `cast.html`; the host
   posts a small snapshot (`castSnapshot`: code, counts, leaderboard, last six pages as ids,
   never images) over a same-origin `BroadcastChannel` once a second while that window is open.
