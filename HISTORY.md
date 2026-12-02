@@ -5,6 +5,30 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (evening) — the pipelines, run over every photograph
+
+Ran material, OCR, faces and captions over all 194 bed pages in headed Chrome 158. Report:
+`testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`. The short version: the
+pixel classifier does not survive a photograph. **193 of 194 pages read `graphic`** — ink ≥ 34%
+on 114, colour ≥ 18% on 72, spread 1.00 and rowGap 0.00 everywhere — because the ink test
+compares against an absolute luminance 190 while a photo is darker and fills the frame. So
+`refineMaterial` never reached its word test, and every page would be queued for a caption.
+
+OCR is bimodal: a flat photograph of print reads at conf 82–84 with real word errors, an
+angled or shadowed page reads as noise at conf 24–29 (median 26). Word counts are inflated by
+that noise — one page logged 1,153 "words" of line fragments — so the word threshold behind
+`photoLike`, `needsCitation` and dedupe is the weak link, not the confidence number. Cost:
+16.4 s median per page, 26.7 s on dense newsprint, 59 minutes for the bed.
+
+Captions on 13 sampled pages: 4 invented content ("titled The Great Gatsby", "a headline that
+says 2"), 3 useless ("This page is about a book."), 6 vague but plausible. Faces never had a
+chance — 5 pages passed the gate, 0 faces, since the bed holds documents, not people.
+
+Next person: measure ink against the page's own paper level, decide the material again after
+OCR instead of before, and gate on `ocrConf` before trusting `words`.
+
+---
+
 ## 2026-12-02 (later still) — a photographed-document test bed
 
 Tuning needs real photographs, not drawn fixtures, so `testbed/` now holds **194 photos of

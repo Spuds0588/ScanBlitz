@@ -184,6 +184,10 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    rebuilds it. Read those files through the real modules before changing a threshold in
    `classifyPage`, `refineMaterial`, `photoLike` or the caption prompt — a drawn fixture
    cannot show a colour cast, a hand on the page or a curved binding.
+   First run over the whole bed (**2026-12-02**): 193 of 194 pages read `graphic`, OCR
+   confidence median 26, 4 of 13 sampled captions invented content — `testbed/report.md`
+   says which thresholds miss and why. The 61-words-at-confidence-95 carbon copy below was a
+   drawn fixture; it does not predict a photograph.
 
 ---
 
@@ -453,7 +457,11 @@ white page with lines of type — so the failures to avoid are all downstream.
   failed classification) keeps the verdict it recorded instead of being forced by a default —
   a default would file a map with 40 street names as `text`; the row gap still answers when
   it can. Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445,
-  thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922.
+  thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922. **Measured on 194 camera
+  photographs (2026-12-02, `testbed/report.md`): 193 read `graphic`, spread 1.00 and rowGap
+  0.00 on every page, median ink 0.55–1.00** — the fixture numbers are flat scans, and the
+  ink test's fixed luminance counts a photo's dimmer paper as ink. `graphic` short-circuits
+  before the word test, so `refineMaterial` changed nothing on any photographed page.
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of

@@ -190,6 +190,17 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Two hosts open at once (accidental second tab): decide whether to adopt the existing
       peer or refuse the second tab, instead of silently minting a new code
 
+## Test bed run — what the 194 photographs broke (2026-12-02)
+
+Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
+
+- [ ] **`classifyPage` on photographs.** 193 of 194 pages read `graphic` (ink ≥ 0.34 on 114, colour ≥ 0.18 on 72, spread 1.00, rowGap 0.00). Measure ink against the page's own paper level instead of an absolute luminance 190 and ignore the frame around the sheet; a photographed typed page must read `text`.
+- [ ] **`refineMaterial` never runs on photographs.** The `graphic` verdict short-circuits before the word test. Decide the material again after OCR (words + `ocrConf`) rather than before.
+- [ ] **OCR pre-processing.** No greyscale, binarisation or deskew: a 35°-angled page returns noise at conf 24–29 while flat print reads at 82–84. Add it and re-measure accuracy and time on the same 194 pages (now 16.4 s median, 26.7 s on newsprint, 59 min total).
+- [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
+- [ ] **Caption gating.** Every `graphic` page is queued, so this bed would caption all 194 (~70 min) where OCR already reads. Caption only pages with low OCR confidence, and tighten the prompt: 4 of 13 sampled captions invented content.
+- [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real

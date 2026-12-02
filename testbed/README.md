@@ -6,7 +6,9 @@ edge, JPEG q0.86). Every image is a
 **photograph** of a sheet, not a scanner output — that is the point. The pages the
 volunteers shoot sit on tables under bad light, at an angle, sometimes held in a hand.
 
-`images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record. Run the
+`images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
+The first full run over the bed, with per-page numbers and what missed, is
+`report.md`; the raw rows behind it are `results-2026-12-02.json`. Run the
 fetcher to rebuild the folder:
 
 ```bash
