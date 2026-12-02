@@ -5,7 +5,7 @@
 import {
   Logger, wireDrawer, initThemeButton, copyLogs, openPeer, randomCode, BufferSink,
   uid, fmtBytes, escapeHtml, toast, sleep, allLogs, applyStoredTheme, sendBuffer,
-  isControlFrame, wireShortcuts,
+  isControlFrame, wireShortcuts, shortLinkBase,
 } from './core.js';
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
@@ -552,8 +552,8 @@ function paintReviewLink() {
  * so it is the shortest thing this hosting can offer without a server.
  */
 function shortJoinLink() {
-  const base = `${location.host}${new URL('.', location.href).pathname}`;
-  return { base: base.replace(/\/$/, '/'), code: code || '' };
+  const base = shortLinkBase() || `${location.host}${new URL('.', location.href).pathname}`;
+  return { base, code: code || '' };
 }
 
 function paintJoinLink() {

@@ -13,6 +13,20 @@ export const MAX_BUFFERED = 262144;  // 256 KB backpressure ceiling
 
 export const STUN_ONLY = [{ urls: 'stun:stun.l.google.com:19302' }];
 
+/* The organizer's short link: bit.ly/scanningparty → https://spuds0588.github.io/ScanBlitz/ .
+   It is displayed only on the deployed origin, because a typed short link always resolves to the
+   live site — on localhost it would send a tester to the live site carrying a local party's code.
+   `?short=1` forces it, which is how the sign is checked without a deploy. A short link plus
+   `#CODE` works because a redirect without its own fragment inherits the original one (AGENTS §11). */
+export const SHORT_LINK = 'bit.ly/scanningparty';
+
+/** `bit.ly/scanningparty/` when a typed link makes sense here, otherwise null. */
+export function shortLinkBase() {
+  const forced = new URL(location.href).searchParams.get('short') === '1';
+  if (forced || /(^|\.)github\.io$/.test(location.hostname)) return `${SHORT_LINK}/`;
+  return null;
+}
+
 /* ------------------------------------------------------------------ *
  * ids
  * ------------------------------------------------------------------ */

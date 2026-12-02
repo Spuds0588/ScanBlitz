@@ -238,6 +238,11 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
 - **Cap browser flags:** `--disable-dev-shm-usage --disable-extensions --no-first-run
   --no-default-browser-check --disable-background-networking`. Skip WebGL unless the test
   needs it (`--disable-gpu` for anything that does not touch WebGPU).
+- **Serve previews with `Cache-Control: no-store`.** A bare `python3 -m http.server` sends no cache
+  headers, so Chrome applies heuristic freshness and will serve an edited ES module from cache —
+  diagnosed 2026-12-02 as `SyntaxError: The requested module './core.js' does not provide an export
+  named 'shortLinkBase'` on a page whose file on disk was correct. `testbed`-style helper or a
+  `no-store` handler on a spare port; do not spend an hour debugging code the browser never loaded.
 - **Don't download models during routine checks.** Tesseract/Transformers weights are
   50–400 MB. Verify the OCR *plumbing* with a stubbed engine; only pull real weights in a
   dedicated, deliberate run.
@@ -369,6 +374,12 @@ cost a page, a reading job, or a phone's place in the session.
   query. A destination of `scan.html?host=` cannot carry a code, and one that sets its own fragment
   breaks the chain. There is no per-party short link: minting one per code needs a shortener API and
   a key in a static page (§2.6), which is why it is one link plus the six characters.
+- **The short link is `bit.ly/scanningparty`** (owner, 2026-12-02: no custom domain for this project).
+  It 301s to `https://spuds0588.github.io/ScanBlitz/`, so `bit.ly/scanningparty/#CODE` lands on the
+  scanner. `SHORT_LINK` and `shortLinkBase()` live in `core.js`; the join card and the printed sheet
+  show the short form **only on the deployed origin**, because a typed short link always resolves to
+  the live site — on localhost it would send a tester to production carrying a local code.
+  **`?short=1` forces it**, which is how the production sign is checked without a deploy.
 - **The short link is a real address, not a caption.** `spuds0588.github.io/ScanBlitz/#7AVJV4`:
   `index.html` runs a tiny classic script in the head that turns a six-character hash into
   `scan.html?host=…` before anything paints (anchors such as `#faq` do not match the shape), so the

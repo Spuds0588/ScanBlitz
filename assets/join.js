@@ -7,7 +7,7 @@
    when it opens this page in a new tab. `?print=1` makes it print itself once; the button on the
    sheet always prints. Nothing here talks to the host, the camera, or the archive. */
 
-import { applyStoredTheme, toast } from './core.js';
+import { applyStoredTheme, toast, shortLinkBase } from './core.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URL(location.href).searchParams;
@@ -21,8 +21,14 @@ function scanUrl() {
   return u.toString();
 }
 
-/** What a person types if they have no camera: the plain page, and the code is printed above. */
+/**
+ * What a person types if they have no camera. The organizer's short link carries the code in its
+ * fragment (`bit.ly/scanningparty/#ABCDEF`), which survives the redirect and lands on the scanner;
+ * off the deployed site the long address is shown instead, because the short link is production.
+ */
 function plainUrl() {
+  const short = shortLinkBase();
+  if (short) return code ? `${short}#${code}` : short;
   return new URL('scan.html', location.href).href;
 }
 

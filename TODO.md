@@ -388,10 +388,9 @@ Google Books, postcards, prints.
 - [x] **The link is the job** (2026-12-02): no role switch anywhere — the scanner cannot become a
       checker and the checking page cannot become a scanner. Organizers hand out `check.html?host=`
       (link, copy button, QR) from the Review dialog.
-- [ ] **Short link in production** — waiting on the owner's URL. It must resolve to
-      `https://spuds0588.github.io/ScanBlitz/` (root, trailing slash) so `<short>/#CODE` survives the
-      redirect; then it replaces the `host/path/#CODE` line on the join card and goes on the printed
-      sheet in `join.html`. Reasoning and the measured redirect in AGENTS §11.
+- [x] **Short link in production** (2026-12-02): `bit.ly/scanningparty`, verified 301 to the site
+      root; shown as `bit.ly/scanningparty/#CODE` on the join card and the printed sheet, on the
+      deployed origin only (`?short=1` forces it locally). AGENTS §11 has the contract.
 - [x] **Dashboard: a sign, not a manual** (2026-12-02): join card cut to code + short link + QR,
       the four tools moved to a strip underneath, trend bars under Pages/Documents/Volunteers, and
       the explaining text moved to `how.html` (linked from the dashboard and the landing footer).

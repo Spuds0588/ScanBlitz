@@ -5,6 +5,25 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-second round) — the short link is real
+
+- **Given:** `bit.ly/scanningparty`, because there is no custom domain for this project.
+- **Checked the redirect rather than trusting it:** `curl -I https://bit.ly/scanningparty` → `301`,
+  `location: https://spuds0588.github.io/ScanBlitz/` — the site root, no fragment of its own, so the
+  `#CODE` inherited from the typed link survives and the landing page turns it into the scanner.
+- **`core.js` owns it:** `SHORT_LINK = 'bit.ly/scanningparty'` and `shortLinkBase()`, which answers the
+  short form **only on the deployed origin** (plus `?short=1` for checking the sign locally). Locally
+  the join card keeps showing `host/path/#CODE`, because a typed short link always resolves to the
+  live site and a local code would look for a party that is not there.
+- **Where it shows:** the join card (`bit.ly/scanningparty/#KFVAKG`, measured headed) and the printed
+  sheet's footer, now worded “No camera? Type … into your browser.” — the fragment carries the code,
+  so nobody types six characters twice. The QR still points straight at `scan.html?host=…`, which is
+  one hop fewer than the redirect.
+- **Debugging note that cost real time:** the preview server was serving a cached `core.js`, so the
+  host page threw `SyntaxError: … does not provide an export named 'shortLinkBase'` while the file on
+  disk was correct. A `no-store` handler on 127.0.0.1:8126 replaced `python3 -m http.server` for the
+  preview, and the lesson is in AGENTS §8.
+
 ## 2026-12-02 (thirty-first round) — the link is the job
 
 - **Asked:** organizers may not want volunteers doing metadata tagging or reviewing, so limit each
