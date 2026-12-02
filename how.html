@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — How it works</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
+<meta name="description" content="What each ScanBlitz page does, where your pages end up, and what the host laptop does with them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* The explanation page. Every paragraph that used to sit on a button card lives here instead,
+     in the order somebody would ask the questions: what do I do, where do the pages go, what is
+     the laptop doing. One column, 60-70 characters a line, nothing to click except the way back. */
+  .how { width: min(720px, 100%); }
+  .how h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0; }
+  .how h2 { font-size: 1.05rem; margin: 0 0 6px; }
+  .how p, .how li { font-size: 0.95rem; line-height: 1.55; color: var(--ink-2); }
+  .how p + p { margin-top: 10px; }
+  .how ul { margin: 6px 0 0; padding-left: 1.15em; display: grid; gap: 6px; }
+  .how .card { padding: 18px 20px; }
+  .how__back { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .how__back .btn { min-height: var(--tap); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__mark" aria-hidden="true">SB</span>
+    <a href="./">ScanBlitz</a>
+  </div>
+  <span class="grow"></span>
+  <button class="btn btn--icon theme-toggle" id="theme-btn" type="button" aria-label="Colour scheme: automatic">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor" stroke="none"/></svg>
+  </button>
+</header>
+
+<main class="wrap">
+  <div class="how stack-l">
+    <div>
+      <p class="eyebrow">How it works</p>
+      <h1>Three jobs, one per page</h1>
+      <p class="small muted" style="margin-top:8px">
+        Nobody has to understand any of this to use it. The pages ask one question each and the
+        rest is on this page for whoever wants it.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>The host laptop</h2>
+      <p>
+        One desktop or laptop runs the session. It shows a six-character code and a QR square;
+        both point phones at the same session. Every page that arrives is written into the folder
+        you chose before the phone is told it arrived — if the write fails, the phone keeps the
+        page and tries again.
+      </p>
+      <p>
+        Nothing is stored anywhere else. There is no account, no upload, and no server of ours in
+        the middle: the phone and the laptop talk to each other directly.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>The phones</h2>
+      <p>
+        A phone opens the scanner, points at the code, and starts capturing. It photographs pages
+        it thinks are sharp and still, keeps each one on the phone until the laptop confirms it
+        landed, and shows the volunteer their own count. That is the whole job: hold the phone
+        still, turn the page.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Extra laptops</h2>
+      <p>
+        A second computer can lend itself to the party instead of scanning. It reads the text off
+        the pages — or describes a picture when there is no text to read — and sends back only the
+        result. The person lending never sees a document, a page, or a document number: their
+        screen shows a page count, a time, and a stop button.
+      </p>
+      <p>
+        Lending is busy work for a processor. It is worth saying out loud: don't lend a machine
+        that somebody is trying to use.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>What the host does with the pages</h2>
+      <ul>
+        <li>Cuts the photo down to the sheet, keeping the original frame beside it.</li>
+        <li>Reads the text with a recognition engine running inside the browser, and keeps a
+          confidence number with it.</li>
+        <li>Notices pictures, blank sheets and possible repeats, and asks a person rather than
+          deciding on its own.</li>
+        <li>Puts anything private in a review queue: a page is never published on the strength of
+          a machine's guess.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>What you end up with</h2>
+      <p>
+        The save folder holds the page images, an <code>archive.jsonl</code> record of every page,
+        a <code>viewer.html</code> that opens with no internet at all, and the exports: PDFs, a
+        Dublin Core CSV, and the JSONL itself. A backup folder gets copies as they arrive, so the
+        archive survives a dead laptop.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>What is not here</h2>
+      <p>
+        No accounts, no cloud, no analytics, no third-party relays. Photographs of people are
+        never identified — faces can be found and named by a person who knows the collection, and
+        that feature is off unless the host turns it on.
+      </p>
+    </div>
+
+    <div class="how__back">
+      <a class="btn btn--primary" href="host.html">Host a party</a>
+      <a class="btn btn--quiet" href="lend.html">Lend this computer</a>
+      <a class="btn btn--quiet" href="./">Back to the front page</a>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { applyStoredTheme, initThemeButton } from './assets/core.js';
+  applyStoredTheme();
+  initThemeButton(document.getElementById('theme-btn'));
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* file:// or blocked */ });
+  }
+</script>
+
+</body>
+</html>

@@ -352,6 +352,29 @@ cost a page, a reading job, or a phone's place in the session.
 - **`window.__SB.cast`** exposes the request, the attach, a manual post and the connection, so a
   headed run can check both branches with a stubbed `start()` and no cast hardware (done
   2026-12-02: fallback and connected paths both, 5 snapshots over the fake connection).
+- **The join card is a sign, not a control panel.** It carries three things: the six-character
+  code, the short link under it, and the QR. Every button that used to sit there — print the join
+  sheet, a scanner on this laptop, upload files, lend laptops — moved to a quiet `.tools` strip
+  under the dashboard. Measured at 877 px wide: code 66 px tall, QR 339 px square, **zero buttons
+  inside the card**, no horizontal overflow. The owner's words: the buttons were "getting in the way
+  of making the qr code and join code and short link as big and easy to read from far away as
+  possible". Anything added to that card competes with the code from across a table — add it to the
+  tools strip instead.
+- **The short link is a real address, not a caption.** `spuds0588.github.io/ScanBlitz/#7AVJV4`:
+  `index.html` runs a tiny classic script in the head that turns a six-character hash into
+  `scan.html?host=…` before anything paints (anchors such as `#faq` do not match the shape), so the
+  line under the code is something a person can type. It is built from `location.host` plus the
+  folder, never hard-coded, and follows §2.9.
+- **The trend strips are a shape, not a chart.** Under Pages, Documents and Volunteers: one bar per
+  15-second sample, 26 of them (about six minutes), in memory only, no axis, no hover, no canvas.
+  Each bar is the count at that sample scaled to the window's maximum with a 6% floor, so a party
+  that stops is a flat line at the top of the card and freshly arriving pages step it up. The number
+  above is the truth; the strip only answers "is it moving?". Reset when a session starts or ends.
+- **Explanations live on `how.html`, not on the buttons.** What the host does with a page, where the
+  files end up, why pages survive a dead laptop: all of it sits on one page linked at the bottom of
+  the dashboard and in the landing footer. The dashboard keeps instructions (what to do) and drops
+  the mechanism (how it works) — the reader's own state line was deleted outright, because the
+  progress bar, the retry button and the log already say what it said.
 - **The host has to look like it is working, because the owner could not tell.** Reported from
   production: "I didn't see the host laptop running the model or parsing any of the documents."
   The dashboard's health card is now **Reading pages** — a real progress bar, `N of M read` in

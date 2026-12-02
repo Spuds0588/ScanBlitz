@@ -106,17 +106,26 @@
   .join__grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; }
   .join__code {
     font-family: var(--mono);
-    font-size: clamp(2.6rem, 5.4vw, 3.4rem); font-weight: 700; letter-spacing: 0.12em;
-    margin: 6px 0 2px;
+    font-size: clamp(3rem, 7vw, 4.6rem); font-weight: 700; letter-spacing: 0.12em;
+    margin: 6px 0 2px; line-height: 1.05;
   }
   #qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: var(--radius-sm); border: 1px solid var(--line); }
-  #qr-box svg { width: min(340px, 34vw); height: auto; max-height: 40vh; }
+  #qr-box svg { width: min(420px, 38vw); height: auto; max-height: 48vh; }
+  /* The link under the code is the one a person types, so it reads at a glance and the code
+     part of it is the loud bit. Everything else that used to live on this card moved below. */
+  .join__link {
+    margin-top: 10px; font-size: clamp(1.05rem, 1.9vw, 1.3rem); line-height: 1.35;
+    color: var(--ink-3); overflow-wrap: anywhere;
+  }
+  .join__link b { color: var(--ink); font-weight: 700; }
   /* Two things a person may want from the join card, neither of which may navigate this tab:
      a scanner on this laptop, and a sheet for the table. They are links, not window.open calls,
      so they can be middle-clicked, copied, and are never popup-blocked. */
-  .join__acts { display: grid; gap: 8px; margin-top: 16px; }
-  .join__acts .btn { width: 100%; }
-  .join__acts .small { margin: 2px 0 0; }
+  /* The four things an organizer may want from the live screen, out of the join card and into a
+     quiet strip under the dashboard: nothing here is more important than the code. */
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tools .btn { min-height: var(--tap); }
+  .tools__note { width: 100%; margin: 2px 0 0; }
   @media (max-width: 700px) {
     .join__grid { grid-template-columns: 1fr; justify-items: center; text-align: center; }
     #qr-box svg { width: min(320px, 74vw); max-height: none; }
@@ -125,6 +134,11 @@
   .stat-card { display: grid; gap: 4px; padding: 16px 18px; }
   .stat-card__v { font-size: 2.4rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .stat-card__l { font-size: 0.78rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  /* A trend, not a chart: one bar per sample, oldest on the left. The number above is the truth;
+     this only answers "is it moving?". No canvas, no animation, nothing to hover. */
+  .spark { display: flex; align-items: flex-end; gap: 2px; height: 26px; margin-top: 10px; }
+  .spark i { flex: 1 1 0; background: var(--accent); opacity: 0.32; border-radius: 1px 1px 0 0; }
+  .spark i:last-child { opacity: 0.85; }
 
   .lb-row { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
   .lb-row:last-child { border-bottom: 0; }
@@ -301,7 +315,6 @@
           <div class="row row--between">
             <div>
               <h2>Save folder</h2>
-              <p class="small muted" style="margin-top:4px">Pages, <code>archive.jsonl</code> and a browser-free <code>viewer.html</code> are written here.</p>
             </div>
             <span class="pill" id="folder-status">Not selected</span>
           </div>
@@ -310,8 +323,7 @@
             <button class="btn btn--quiet" id="regrant-folder" type="button" hidden>Re-allow folder</button>
           </div>
           <p class="small" id="fs-warn" hidden style="color:var(--warn)">
-            This browser cannot write to a folder. Use Chrome or Edge on the desktop for the Host.
-            Captures would have nowhere to land.
+            This browser cannot write to a folder. Use Chrome or Edge on a desktop.
           </p>
         </div>
       </div>
@@ -330,13 +342,7 @@
       <div class="card">
         <div class="card__head">
           <h2>Destinations</h2>
-          <span class="small dimmer">copies, not the original</span>
         </div>
-        <p class="small muted" style="margin-bottom:12px">
-          Every page is written to the save folder first and copied here after. Each
-          destination keeps its own queue and its own retry, so a slow stick or an
-          unplugged drive cannot block a capture.
-        </p>
         <div id="dest-list" class="stack-s"></div>
         <div class="row" style="margin-top:12px">
           <button class="btn" id="pick-mirror" type="button">Choose backup folder…</button>
@@ -364,18 +370,11 @@
       <div class="dash">
 
         <div class="card join dash__join">
+          <p class="eyebrow">Join this session</p>
           <div class="join__grid">
             <div class="join__side">
-              <p class="eyebrow">Join this session</p>
               <div class="join__code" id="join-code">——————</div>
-              <p class="small muted" style="margin-top:2px">Point a phone camera at the code.</p>
-              <div class="join__acts">
-                <a class="btn btn--quiet" id="print-join" href="join.html" target="_blank" rel="noopener">Print join info</a>
-                <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Open a scanner on this laptop</a>
-                <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Upload scanned files…</a>
-                <button class="btn btn--quiet" id="open-lend" type="button">Lend laptops…</button>
-                <p class="small dimmer">The links open in a new tab. This screen keeps running.</p>
-              </div>
+              <div class="join__link mono" id="join-link"></div>
             </div>
             <div id="qr-box" aria-hidden="true"></div>
           </div>
@@ -387,9 +386,9 @@
         </div>
 
         <div class="dash__stats">
-          <div class="card stat-card"><span class="stat-card__v num" id="stat-pages">0</span><span class="stat-card__l">Pages</span></div>
-          <div class="card stat-card"><span class="stat-card__v num" id="stat-docs">0</span><span class="stat-card__l">Documents</span></div>
-          <div class="card stat-card"><span class="stat-card__v num" id="stat-vols">0</span><span class="stat-card__l">Volunteers</span></div>
+          <div class="card stat-card"><span class="stat-card__v num" id="stat-pages">0</span><span class="stat-card__l">Pages</span><div class="spark" id="spark-pages" aria-hidden="true"></div></div>
+          <div class="card stat-card"><span class="stat-card__v num" id="stat-docs">0</span><span class="stat-card__l">Documents</span><div class="spark" id="spark-docs" aria-hidden="true"></div></div>
+          <div class="card stat-card"><span class="stat-card__v num" id="stat-vols">0</span><span class="stat-card__l">Volunteers</span><div class="spark" id="spark-vols" aria-hidden="true"></div></div>
           <div class="card stat-card"><span class="stat-card__v num" id="stat-flagged">0</span><span class="stat-card__l">With private text</span></div>
         </div>
 
@@ -408,7 +407,6 @@
             </div>
             <p class="read-line" id="ocr-line"></p>
             <p class="read-line read-line--dim" id="read-now"></p>
-            <p class="read-line read-line--dim" id="read-engine"></p>
             <p class="read-line read-line--dim" id="faces-line" hidden></p>
             <div class="row" style="justify-content:space-between; align-items:center; margin-top:10px; gap:10px">
               <p class="read-line read-line--dim" id="audit-line" style="margin:0">Nothing to look at by hand</p>
@@ -420,6 +418,13 @@
           </div>
         </div>
 
+      </div>
+
+      <div class="tools">
+        <a class="btn btn--quiet" id="print-join" href="join.html" target="_blank" rel="noopener">Print join info</a>
+        <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Scanner on this laptop</a>
+        <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Upload files…</a>
+        <button class="btn btn--quiet" id="open-lend" type="button">Lend laptops…</button>
       </div>
     </div>
 
@@ -434,6 +439,10 @@
       </div>
     </div>
   </section>
+
+  <p class="small dimmer" style="margin-top:28px">
+    <a href="how.html">How ScanBlitz works →</a>
+  </p>
 
 </main>
 

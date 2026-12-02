@@ -5,6 +5,29 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirtieth round) — a sign for the table, not a manual
+
+- **Asked:** clear the buttons out of the join area so the QR, the code and a short link can be as
+  big as possible; add small trend bars to the Pages/Documents/Volunteers cards; and move the
+  explaining text off the UI onto a “how it works” page linked at the bottom.
+- **The join card now holds three things.** Code at `clamp(3rem, 7vw, 4.6rem)`, the short link under
+  it, and a QR square up to 420 px. Print join info, Scanner on this laptop, Upload files and Lend
+  laptops moved into a `.tools` strip under the dashboard. Measured at 877 px: code 66 px tall, QR
+  339 px square, **0 buttons inside the card**, no horizontal overflow. The card's two hint lines
+  ("Point a phone camera at the code", "The links open in a new tab") are gone with them.
+- **The short link works.** `spuds0588.github.io/ScanBlitz/#7AVJV4` — a six-character hash that
+  `index.html` turns into `scan.html?host=…` in the head, before paint. Verified headed: opening
+  `127.0.0.1:8124/#7AVJV4` landed on `scan.html?host=7AVJV4` and joined as Volunteer-01.
+- **Trend strips, six minutes wide.** One bar per 15 s sample under those three cards, in memory,
+  scaled to the window's max with a 6% floor; verified headed that the strip fills (2 bars after
+  17 s, flat 100% because nothing was arriving). Numbers unchanged — the bar count is the shape.
+- **`how.html` exists and the dashboard links to it.** Six short sections: the host, the phones,
+  extra laptops, what the host does with a page, what lands on disk, what is not here. What came off
+  the dashboard with it: the save-folder subtitle, the three-line destinations paragraph and its
+  "copies, not the original" chip, the fs-warning's second sentence, and the reader's state line
+  (#read-engine and `engineSentence()`, both deleted — the bar, the retry button and the log already
+  carried it). Footer link in the landing page too, and `sb-shell-v10` caches the new page.
+
 ## 2026-12-02 (twenty-ninth round) — the lending page is installable, and that is all it is
 
 - **Asked:** can `lend.html` be a PWA, and would installing get past throttling and sleep — adding

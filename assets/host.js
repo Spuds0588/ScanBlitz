@@ -526,8 +526,26 @@ function joinUrl() {
   return u.toString();
 }
 
+/**
+ * The short link, as a person would type it: host + folder + `#CODE`, no scheme, no `scan.html`.
+ * `index.html` turns that hash into the phone scanner (see the redirect at the top of its script),
+ * so it is the shortest thing this hosting can offer without a server.
+ */
+function shortJoinLink() {
+  const base = `${location.host}${new URL('.', location.href).pathname}`;
+  return { base: base.replace(/\/$/, '/'), code: code || '' };
+}
+
+function paintJoinLink() {
+  const el = $('#join-link');
+  if (!el) return;
+  const { base, code: c } = shortJoinLink();
+  el.innerHTML = c ? `${escapeHtml(base)}<b>#${escapeHtml(c)}</b>` : escapeHtml(base);
+}
+
 /** Keep the join card's two links pointing at this session, whichever way it was resumed. */
 function paintJoinLinks() {
+  paintJoinLink();
   const scan = $('#open-scan');
   if (scan) scan.href = scanUrl();
   const sheet = $('#print-join');
@@ -833,6 +851,7 @@ async function startSession(opts = {}) {
   sessionActive = true;
   /* The host laptop sits on a table for hours: its screen going to sleep is the party stopping. */
   hostWake.start();
+  trendStart();
   startedAt = resume && runState && runState.startedAt ? runState.startedAt : Date.now();
   runState = { code, startedAt, active: true, endedAt: null };
   await archive.saveRunState(runState);
@@ -1641,18 +1660,6 @@ function readEta(pending) {
   return `about ${Math.round(secs / 60)} min left`;
 }
 
-function engineSentence() {
-  if (!archive.collection.ocrEnabled) return 'Reader: off for this session (setup switch).';
-  if (ocrEngineState === 'loading') {
-    return readEngineProgress > 0 && readEngineProgress < 1
-      ? `Reader: downloading the engine… ${Math.round(readEngineProgress * 100)}%`
-      : 'Reader: loading the engine…';
-  }
-  if (ocrEngineState === 'ready') return 'Reader: ready on this laptop.';
-  if (ocrEngineState === 'error') return `Reader: failed to load${readEngineError ? ` — ${readEngineError}` : ''}.`;
-  return 'Reader: not started yet.';
-}
-
 function paintOcrLine() {
   const pill = $('#read-pill');
   if (!pill) return;
@@ -1701,9 +1708,6 @@ function paintOcrLine() {
       now.textContent = '';
     }
   }
-
-  const engine = $('#read-engine');
-  if (engine) engine.textContent = engineSentence();
 
   /* The dialog that hands out the public link is open on a laptop across the room while a queue
      runs; keep its count honest without asking anybody to close and reopen it. */
@@ -2397,7 +2401,60 @@ function paintStats() {
         $('#stat-flagged').textContent = flaggedCount();
     paintAuditLine();
     paintOcrLine();
+    if (sessionActive) trendSample();
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * trends under the counts — is it moving?
+ *
+ * One bar per sample (15 s, 26 of them: about six minutes), oldest on the left, so the strip
+ * answers "are pages still arriving?" from a pace away. Deliberately dumb: in memory only, no
+ * persistence, no axis, no hover, no canvas. The number above it is the truth; this is a trend.
+ * A party that stops looks like a flat line, which is exactly what the organizer needs to see.
+ * ------------------------------------------------------------------ */
+const TREND = { every: 15000, max: 26, last: 0, timer: null, series: { pages: [], docs: [], vols: [] } };
+
+function trendSample(force = false) {
+  const now = Date.now();
+  if (!force && now - TREND.last < TREND.every - 400) return;
+  TREND.last = now;
+  const now_ = {
+    pages: archive.pages.length,
+    docs: docCount(),
+    vols: new Set(archive.pages.map((p) => p.stationId)).size,
+  };
+  for (const k of ['pages', 'docs', 'vols']) {
+    TREND.series[k].push(now_[k]);
+    if (TREND.series[k].length > TREND.max) TREND.series[k].shift();
+  }
+  paintTrend();
+}
+
+function paintTrend() {
+  for (const k of ['pages', 'docs', 'vols']) {
+    const box = document.getElementById(`spark-${k}`);
+    if (!box) continue;
+    const vals = TREND.series[k];
+    const max = Math.max(1, ...vals);
+    /* 6% floor: one page in a window that ends at forty still has to be visible. */
+    box.innerHTML = vals
+      .map((n) => `<i style="height:${Math.max(6, Math.round((n / max) * 100))}%"></i>`)
+      .join('');
+  }
+}
+
+function trendStart() {
+  trendReset();
+  trendSample(true);
+  if (!TREND.timer) TREND.timer = setInterval(() => trendSample(), TREND.every);
+}
+
+function trendReset() {
+  for (const k of ['pages', 'docs', 'vols']) TREND.series[k] = [];
+  TREND.last = 0;
+  if (TREND.timer) { clearInterval(TREND.timer); TREND.timer = null; }
+  paintTrend();
 }
 
 function paintLeaderboard() {
@@ -2798,6 +2855,7 @@ async function endSession() {
 
   sessionActive = false;
   hostWake.stop();
+  trendReset();
   setUrlCode(null);
   if (runState) {
     runState = { ...runState, active: false, endedAt: new Date().toISOString() };
@@ -2935,10 +2993,12 @@ function finishSummary() {
   $('#end-session').hidden = true;
   $('#code-pill').hidden = true;
   $('#join-code').textContent = '——————';
+  paintJoinLink();
   stationsByPeer.clear();
   startedAt = 0;
   sessionActive = false;
   hostWake.stop();
+  trendReset();
 
   paintStats();
   paintGallery();

@@ -385,6 +385,10 @@ Google Books, postcards, prints.
       silent audio earns nothing from Chromium's exemptions, an audible-but-inaudible tone does.
       Verified on the accept path and over a hidden 7-minute tab; the OS-instruction footer is
       collapsed at the bottom of both lending pages.
+- [x] **Dashboard: a sign, not a manual** (2026-12-02): join card cut to code + short link + QR,
+      the four tools moved to a strip underneath, trend bars under Pages/Documents/Volunteers, and
+      the explaining text moved to `how.html` (linked from the dashboard and the landing footer).
+      Short link is `…/#CODE`, redirected by `index.html`.
 - [x] **`lend.html` installs as a PWA** (2026-12-02): manifest link + its own service-worker
       registration, `sb-shell-v9` knows the page and its modules, and the manifest carries *Lend this
       computer* / *Host a scanning party* shortcuts. Install gives no throttling or sleep exemption —
