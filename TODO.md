@@ -242,6 +242,16 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] A short join link for a laptop that would rather type than scan
 - [ ] Listen to the raised page cue on a real phone at room volume, and check it is not harsh
 
+## What the owner's four-page test run exposed  (2026-12-02, measured)
+- [ ] **The crop follows brightness, not the sheet.** On the four real pages the box kept 39–72% of the frame, one page now decides not to crop at all on a re-run, another is a full-width band of tabletop with the receipt at the bottom. Re-cut the same page and `classifyPage` flips graphic → text. Needs a real sheet test (a rectangular paper assumption, or the phone's own guidance) before trusting it
+- [ ] **A page too small in the frame is accepted silently.** The sheet filled 31–72%; the receipt's print was a few pixels tall and OCR lost 10 of 13 fields. Record the crop box's area share and warn ("move closer") on the phone, and show it in the review queue
+- [ ] **OCR says `done` on garbage.** 687 chars on a receipt, 157 "words" of tabletop on a blank note, at confidence 26–33. Gate text below a confidence floor (or mark it `ocrNoise`) so it does not reach search, the CSV or the viewer
+- [ ] **`needsCitation` counts punctuation as words** — `wordsOf` is a whitespace split, so a page with `—! \ \ \ %` is not flagged. Count real word tokens
+- [ ] **A failed frame write leaves a 0-byte `_orig.jpg`** and only logs. Delete the orphan and say so in the UI
+- [ ] **Face false positive** on a receipt at score 0.413. Consider a higher floor
+- [ ] **PDF pages come out at each image's pixel size** (532×1901 vs 1226×1901 pt), so one document's PDF has pages of different sizes
+- [ ] **Empty token sets compare as identical** in `strongSimilarity` (no numbers on two pages → 1.0), safe only because the 0.5 whole-text prefilter rejects them first
+
 ## Sessions, export and resume  (2026-12-02)
 - [x] Done on the host summary returns to the start screen (Escape too); Done on a phone leaves the session
 - [x] `Export` button in the host top bar, open during or after a session

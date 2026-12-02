@@ -5,6 +5,62 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 — the owner's four-page test run, evaluated
+
+The owner ran a session on four sheets from their table and left the folder at
+`/home/coreyb/Tests` (1 document, 4 pages, `Volunteer-01`, collection *test set 1*). What the
+run shows about the product, measured rather than guessed:
+
+- **What held.** Capture → disk → `archive.jsonl` → `viewer.html` → `pdf/Doc-0001.pdf` all
+  worked: four pages written, the manifest and `archive-data.js` agree, the viewer opens from
+  the folder with four images and the two captions, persons.json is written (no people), and the
+  PDF has 4 pages, one JPEG each. Every page was reviewed by hand and the archive records it
+  (`materialSource: manual`, `auditBy: the host`), so the queue reads `Nothing to look at by
+  hand · 4 checked`. Pointing today's host at this folder through the new resume card loaded all
+  four pages, the collection, the prefix and the read state, and opened a session — on a
+  read-only copy, so nothing on the owner's disk was touched.
+- **Every kept frame is 0 bytes.** All four `_orig.jpg` files are empty and each record has
+  `originalPath: ''`. Not a mystery: the pages were captured at 16:07–16:08 UTC and the missing
+  `await` on `createWritable()` was fixed at 10:11 CST (16:11 UTC), four minutes later
+  (`0e9ade1`). Run today against the browser's real file-handle API (OPFS), the same `addPage`
+  writes the frame at its full 81,017 bytes. Two residues worth fixing anyway: the failed write
+  leaves a 0-byte `_orig.jpg` behind, and only the log drawer says the frame was not kept.
+- **The crop is not following the paper.** Share of the frame kept: p1 39% wide × 79% high,
+  p2 72%, p3 47%, p4 55%. Re-running `findPageBox` on the stored pages today disagrees with all
+  three that it will decide on: p2 now says *do not crop at all*, p1 would take another 12%, and
+  p3's box is a 97%-wide horizontal band with the receipt at its bottom and tabletop above — the
+  box follows brightness, not the sheet. p1 is simultaneously loose (an 84%-dark table strip
+  across its top 60 px, a 62%-dark right edge) and aggressive (it discarded 69% of the frame),
+  and because the frame is empty there is no way to check what that cost. Classification rides
+  on the same box: `classifyPage` on the re-cut p1 flips from graphic to **text** (ink 0.51 →
+  0.26), so one slightly different crop changes what the page is.
+- **OCR reported success on four pages it could not read.** All four are `ocrStatus: done`.
+  The receipt — the only page with real text — kept 3 of 13 checkable fields (two of them
+  coincidence: "10/14" from "10/148 AM", "3448" from a barcode number) and lost the store name,
+  the address, every total, VISA and the authorisation code; 687 characters of garbage are
+  stored as the page's text, searchable and exported. The sticky note produced **157 words of
+  woodgrain** at confidence 26, the drawing 9 words at 27. This is the old TODO line about word
+  count not being a text test, now with numbers.
+- **`needsCitation` missed both drawings.** p2 is `graphic` with five punctuation tokens
+  (`—! \ \ \ %`), so `wordsOf < 5` is false and no citation is asked for; p1 has nine garbage
+  words, same result. The CSV column and the "graphic sheets with no readable text" line
+  therefore under-report.
+- **Captions invented specifics** on both drawings ("two green and red sticks", "a box with a
+  lid … colored lines indicating the contents") — the documented caveat, but they are in the
+  viewer and would be in the CSV.
+- **A face was found on the receipt** at score 0.413, a box 63% × 32% of the page. There is no
+  face; one false positive from one page.
+- **The PDF's pages are all different sizes** (532×1901 and 1226×1901 points, i.e. the pixel
+  size at 72 ppi). One document becomes a PDF whose pages cannot be printed at one size, and a
+  532 px page printed at 8.5 in is about 63 ppi.
+- **The pages are too small in the frame, and nothing says so.** The sheet filled 31% / 72% /
+  47% / 55% of the frame; three of four under 60%. That is the root cause of the OCR failure —
+  the receipt's print is a few pixels tall at 876 px wide — and neither the phone's hint nor the
+  host's review queue mentions it, although the crop box already records the number.
+- **Not done here:** no re-run of Tesseract at a higher resolution, no real phone (this was the
+  owner's own run), no re-crop from an original frame (there are none in this archive), and the
+  PDF was inspected, not printed.
+
 ## 2026-12-02 (tenth round) — Done ends things, export has a door, and a folder can pick a run back up
 
 - **Reported:** Done never ends the session, there is no way to export without ending it, and
