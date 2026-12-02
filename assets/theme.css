@@ -221,6 +221,26 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 
+/* ------------------------------------------------------------------ keyboard hints
+   The key that presses this button, printed on it. Shown only where a keyboard exists — a phone
+   has none, and §5 forbids showing anybody a control they cannot use. `.kbd--corner` puts the
+   chip in the corner of a tall card button (the classification answers), where an inline chip
+   would break their stacked label. */
+.kbd {
+  display: none;
+  padding: 1px 6px; margin-left: 8px;
+  font-family: var(--mono); font-size: 0.68rem; font-weight: 700; line-height: 1.5;
+  color: var(--ink-2); background: var(--surface);
+  border: 1px solid var(--line-soft); border-radius: 5px;
+  text-align: center; white-space: nowrap;
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .kbd { display: inline-block; }
+  .btn > .kbd { margin-left: 0; }        /* .btn already has a 10px gap between children */
+  .has-key { position: relative; }
+  .kbd--corner { position: absolute; top: 8px; right: 8px; margin: 0; }
+}
+
 .btn--primary {
   background: var(--cta-bg);
   color: var(--cta-ink);

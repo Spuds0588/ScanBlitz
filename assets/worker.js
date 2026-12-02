@@ -11,7 +11,7 @@
 
 import {
   Logger, wireDrawer, applyStoredTheme, copyLogs, initThemeButton, loadPeerJS,
-  peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml,
+  peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml, wireShortcuts,
 } from './core.js';
 import * as ocr from './ocr.js';
 import { MATERIALS, REASONS, materialLabel, verdictSentence, lookDetail } from './audit.js';
@@ -261,8 +261,10 @@ function showReview(meta, buffer) {
     wrap.dataset.zoomWired = '1';
     wrap.addEventListener('click', () => wrap.classList.toggle('review__img--zoom'));
   }
-  $('#review-mats').innerHTML = MATERIALS.map((m) => `<button type="button" class="btn review__mat"`
+  /* The number on the card is the key that presses it. */
+  $('#review-mats').innerHTML = MATERIALS.map((m, i) => `<button type="button" class="btn review__mat has-key"`
     + ` data-mat="${m.id}" aria-pressed="${meta.material === m.id}">`
+    + `<kbd class="kbd kbd--corner">${i + 1}</kbd>`
     + `<strong>${escapeHtml(m.label)}</strong>`
     + `<span class="small dimmer">${escapeHtml(m.hint)}</span></button>`).join('');
   $('#review-checked').hidden = !(meta.flags || []).length;
@@ -282,6 +284,17 @@ function clearReview() {
   if (img) img.removeAttribute('src');
   const why = $('#review-why');
   if (why) why.textContent = 'Needs a look';
+}
+
+function hitButton(btn) {
+  if (!btn || btn.disabled || btn.hidden) return false;
+  btn.click();
+  return true;
+}
+
+/** The Nth answer card, if the wizard is showing one. */
+function cardKey(index) {
+  return hitButton([...document.querySelectorAll('#review-mats [data-mat]')][index]);
 }
 
 function answerReview(material = '', { skip = false, checked = W.checked } = {}) {
@@ -318,6 +331,17 @@ function wireReview() {
   if (checked) checked.addEventListener('click', () => answerReview('', { checked: true }));
   const skip = $('#review-skip');
   if (skip) skip.addEventListener('click', () => answerReview('', { skip: true }));
+
+  /* The checking laptop is a keyboard job too: 1–4 the sheet, Y the privacy flag, S to skip.
+     One binding for the whole page; the handlers look the buttons up when the key is pressed. */
+  wireShortcuts({
+    1: () => cardKey(0),
+    2: () => cardKey(1),
+    3: () => cardKey(2),
+    4: () => cardKey(3),
+    y: () => hitButton($('#review-checked')),
+    s: () => hitButton(skip),
+  });
 }
 wireReview();
 

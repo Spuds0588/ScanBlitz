@@ -278,10 +278,16 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
       a 380 px column, start-screen steps rewritten for a camera on a stand
 - [x] Camera picker when `enumerateDevices()` lists more than one video input; the choice is kept in
       `localStorage['sb-camera']` and restored on the next start
+- [x] Keyboard shortcuts, printed on the buttons as `<kbd>` chips: `Space`/`N`/`M`/`F` and `1–9` for
+      cameras on `scan.html`; `1–3`/`Y`/`S` in the host Review dialog, the checking laptop and `check.html`
 - [ ] A real USB document camera, a real laptop camera switch and a real print on paper: driven with a
       synthetic canvas stream and a stubbed `window.print` (2026-12-02)
 - [ ] The initial highlight of the open camera relies on `getSettings().deviceId` matching
       `enumerateDevices()` — true in Chromium, not provable with a canvas stream
+- [ ] The shortcuts were driven with synthetic `KeyboardEvent`s, not a physical keyboard. The
+      **cards** in `check.html` / `worker.html` were never rendered live (they need a host sending a
+      review job), so their numbers were confirmed in source; those pages' Skip chips and keys were
+      driven, and the host dialog's cards were seen with 1–3 on them
 
 ## Phase 4 — Scanner and PDF batch import  (not scheduled, 2026-12-02)
 - [ ] Pick a folder of images (or one PDF) exported by the scanner's own software and write them into

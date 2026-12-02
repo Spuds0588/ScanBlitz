@@ -838,6 +838,18 @@ stack nobody photographed — and it has to be able to do that **without disturb
   with `aria-pressed` on the open one, and the choice is remembered in `localStorage['sb-camera']`
   and restored on the next start. Switching swaps `srcObject`, stops the old tracks and rebuilds
   the `Gate`: a new camera must not be compared with the last camera's frame.
+- **Keyboard shortcuts are a laptop courtesy, printed on the button that has them.** Space
+  captures, N starts a document, M is the chime, F finishes and 1–9 pick a camera on
+  `scan.html`; 1–3 pick the sheet, Y clears the privacy flag and S skips a page in the host's
+  Review dialog, on the checking laptop (`worker.html`) and in `check.html`. The key is drawn as
+  `<kbd class="kbd">` inside the button (`kbd--corner` for the tall classification cards, which a
+  nested label would otherwise break), and the CSS only shows it at ≥900 px with a fine pointer —
+  the same test `isLaptop()` applies in JS, so a phone never shows a key it cannot press and the
+  handlers are never bound there either. `wireShortcuts()` in `core.js` is the one binding per
+  surface: it ignores modified keys, auto-repeat, keys typed into a field, Space on an
+  already-focused button (the browser presses that itself — a second press captures the page
+  twice), and everything while its `allow()` says the surface is not the active one (start screen,
+  closed dialog, no page on screen).
 - **A scanner is not a camera, and the web cannot drive one.** No browser reaches a flatbed or an
   ADF: WebUSB/WebHID can *see* a device but cannot run TWAIN, WIA or SANE, every vendor ships its
   own protocol, and a PDF would have to be rasterised in the page anyway. Batch import of scanner

@@ -17,7 +17,7 @@
 
 import {
   Logger, wireDrawer, applyStoredTheme, copyLogs, initThemeButton, loadPeerJS, peerIdFor,
-  BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml,
+  BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml, isLaptop, wireShortcuts,
 } from './core.js';
 import { MATERIALS, REASONS, verdictSentence, lookDetail } from './audit.js';
 
@@ -81,6 +81,33 @@ $('#join-form').addEventListener('submit', (e) => {
 });
 
 $('#skip').addEventListener('click', () => answer({ skip: true }));
+
+/* A checker on a laptop answers with the keyboard: 1–4 for the sheet, Y for the privacy question,
+   S to skip. Inert on a phone (no keyboard to show a hint on) and before a page arrives. */
+wireShortcuts({
+  1: () => pickAnswer(0),
+  2: () => pickAnswer(1),
+  3: () => pickAnswer(2),
+  4: () => pickAnswer(3),
+  y: () => pickAnswer(4, '[data-check]'),
+  s: () => pressSkip(),
+}, { allow: () => isLaptop() && !$('#ask').hidden });
+
+function pickAnswer(index, selector) {
+  const btn = selector
+    ? $('#answers').querySelector(selector)
+    : [...$('#answers').children][index];
+  if (!btn || btn.disabled) return false;
+  btn.click();
+  return true;
+}
+
+function pressSkip() {
+  const btn = $('#skip');
+  if (!btn || btn.disabled) return false;
+  btn.click();
+  return true;
+}
 $('#stage').addEventListener('click', () => {
   if (!C.url) return;
   $('#stage').classList.toggle('chk__stage--zoom');
@@ -288,13 +315,15 @@ function renderStep() {
   const answers = $('#answers');
   if (C.step === 1) {
     $('#q').textContent = 'What is this page?';
-    answers.innerHTML = MATERIALS.map((m) => `<button type="button" class="btn" data-mat="${m.id}">`
-      + `<strong>${escapeHtml(m.label)}</strong><span>${escapeHtml(m.hint)}</span></button>`).join('');
+    answers.innerHTML = MATERIALS.map((m, i) => `<button type="button" class="btn has-key" data-mat="${m.id}">`
+      + `<strong>${escapeHtml(m.label)}</strong><span>${escapeHtml(m.hint)}</span>`
+      + `<kbd class="kbd kbd--corner">${i + 1}</kbd></button>`).join('');
     if (!twoSteps) $('#why').textContent = REASONS[meta.reason] || 'A person should look at this page';
   } else {
     $('#q').textContent = 'May the private text above be published?';
-    answers.innerHTML = '<button type="button" class="btn" data-check="1"><strong>Yes, it can be published</strong>'
-      + '<span>I have read the flagged text and it is fine to publish</span></button>';
+    answers.innerHTML = '<button type="button" class="btn has-key" data-check="1"><strong>Yes, it can be published</strong>'
+      + '<span>I have read the flagged text and it is fine to publish</span>'
+      + '<kbd class="kbd kbd--corner">Y</kbd></button>';
     $('#why').textContent = flags.length
       ? 'These lines were flagged as private. Only a person can clear them.'
       : '';

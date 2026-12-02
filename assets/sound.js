@@ -111,8 +111,11 @@ export function cueEnd() {
 /** Wiring helper for a mute button. */
 export function initMuteButton(btn) {
   if (!btn) return;
+  /* The word goes into its own span where the button has one, so a keyboard hint beside it
+     survives the repaint. */
+  const label = btn.querySelector('[data-mute-label]') || btn;
   const paint = () => {
-    btn.textContent = muted ? 'Sound off' : 'Sound on';
+    label.textContent = muted ? 'Sound off' : 'Sound on';
     btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
   };
   paint();

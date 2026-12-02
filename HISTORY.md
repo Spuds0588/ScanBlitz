@@ -5,6 +5,46 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (fifteenth round) — keyboard shortcuts for the laptop jobs
+
+- **Asked:** laptops doing scanning and manual classification should support keyboard shortcuts,
+  enabled and *displayed on the buttons*, reachable keys.
+- **Scanning (`scan.html`, laptop):** `Space` capture, `N` new document, `M` chime, `F` finish,
+  `1`–`9` pick a camera. **Classification:** `1`–`3` answer "What is this sheet?", `Y` clears the
+  privacy flag, `S` skips — in the host's Review dialog, on the checking laptop (`worker.html`) and
+  in `check.html`.
+- **The key is on the button**, as `<kbd>`: inline beside the word on `scan.html`'s dock buttons,
+  in the corner (`kbd--corner`) on the tall answer cards where an inline chip would break the
+  stacked label, and next to the word on *Skip*, *Nothing private — checked*. `.kbd` is hidden by
+  default and shown by `@media (min-width: 900px) and (hover: hover) and (pointer: fine)` — the
+  same test `isLaptop()` applies before binding anything, so a phone shows no key it cannot press.
+- **One binding, four surfaces.** `wireShortcuts()` in `core.js` (and `isLaptop()`, moved there from
+  `scan.js`) takes a character→handler map plus an `allow()`: modified keys, auto-repeat, typing
+  into a field, Space on an already-focused button and anything while `allow()` is false are all
+  ignored — the last two exist because a second press would capture a page twice or answer a
+  question twice.
+- **Measured** in a headed Chromium at 1280 × 800: on the scanner, `Space`/`N`/`M` fired once each
+  (click counts 1/1/1, the mute label went *Sound on* → *Sound off*), `Space` with *Capture now*
+  focused pressed it zero extra times, `2` switched to the second camera
+  (`getUserMedia({deviceId:{exact:'doc'}})`), `F` opened the finish dialog and `Space` inside it
+  captured nothing (0); every chip read `Space`/`N`/`M`/`F` and the camera chips `1`/`2`; the dock
+  buttons stayed 136 × 74 px with no text wrapping. At 390 × 844 the same page showed
+  `display: none` on all four chips, no camera picker, and `Space`/`N`/`M` did nothing (0 captures).
+  In the host's Review dialog with a flagged `mixed` page: three cards with chips 1–3, `1` wrote
+  `material: 'text'`, `materialSource: 'manual'`, `auditBy: 'the host'` and pressed the card, `Y`
+  wrote `reviewCleared: true` and the queue went to "all clear".
+- **A bug the browser test caught, which source review did not:** host.js called `wireShortcuts`
+  without importing it, so `wireReviewKeys()` threw a `ReferenceError` at boot and every key in the
+  review dialog was inert (`material` stayed `mixed` through both presses). Fixed by adding the
+  import; the console then showed no error and the keys did what the buttons do.
+- **Also checked at 1280 on the other two surfaces:** `check.html` showed its *Skip* chip, ignored `S`
+  while no page was on screen and clicked Skip once when one was (and `1` with no answers rendered
+  threw nothing); `worker.html` showed the chips on *Nothing private — checked* and *Skip this page*
+  and `S` clicked Skip once.
+- **Not driven:** a physical keyboard (every key here was a synthetic `KeyboardEvent`), and the answer
+  **cards** in `check.html` / `worker.html` — they only render when the host sends a review job, so
+  their markup was read and their numbers confirmed in source rather than seen on screen.
+
 ## 2026-12-02 (fourteenth round) — Google image search for covers, researched and filed
 
 - **Asked:** wire Google image search for title page or cover matching, "if our VLM would support

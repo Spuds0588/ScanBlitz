@@ -5,7 +5,7 @@
 
 import {
   Logger, wireDrawer, applyStoredTheme, copyLogs, loadPeerJS, peerIdFor, sendBuffer,
-  STUN_ONLY, openDB, idbPut, idbAll, idbDelete, toast, uid,
+  STUN_ONLY, openDB, idbPut, idbAll, idbDelete, toast, uid, isLaptop, wireShortcuts,
 } from './core.js';
 import { Gate, guidance } from './gate.js';
 import { unlockAudio, cuePage, cueDoc, cueEnd, cueDuplicate, initMuteButton, isMuted } from './sound.js';
@@ -440,11 +440,6 @@ function waitAck(pageId, ms = 30000) {
  * ------------------------------------------------------------------ */
 const CAM_KEY = 'sb-camera';
 
-/** A laptop or desktop: wide screen and a pointing device, so it is not a hand-held phone. */
-function isLaptop() {
-  return window.innerWidth >= 900 && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-}
-
 /**
  * Open a camera. A phone asks for the rear lens because that is the one pointed at the page;
  * a laptop passes the device it was told to use, and a device that has gone away falls back to
@@ -496,6 +491,11 @@ async function paintCamPicker() {
     b.dataset.cam = d.deviceId;
     b.setAttribute('aria-pressed', d.deviceId === S.cameraId ? 'true' : 'false');
     b.addEventListener('click', () => switchCamera(d.deviceId));
+    /* The number key that picks it: two buttons, two keys. */
+    const chip = document.createElement('kbd');
+    chip.className = 'kbd';
+    chip.textContent = String(i + 1);
+    b.append(chip);
     box.append(b);
   }
   bar.hidden = false;
@@ -529,9 +529,48 @@ async function switchCamera(deviceId) {
   }
 }
 
+/** Press a button by id, if it is actually available; false means "nothing happened". */
+function pressButton(id) {
+  const btn = document.getElementById(id);
+  if (!btn || btn.disabled || btn.hidden) return false;
+  btn.click();
+  return true;
+}
+
+/** Pick the Nth camera on the list, when the list is showing. */
+function pressCamera(n) {
+  const bar = $('#cam-bar');
+  if (!bar || bar.hidden) return false;
+  const btn = [...document.querySelectorAll('#cam-picker [data-cam]')][n - 1];
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+
+/**
+ * On a laptop the keyboard is the fastest way through a stack: Space captures, N starts a
+ * document, M is the chime, F finishes, 1–9 pick a camera. Bound only while the scanner is on
+ * screen — the start screen, a dialog and the log drawer keep the keyboard to themselves.
+ */
+function wireScanKeys() {
+  wireShortcuts({
+    ' ': () => pressButton('capture'),
+    n: () => pressButton('new-doc'),
+    m: () => pressButton('mute'),
+    f: () => pressButton('finish-btn'),
+    1: () => pressCamera(1),
+    2: () => pressCamera(2),
+    3: () => pressCamera(3),
+    4: () => pressCamera(4),
+  }, {
+    allow: () => !$('#app').hidden && !document.querySelector('dialog[open]'),
+  });
+}
+
 /** On a laptop nobody props a phone against a cup, so say what the camera is doing instead. */
 function wireLaptopUi() {
   if (!isLaptop()) return;
+  wireScanKeys();
   const steps = $('#steps');
   if (steps) {
     steps.innerHTML = '<li><b>1</b><span>Aim the camera at the page. A document camera on a stand gives the sharpest pages.</span></li>'

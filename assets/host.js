@@ -5,7 +5,7 @@
 import {
   Logger, wireDrawer, initThemeButton, copyLogs, openPeer, randomCode, BufferSink,
   uid, fmtBytes, escapeHtml, toast, sleep, allLogs, applyStoredTheme, sendBuffer,
-  isControlFrame,
+  isControlFrame, wireShortcuts,
 } from './core.js';
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
@@ -411,6 +411,7 @@ function wireSetup() {
   wireDestinations();
   wirePeople();
   wireReview();
+  wireReviewKeys();
 }
 
 /* ------------------------------------------------------------------ *
@@ -2109,10 +2110,36 @@ async function renderReview() {
       + `<span class="small dimmer">${escapeHtml(f.excerpt || '')}</span></div>`).join('')
     : '';
   $('#review-clear').hidden = !flags.length || rec.reviewCleared;
-  $('#review-mats').innerHTML = MATERIALS.map((m) => `<button type="button" class="btn review__mat"`
+  /* The number on each card is the key that presses it, so the shortcuts live with the answers
+     instead of in a legend nobody reads. */
+  $('#review-mats').innerHTML = MATERIALS.map((m, i) => `<button type="button" class="btn review__mat has-key"`
     + ` data-mat="${m.id}" aria-pressed="${rec.material === m.id}">`
     + `<strong>${escapeHtml(m.label)}</strong>`
-    + `<span class="small dimmer">${escapeHtml(m.hint)}</span></button>`).join('');
+    + `<span class="small dimmer">${escapeHtml(m.hint)}</span>`
+    + `<kbd class="kbd kbd--corner">${i + 1}</kbd></button>`).join('');
+}
+
+/**
+ * The desk review is a keyboard job: 1–4 answer the question on screen, Y clears the privacy flag,
+ * S skips the page. Bound once, and inert while the dialog is closed or a write is landing (the
+ * buttons are disabled then, so a click is a no-op).
+ */
+function wireReviewKeys() {
+  const dlg = $('#review-dialog');
+  const cams = () => [...document.querySelectorAll('#review-mats [data-mat]')];
+  const hit = (btn) => {
+    if (!btn || btn.disabled || btn.hidden) return false;
+    btn.click();
+    return true;
+  };
+  wireShortcuts({
+    1: () => hit(cams()[0]),
+    2: () => hit(cams()[1]),
+    3: () => hit(cams()[2]),
+    4: () => hit(cams()[3]),
+    y: () => hit($('#review-clear')),
+    s: () => hit($('#review-skip')),
+  }, { allow: () => !!dlg && dlg.open });
 }
 
 function openReview(pageId = '') {

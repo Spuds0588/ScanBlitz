@@ -428,6 +428,38 @@ export function fmtTime(iso) {
   } catch { return ''; }
 }
 
+/**
+ * A laptop or desktop: a wide screen and a pointing device, so it is not a hand-held phone.
+ * Used both to choose a layout and to decide whether showing a keyboard shortcut makes sense.
+ */
+export function isLaptop() {
+  return window.innerWidth >= 900 && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+/**
+ * Bind keyboard shortcuts. `map` is keyed by the character a person presses (`'1'`, `'y'`, `' '`)
+ * and each value is a function; returning `false` means "not handled, let the browser have it".
+ *
+ * Deliberately ignored: modified keys (browser and OS shortcuts keep working), auto-repeat (one
+ * press is one action), keys typed into a field, and Space on a focused button — the browser
+ * already presses that button, and pressing it twice would capture a page twice.
+ */
+export function wireShortcuts(map, opts = {}) {
+  const allow = opts.allow || (() => true);
+  const onKey = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === ' ' && t && t.tagName === 'BUTTON') return;
+    const run = map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!run || !allow()) return;
+    if (run(e) === false) return;
+    e.preventDefault();
+  };
+  document.addEventListener('keydown', onKey);
+  return () => document.removeEventListener('keydown', onKey);
+}
+
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
