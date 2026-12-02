@@ -680,6 +680,13 @@ export class Archive {
       faceStatus: this.collection.facesEnabled ? 'pending' : 'off',
       /* What the sheet looks like, so an art print is not filed as an empty letter. */
       material: capture.material || 'mixed',
+      /* Who decided that: OCR may refine an `auto` verdict, a person's answer stands. */
+      materialSource: 'auto',
+      materialBy: '',
+      materialAt: null,
+      /* Set when a person has looked at the page in the review queue (audit.js). */
+      auditAt: null,
+      auditBy: '',
       /* Set after OCR: a graphic sheet with no readable text at all is the rare case that
          needs a person to write the citation. */
       needsCitation: false,

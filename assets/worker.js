@@ -11,9 +11,10 @@
 
 import {
   Logger, wireDrawer, applyStoredTheme, copyLogs, initThemeButton, loadPeerJS,
-  peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame,
+  peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml,
 } from './core.js';
 import * as ocr from './ocr.js';
+import { MATERIALS, REASONS } from './audit.js';
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
@@ -27,6 +28,11 @@ const W = {
   ms: 0,
   busy: false,
   engine: 'not loaded',
+  /* 'ocr' reads pages; 'review' puts them in front of the person at this laptop. */
+  mode: 'ocr',
+  job: null,
+  url: null,
+  checked: false,
 };
 
 applyStoredTheme();
@@ -58,9 +64,11 @@ $('#join-form').addEventListener('submit', async (e) => {
 $('#leave-btn').addEventListener('click', () => {
   try { if (W.conn) W.conn.close(); } catch { /* already closed */ }
   try { if (W.peer) W.peer.destroy(); } catch { /* already gone */ }
+  clearReview();
   W.conn = null;
   W.peer = null;
   $('#status-card').hidden = true;
+  $('#work-card').hidden = true;
   $('#join-form').hidden = false;
   $('#join-btn').disabled = false;
   log.info('left session');
@@ -82,16 +90,18 @@ async function join(code) {
 
   conn.on('open', () => {
     log.ok('connected to host', code);
-    conn.send({ t: 'hello', role: 'worker' });
+    conn.send({ t: 'hello', role: 'worker', mode: W.mode });
     $('#join-form').hidden = true;
     $('#status-card').hidden = false;
+    $('#work-card').hidden = false;
     setConn('ok', 'Connected');
-    loadEngine();
+    if (W.mode === 'ocr') loadEngine();
   });
 
   conn.on('data', (data) => {
     W.sink.push(data, (meta, buffer) => {
       if (meta.kind === 'ocr') runJob(meta, buffer).catch((e) => log.error('job crash', e));
+      else if (meta.kind === 'review') showReview(meta, buffer);
     });
     if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') onControl(data);
   });
@@ -191,5 +201,109 @@ function paintEngine() {
   $('#engine-line').textContent = `Text engine: ${W.engine} · WebGPU ${caps.webgpu ? 'available' : 'not available'} · ${caps.cores || '?'} cores`;
 }
 
+/* ------------------------------------------------------------------ *
+ * manual review — a person at this laptop says what the sheet is
+ *
+ * The Host sends the page as stored plus what it thinks and why it is unsure: the reason,
+ * the recognised words and confidence, and any private text it found. Nothing here reads
+ * the image; the answer goes back as `{ t:'verdict' }` and the Host writes it to the
+ * archive with this laptop's name on it.
+ * ------------------------------------------------------------------ */
+function setMode(mode) {
+  W.mode = mode === 'review' ? 'review' : 'ocr';
+  for (const sel of ['#mode-ocr', '#mode-review']) {
+    const b = $(sel);
+    if (b) b.setAttribute('aria-pressed', String(b.dataset.mode === W.mode));
+  }
+  const line = $('#mode-line');
+  if (line) {
+    line.textContent = W.mode === 'review'
+      ? 'Showing pages to you. Nothing is read automatically — you say what each sheet is.'
+      : 'Reading the text off each page the Host sends.';
+  }
+  if (W.conn && W.conn.open) {
+    try { W.conn.send({ t: 'worker', mode: W.mode }); } catch { /* link gone */ }
+  }
+  if (W.mode === 'ocr' && W.engine !== 'ready') loadEngine();
+  if (W.mode === 'review') clearReview();
+  paintEngine();
+}
+
+function showReview(meta, buffer) {
+  clearReview();
+  W.job = meta;
+  W.checked = false;
+  const blob = new Blob([buffer], { type: 'image/jpeg' });
+  W.url = URL.createObjectURL(blob);
+
+  $('#review-img').src = W.url;
+  $('#review-img').alt = `Page ${meta.seq || '?'} of ${meta.docId || 'the document'}`;
+  $('#review-why').textContent = REASONS[meta.reason] || 'A person should look at this page';
+  $('#review-meta').textContent = `${meta.docId || ''} · page ${meta.seq || '?'}`
+    + ` · ${meta.words || 0} words · confidence ${meta.conf || 0}`;
+  $('#review-flags').innerHTML = (meta.flags || []).length
+    ? meta.flags.map((f) => `<div class="review__flag"><strong class="small">${escapeHtml(f.label)}</strong>`
+      + `<span class="small dimmer">${escapeHtml(f.excerpt || '')}</span></div>`).join('')
+    : '';
+  $('#review-mats').innerHTML = MATERIALS.map((m) => `<button type="button" class="btn review__mat"`
+    + ` data-mat="${m.id}" aria-pressed="${meta.material === m.id}">`
+    + `<strong>${escapeHtml(m.label)}</strong>`
+    + `<span class="small dimmer">${escapeHtml(m.hint)}</span></button>`).join('');
+  $('#review-checked').hidden = !(meta.flags || []).length;
+  $('#review-skip').hidden = false;
+  $('#review-card').hidden = false;
+  setConn('busy', 'A page is waiting for you');
+  log.info('review job arrived', meta.pageId, meta.reason || '');
+}
+
+function clearReview() {
+  if (W.url) { URL.revokeObjectURL(W.url); W.url = null; }
+  W.job = null;
+  W.checked = false;
+  const card = $('#review-card');
+  if (card) card.hidden = true;
+  const img = $('#review-img');
+  if (img) img.removeAttribute('src');
+  const why = $('#review-why');
+  if (why) why.textContent = 'Needs a look';
+}
+
+function answerReview(material = '', { skip = false, checked = W.checked } = {}) {
+  const job = W.job;
+  if (!job) return;
+  try {
+    W.conn.send({
+      t: 'verdict',
+      jobId: job.jobId,
+      pageId: job.pageId,
+      material,
+      checked: !!checked,
+      skip: !!skip,
+    });
+  } catch { /* host gone; the answer is lost either way */ }
+  log.ok('answered', job.pageId, skip ? 'skipped' : (material || 'checked only'));
+  clearReview();
+  setConn('ok', 'Connected');
+}
+
+function wireReview() {
+  const ocrBtn = $('#mode-ocr');
+  const revBtn = $('#mode-review');
+  if (ocrBtn) ocrBtn.addEventListener('click', () => setMode('ocr'));
+  if (revBtn) revBtn.addEventListener('click', () => setMode('review'));
+  const mats = $('#review-mats');
+  if (mats) {
+    mats.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mat]');
+      if (btn) answerReview(btn.dataset.mat);
+    });
+  }
+  const checked = $('#review-checked');
+  if (checked) checked.addEventListener('click', () => answerReview('', { checked: true }));
+  const skip = $('#review-skip');
+  if (skip) skip.addEventListener('click', () => answerReview('', { skip: true }));
+}
+wireReview();
+
 paintEngine();
-window.__SB = { W, log };
+window.__SB = { W, log, setMode, showReview, answerReview };

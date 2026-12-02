@@ -417,6 +417,26 @@ code { font-family: var(--mono); font-size: 0.9em; }
 }
 .toast[hidden] { display: none; }
 
+/* ---------- review (host dialog + worker laptop) ---------- */
+.review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.85fr); gap: 16px; align-items: start; }
+@media (max-width: 620px) { .review { grid-template-columns: 1fr; } }
+.review__img {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-2); aspect-ratio: 3 / 4; overflow: hidden;
+  display: grid; place-items: center;
+}
+.review__img img { width: 100%; height: 100%; object-fit: contain; }
+.review__flag {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 8px 10px; display: grid; gap: 2px; background: var(--surface);
+}
+.review__mat {
+  display: grid; justify-items: start; gap: 2px; text-align: left;
+  min-height: var(--tap); width: 100%;
+}
+.review__mat[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.thumb__flag--btn { border: 0; cursor: pointer; font: inherit; text-align: left; }
+
 /* ---------- dialog ---------- */
 dialog {
   border: 1px solid var(--line);

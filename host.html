@@ -259,6 +259,8 @@
           </div>
           <p class="small dimmer" id="ocr-line" style="margin-top:12px"></p>
           <p class="small dimmer" id="faces-line" style="margin-top:6px"></p>
+          <p class="small dimmer" id="audit-line" style="margin-top:6px">Nothing to look at by hand</p>
+          <button class="btn btn--block" id="review-open" type="button" style="margin-top:10px" disabled>Review pages…</button>
         </div>
 
         <div class="card">
@@ -319,6 +321,31 @@
     <div class="row row--end" style="margin-top:16px">
       <button class="btn btn--quiet" id="person-cancel" type="button">Cancel</button>
       <button class="btn btn--primary" id="person-save" type="button">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- review dialog -->
+<dialog id="review-dialog" style="width:min(780px, 94vw)">
+  <div class="card">
+    <div class="card__head">
+      <h2>Review pages</h2>
+      <span class="pill" id="review-count">0 left</span>
+    </div>
+    <p class="small muted" id="review-why" style="margin-top:6px"></p>
+    <div class="review" id="review-body" style="margin-top:14px">
+      <div class="review__img"><img id="review-img" alt=""></div>
+      <div>
+        <p class="small mono" id="review-meta"></p>
+        <div class="stack-s" id="review-flags" style="margin-top:8px"></div>
+        <p class="small dimmer" style="margin-top:12px">What is this sheet?</p>
+        <div class="stack-s" id="review-mats" style="margin-top:8px"></div>
+        <button class="btn btn--block" id="review-clear" type="button" hidden style="margin-top:10px">Nothing private — checked</button>
+      </div>
+    </div>
+    <div class="row row--end" style="margin-top:18px">
+      <button class="btn btn--quiet" id="review-skip" type="button">Skip for now</button>
+      <button class="btn" id="review-close" type="button">Close</button>
     </div>
   </div>
 </dialog>

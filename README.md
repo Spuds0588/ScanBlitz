@@ -25,9 +25,11 @@ lands on one laptop's disk. No installs, no accounts, no server, no uploads.
 | 5 | Volunteer phone | A sharp, steady page captures itself and **chimes** — that sound means *turn the page*. |
 | 6 | Host laptop | Pages appear live, ranked by accepted pages, written straight to disk. |
 | 7 | Host laptop | **End session** → multi-page PDFs, Dublin Core CSV, `archive.jsonl`. Possible repeats are flagged for a one-tap decision. |
+| + | Host laptop | Anything the pixel pass was unsure of waits in **Review pages…** — a person sets text / picture / blank and clears flagged pages. |
 
-Optional: other laptops open **Join as a worker** and enter the same code to share the
-text-recognition load.
+Optional: other laptops open **Join as a worker**, enter the same code, and pick **Read text**
+to share the text-recognition load or **Check pages** to work through the review queue
+(themselves — nothing is classified automatically on that laptop).
 
 ## What you get on disk
 
@@ -155,13 +157,14 @@ No build step and no dependencies — it is plain HTML, CSS and ES modules.
 index.html        Landing: one CTA, how it works, gear, FAQ (+ JSON-LD, PWA registration)
 host.html         Host dashboard  (Chrome or Edge desktop) — setup, session, destinations
 scan.html         Phone capture terminal
-worker.html       Extra compute laptop that shares the reading load
+worker.html       Extra laptop: reads pages, or shows them to a person to classify and audit
 assets/theme.css  Design tokens: flat, battery-minded, dark mode built in
 assets/core.js    Logger + debug drawer, ids, chunked DataChannel transfer, PeerJS
 assets/archive.js Folder writes, page index, generated viewer, PDF / CSV exports
 assets/targets.js Extra destinations: live backup-folder mirror + cloud adapter scaffolding
 assets/scan.js    Camera, capture loop, IndexedDB queue, uploads
-assets/host.js    Session, leaderboard, gallery, OCR sweep, destinations, exports
+assets/host.js    Session, leaderboard, gallery, OCR sweep, review dialog, exports
+assets/audit.js   Manual classification: review queue, a person's verdict, manual over OCR
 assets/gate.js    Frame-quality gate (sharpness, glare, stability, page-turn detection)
 assets/ocr.js     Lazy Tesseract wrapper + PII heuristics
 assets/sound.js   Synthesized cues — no audio files

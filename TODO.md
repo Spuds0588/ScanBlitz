@@ -190,6 +190,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Two hosts open at once (accidental second tab): decide whether to adopt the existing
       peer or refuse the second tab, instead of silently minting a new code
 
+## Manual classification and the audit queue (2026-12-02)
+
+The pipeline has always assumed the machine is right. The test-bed run showed where it is
+not, and the "To review" counter had no way to be cleared.
+
+- [x] Shared rules in `assets/audit.js`: what needs a person, what an answer writes, manual over OCR
+- [x] Host review dialog: read the page, set text / picture / blank, clear a flagged page
+- [x] Worker laptop "Check pages" mode: the same decisions taken on a spare laptop
+- [x] Manual verdicts survive a later OCR pass (`materialSource: 'manual'`)
+- [ ] Volunteer portraits for the face audit — the test bed still has none
+- [ ] Exercise the peer-to-peer handoff with a real Host folder and a real worker laptop (both ends were tested separately)
+
 ## Test bed run — what the 194 photographs broke (2026-12-02)
 
 Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.

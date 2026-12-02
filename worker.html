@@ -57,6 +57,35 @@
     <button class="btn btn--quiet btn--block" id="leave-btn" type="button" style="margin-top:16px">Leave session</button>
   </div>
 
+  <div id="work-card" class="card" style="margin-top:16px" hidden>
+    <div class="card__head"><h2>This laptop</h2></div>
+    <div class="row" role="group" aria-label="What this laptop does" style="gap:8px">
+      <button class="btn grow" id="mode-ocr" type="button" data-mode="ocr" aria-pressed="true">Read text</button>
+      <button class="btn grow" id="mode-review" type="button" data-mode="review" aria-pressed="false">Check pages</button>
+    </div>
+    <p class="small dimmer" id="mode-line" style="margin-top:10px">
+      Reading the text off each page the Host sends.
+    </p>
+  </div>
+
+  <div id="review-card" class="card" style="margin-top:16px" hidden>
+    <div class="card__head">
+      <h2>Check this page</h2>
+      <span class="pill pill--warn" id="review-why">Needs a look</span>
+    </div>
+    <div class="review">
+      <div class="review__img"><img id="review-img" alt="The page the Host sent"></div>
+      <div>
+        <p class="small mono" id="review-meta"></p>
+        <div class="stack-s" id="review-flags" style="margin-top:8px"></div>
+        <p class="small dimmer" style="margin-top:12px">What is this sheet?</p>
+        <div class="stack-s" id="review-mats" style="margin-top:8px"></div>
+        <button class="btn btn--block" id="review-checked" type="button" hidden style="margin-top:10px">Nothing private — checked</button>
+        <button class="btn btn--quiet btn--block" id="review-skip" type="button" style="margin-top:8px">Skip this page</button>
+      </div>
+    </div>
+  </div>
+
   <p class="small dimmer" style="margin-top:20px">
     Leave this tab open. Nothing is uploaded anywhere: the Host sends each page over the local
     link, this laptop returns plain text, and the image is discarded.

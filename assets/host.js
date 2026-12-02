@@ -12,6 +12,9 @@ import {
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
   classifyPage, refineMaterial, photoLike,
 } from './archive.js';
+import {
+  MATERIALS, REASONS, auditReason, auditQueue, materialAfterOcr, auditPatch, wordsOf,
+} from './audit.js';
 import { detectFaces } from './faces.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
@@ -98,6 +101,7 @@ async function boot() {
     paintGallery();
   }
   paintFaceLine();
+  paintAuditLine();
   if (archive.collection.facesEnabled) pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
   paintCaptionLine();
   if (archive.collection.vlm && archive.collection.vlm.enabled) {
@@ -267,6 +271,7 @@ function wireSetup() {
   $('#share-btn').addEventListener('click', shareImpact);
   wireDestinations();
   wirePeople();
+  wireReview();
 }
 
 /* ------------------------------------------------------------------ *
@@ -661,9 +666,14 @@ function handleData(conn, data) {
       st.role = data.role === 'worker' ? 'worker' : 'phone';
       st.name = data.name || assignedName(st);
       if (st.role === 'worker') {
-        log.ok('worker laptop joined', st.name);
-        conn.send({ t: 'welcome', stationId: st.id, name: st.name, role: 'worker' });
+        /* What that laptop asked to do: read pages, or put them in front of a person. */
+        st.mode = data.mode === 'review' ? 'review' : 'ocr';
+        log.ok('worker laptop joined', st.name, 'for', st.mode);
+        conn.send({ t: 'welcome', stationId: st.id, name: st.name, role: 'worker', mode: st.mode });
         paintLeaderboard();
+        paintOcrLine();
+        paintAuditLine();
+        if (st.mode === 'review') pumpReview().catch((e) => log.warn('review pump failed', e && e.message));
         break;
       }
       st.docId = mintDocId(data.resumeDocId);
@@ -717,6 +727,30 @@ function handleData(conn, data) {
         confidence: Number(data.confidence) || 0,
         lines: Array.isArray(data.lines) ? data.lines : [],
       });
+      break;
+    }
+
+    case 'verdict': {
+      const job = pendingJobs.get(data.jobId);
+      if (!job) { log.warn('verdict for unknown job', data.jobId); break; }
+      clearTimeout(job.timer);
+      pendingJobs.delete(data.jobId);
+      job.resolve({
+        material: data.material || '',
+        checked: !!data.checked,
+        skip: !!data.skip,
+      });
+      break;
+    }
+
+    case 'worker': {
+      /* A laptop can switch from reading to checking mid-session; say which one it is now. */
+      st.role = 'worker';
+      st.mode = data.mode === 'review' ? 'review' : 'ocr';
+      log.info('worker switched to', st.mode, st.name);
+      paintOcrLine();
+      paintAuditLine();
+      if (st.mode === 'review') pumpReview().catch((e) => log.warn('review pump failed', e && e.message));
       break;
     }
 
@@ -1139,7 +1173,15 @@ async function pumpCaptions() {
 
 function liveWorker() {
   for (const st of stationsByPeer.values()) {
-    if (st.role === 'worker' && st.conn && st.conn.open && st.state === 'live') return st;
+    if (st.role === 'worker' && st.mode !== 'review' && st.conn && st.conn.open && st.state === 'live') return st;
+  }
+  return null;
+}
+
+/** A laptop that asked for the manual work: it puts pages in front of a person, not a model. */
+function reviewWorker() {
+  for (const st of stationsByPeer.values()) {
+    if (st.role === 'worker' && st.mode === 'review' && st.conn && st.conn.open && st.state === 'live') return st;
   }
   return null;
 }
@@ -1204,7 +1246,7 @@ async function pumpOcr() {
       const words = (res.text || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
          document, and a line drawing with no words is not a typed page. */
-      const material = refineMaterial(rec.material, {
+      const refined = refineMaterial(rec.material, {
         words,
         conf: res.confidence || 0,
         spread: rec.spread,
@@ -1212,6 +1254,8 @@ async function pumpOcr() {
         inkCoverage: rec.inkCoverage,
         colourfulness: rec.colourfulness,
       });
+      /* A person's answer outranks this refinement; the pixels do not get a second vote. */
+      const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
         ocrText: res.text,
         ocrStatus: 'done',
@@ -1248,6 +1292,8 @@ async function pumpOcr() {
 
       paintStats();
       paintGallery();
+      paintAuditLine();
+      if (reviewWorker()) pumpReview().catch((e) => log.warn('review pump failed', e && e.message));
       if (archive.collection.vlm.enabled && material === 'graphic') {
         pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
       }
@@ -1298,6 +1344,269 @@ async function runOnWorker(workerStation, rec) {
 }
 
 /* ------------------------------------------------------------------ *
+ * manual review — a person decides what the sheet is, at the desk or on a spare laptop
+ *
+ * The queue is derived from the archive, exactly like OCR and faces: a page is in it while
+ * `auditReason` says something needs a look and nobody has answered (`auditAt`, plus
+ * `reviewCleared` for the privacy decision). The dialog here and a worker laptop in review
+ * mode are two views of the same queue, so an organizer can clear a page at the desk or
+ * hand the stack to a helper without either one being the only way to finish the job.
+ * ------------------------------------------------------------------ */
+let reviewRunning = false;
+/* Pages a laptop took and did not answer (closed the tab, timed out): do not hand them out
+   again in the same pass, or one dead laptop spins the queue forever. */
+const reviewHeld = new Set();
+
+function applyAudit(pageId, verdict, by) {
+  const page = archive.pages.find((p) => p.pageId === pageId);
+  if (!page) return Promise.resolve(null);
+  const patch = auditPatch(page, {
+    material: verdict && verdict.material,
+    checked: !!(verdict && verdict.checked),
+    by: by || '',
+    captioning: !!(archive.collection.vlm || {}).enabled && !page.caption,
+  });
+  return archive.updatePage(pageId, patch).then((rec) => {
+    log.info('page checked by hand', pageId, by ? `by ${by}` : '',
+      patch.material ? `-> ${patch.material}` : '',
+      patch.reviewCleared && (page.piiFlags || []).length ? '· private text cleared' : '');
+    paintStats();
+    paintGallery();
+    if (patch.captionStatus === 'pending') {
+      pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
+    }
+    return rec;
+  });
+}
+
+function paintAuditLine() {
+  const el = $('#audit-line');
+  if (!el) return;
+  const queue = auditQueue(archive.pages);
+  const privateOnes = queue.filter((p) => (p.piiFlags || []).length && !p.reviewCleared).length;
+  const checked = archive.pages.filter((p) => p.auditAt).length;
+  const laptop = reviewWorker();
+  const btn = $('#review-open');
+  if (btn) btn.disabled = !queue.length;
+  el.textContent = (queue.length
+    ? `${queue.length} page${queue.length === 1 ? '' : 's'} to look at`
+    : 'Nothing to look at by hand')
+    + `${privateOnes ? ` · ${privateOnes} with private text` : ''}`
+    + `${checked ? ` · ${checked} checked` : ''}`
+    + `${laptop ? ` · ${laptop.name} is checking` : ''}`;
+}
+
+async function runReviewOnWorker(workerStation, rec) {
+  const blob = await pageBlob(archive, rec);
+  if (!blob) throw new Error('page file not found on disk');
+  const buf = await blobToArrayBuffer(blob);
+  const jobId = `${rec.pageId}-r-${uid(4)}`;
+
+  const job = new Promise((resolve, reject) => {
+    /* A person is reading the page: five minutes, not the one an OCR job gets. */
+    const timer = setTimeout(() => {
+      pendingJobs.delete(jobId);
+      reject(new Error('nobody answered'));
+    }, 300000);
+    pendingJobs.set(jobId, { resolve, reject, timer, workerPeer: workerStation.peerId, kind: 'review' });
+  });
+
+  await sendBuffer(workerStation.conn, buf, {
+    id: jobId,
+    kind: 'review',
+    jobId,
+    pageId: rec.pageId,
+    docId: rec.docId,
+    seq: rec.seq,
+    material: rec.material,
+    words: wordsOf(rec),
+    conf: rec.ocrConf || 0,
+    reason: auditReason(rec),
+    flags: (rec.piiFlags || []).map((f) => ({ id: f.id, label: f.label, excerpt: f.excerpt })),
+  });
+  log.debug('review job dispatched', jobId, '->', workerStation.name);
+  return job;
+}
+
+async function pumpReview() {
+  if (reviewRunning || !reviewWorker()) return;
+  reviewRunning = true;
+  try {
+    for (;;) {
+      const laptop = reviewWorker();
+      if (!laptop) break;
+      const rec = auditQueue(archive.pages).find((p) => !reviewHeld.has(p.pageId));
+      if (!rec) break;
+      let verdict = null;
+      try {
+        verdict = await runReviewOnWorker(laptop, rec);
+      } catch (e) {
+        reviewHeld.add(rec.pageId);
+        log.warn('laptop did not answer; that page waits for a person', rec.pageId, e && e.message);
+        break;
+      }
+      if (verdict && !verdict.skip) {
+        await applyAudit(rec.pageId, verdict, laptop.name);
+        /* A page with private text stays queued after its class answer: the next thing that
+           laptop sees is the same sheet, asking the privacy question. Skipping it (or a
+           dead link) holds the page for a person instead of looping. */
+      } else {
+        reviewHeld.add(rec.pageId);
+      }
+      paintAuditLine();
+      await sleep(60);
+    }
+  } finally {
+    reviewRunning = false;
+  }
+}
+
+/* -- the same queue, at the desk ---------------------------------- */
+let reviewPageId = null;
+const reviewSkipped = new Set();
+let reviewUrl = null;
+
+function nextReviewPage() {
+  const queue = auditQueue(archive.pages);
+  if (reviewPageId) {
+    const here = queue.find((p) => p.pageId === reviewPageId);
+    if (here) return here;
+    reviewPageId = null;
+  }
+  return queue.find((p) => !reviewSkipped.has(p.pageId)) || null;
+}
+
+async function renderReview() {
+  const dlg = $('#review-dialog');
+  if (!dlg) return;
+  const queue = auditQueue(archive.pages);
+  const rec = nextReviewPage();
+
+  if ($('#review-count')) {
+    $('#review-count').textContent = queue.length ? `${queue.length} left` : 'all clear';
+  }
+
+  if (!rec) {
+    reviewPageId = null;
+    if (reviewUrl) { URL.revokeObjectURL(reviewUrl); reviewUrl = null; }
+    $('#review-body').hidden = true;
+    $('#review-skip').hidden = true;
+    $('#review-clear').hidden = true;
+    const img = $('#review-img');
+    if (img) { img.removeAttribute('src'); img.alt = ''; }
+    $('#review-meta').textContent = '';
+    $('#review-flags').innerHTML = '';
+    $('#review-mats').innerHTML = '';
+    $('#review-why').textContent = queue.length
+      ? 'Every page left was skipped. Close and open the queue to start it again.'
+      : 'Every page has been looked at. Nothing needs a person.';
+    return;
+  }
+
+  reviewPageId = rec.pageId;
+  $('#review-body').hidden = false;
+  $('#review-skip').hidden = false;
+  /* The answer buttons are disabled while a write lands; a fresh page re-enables them. */
+  $('#review-body').querySelectorAll('button').forEach((b) => { b.disabled = false; });
+
+  const reason = auditReason(rec);
+  $('#review-why').textContent = REASONS[reason] || 'A person should look at this page.';
+  $('#review-meta').textContent = `${rec.docId} · p${String(rec.seq).padStart(4, '0')}`
+    + ` · ${wordsOf(rec)} words · confidence ${rec.ocrConf || 0}`
+    + (rec.materialSource === 'manual' ? ' · set by hand' : '');
+
+  const img = $('#review-img');
+  if (reviewUrl) { URL.revokeObjectURL(reviewUrl); reviewUrl = null; }
+  const blob = await pageBlob(archive, rec).catch(() => null);
+  if (blob && img) {
+    reviewUrl = URL.createObjectURL(blob);
+    img.src = reviewUrl;
+    img.alt = `Page ${rec.seq} of ${rec.docId}`;
+  } else if (img) {
+    img.removeAttribute('src');
+    img.alt = 'This page’s file is not on disk';
+  }
+
+  const flags = rec.piiFlags || [];
+  $('#review-flags').innerHTML = flags.length
+    ? flags.map((f) => `<div class="review__flag"><strong class="small">${escapeHtml(f.label)}</strong>`
+      + `<span class="small dimmer">${escapeHtml(f.excerpt || '')}</span></div>`).join('')
+    : '';
+  $('#review-clear').hidden = !flags.length || rec.reviewCleared;
+  $('#review-mats').innerHTML = MATERIALS.map((m) => `<button type="button" class="btn review__mat"`
+    + ` data-mat="${m.id}" aria-pressed="${rec.material === m.id}">`
+    + `<strong>${escapeHtml(m.label)}</strong>`
+    + `<span class="small dimmer">${escapeHtml(m.hint)}</span></button>`).join('');
+}
+
+function openReview(pageId = '') {
+  const dlg = $('#review-dialog');
+  if (!dlg) return;
+  reviewPageId = pageId || null;
+  reviewSkipped.clear();
+  renderReview().catch((e) => log.warn('review render failed', e && e.message));
+  if (!dlg.open) dlg.showModal();
+}
+
+function closeReview() {
+  reviewSkipped.clear();
+  reviewPageId = null;
+  const dlg = $('#review-dialog');
+  if (dlg && dlg.open) dlg.close();
+}
+
+/* One decision at a time: a second click while the first write is still landing used to be
+   dropped on the floor, which is how a person ends up thinking the queue ignored them. */
+let reviewBusy = false;
+
+async function answerAtDesk(verdict) {
+  if (reviewBusy || !reviewPageId) return;
+  const pageId = reviewPageId;
+  reviewBusy = true;
+  const box = $('#review-body');
+  if (box) box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    await applyAudit(pageId, verdict, 'the host');
+    paintAuditLine();
+    await renderReview();
+  } catch (err) {
+    log.warn('review answer failed', err && err.message);
+  } finally {
+    reviewBusy = false;
+  }
+}
+
+function wireReview() {
+  const open = $('#review-open');
+  if (open) open.addEventListener('click', () => openReview());
+  const close = $('#review-close');
+  if (close) close.addEventListener('click', closeReview);
+  const dlg = $('#review-dialog');
+  if (dlg) dlg.addEventListener('close', () => { reviewSkipped.clear(); reviewPageId = null; });
+
+  const mats = $('#review-mats');
+  if (mats) {
+    mats.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mat]');
+      if (!btn) return;
+      answerAtDesk({ material: btn.dataset.mat, checked: false });
+    });
+  }
+
+  const clear = $('#review-clear');
+  if (clear) clear.addEventListener('click', () => answerAtDesk({ checked: true }));
+
+  const skip = $('#review-skip');
+  if (skip) {
+    skip.addEventListener('click', () => {
+      if (reviewPageId) reviewSkipped.add(reviewPageId);
+      reviewPageId = null;
+      renderReview().catch((e) => log.warn('review render failed', e && e.message));
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * paint
  * ------------------------------------------------------------------ */
 function docCount() {
@@ -1336,7 +1645,8 @@ function paintStats() {
     $('#stat-pages').textContent = archive.pages.length;
     $('#stat-docs').textContent = docCount();
     $('#stat-vols').textContent = new Set(archive.pages.map((p) => p.stationId)).size;
-    $('#stat-flagged').textContent = flaggedCount();
+        $('#stat-flagged').textContent = flaggedCount();
+    paintAuditLine();
   }
 }
 
@@ -1373,6 +1683,8 @@ function paintLeaderboard() {
 async function onGalleryClick(e) {
   const faceBtn = e.target.closest('[data-face]');
   if (faceBtn) { openPersonDialog(faceBtn.dataset.page, faceBtn.dataset.face); return; }
+  const revBtn = e.target.closest('[data-review]');
+  if (revBtn) { openReview(revBtn.dataset.review); return; }
   const confirmBtn = e.target.closest('[data-dup-confirm]');
   const keepBtn = e.target.closest('[data-dup-keep]');
   if (!confirmBtn && !keepBtn) return;
@@ -1452,7 +1764,7 @@ function paintGallery() {
         ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
         : '<div style="height:100%;display:grid;place-items:center;color:var(--ink-3);font-size:.75rem">saved</div>';
       const badge = flagged
-        ? '<span class="thumb__flag">review</span>'
+        ? `<button type="button" class="thumb__flag thumb__flag--btn" data-review="${escapeHtml(p.pageId)}">review</button>`
         : cite
           ? '<span class="thumb__flag" title="A graphic sheet with no readable text on it — it needs a citation written by hand">no text · cite</span>'
           : repeat
@@ -1667,5 +1979,10 @@ async function runExport(kind) {
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
   paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, pumpCaptions,
+  auditQueue, applyAudit, paintAuditLine, openReview, renderReview, pumpReview,
+  reviewState: () => ({
+    pageId: reviewPageId, skipped: [...reviewSkipped], busy: reviewBusy,
+    queue: auditQueue(archive.pages).map((p) => p.pageId),
+  }),
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
 };

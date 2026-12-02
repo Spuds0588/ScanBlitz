@@ -5,6 +5,31 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (late) — manual classification and the audit queue
+
+The pipeline assumed the machine was right, and "To review" could not be cleared from the app:
+`reviewCleared` was only ever written by the OCR pass, so a flagged page blocked the Dublin Core
+CSV forever. Now:
+
+- `assets/audit.js` — one set of rules for what needs a person, what an answer writes, and that a
+  manual material outranks a later OCR refinement (`materialSource: 'manual'`). A class answer
+  never clears a flag; the privacy look is its own decision.
+- Host **Review pages…** dialog: the page, why it is queued, the flagged excerpts, three answers
+  (page of text / picture or map / blank) and a separate "Nothing private — checked". The
+  gallery's `review` badge opens it on that page.
+- Worker laptop **Check pages** mode: the Host sends the stored page plus its reason, words,
+  confidence and flags; the person answers with three buttons, a privacy check, or skip; the
+  verdict comes back as `{t:'verdict'}` and is written with that laptop's name.
+
+Two bugs the headed test caught: a second decision while the first write was still landing was
+silently ignored, and the dialog left every button disabled after the first answer, so the rest of
+the queue was unusable.
+
+Measured, headed Chrome 158: 60/60 checks — queue rules, patch semantics, the desk dialog on a
+seeded archive, the laptop card and its verdict frames, mode switching, and `classifyPage` on
+three bed photographs. Not exercised: a live PeerJS handoff between a real Host and a real worker
+laptop; both ends were driven separately.
+
 ## 2026-12-02 (evening) — the pipelines, run over every photograph
 
 Ran material, OCR, faces and captions over all 194 bed pages in headed Chrome 158. Report:

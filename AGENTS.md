@@ -513,3 +513,34 @@ white page with lines of type — so the failures to avoid are all downstream.
 - **Text dedupe cannot see graphics.** Two shots of the same print have no words to compare
   and are not deduplicated; that needs the feature-matching item in `TODO.md`, not a looser
   threshold here.
+
+---
+
+## 15. A person can overrule the machine
+
+The pixel pass and OCR are good at the common case and wrong at the edges — the 2026-12-02 run
+over 194 photographs read **193 of them as `graphic`** (`testbed/report.md`). Classification
+therefore has a manual half, and it is a product surface, not a debug panel.
+
+- **One set of rules, two surfaces.** `assets/audit.js` holds what belongs in the review queue
+  (`auditReason`, `needsAudit`), what a person's answer writes (`auditPatch`), and the one place
+  a manual verdict outranks OCR (`materialAfterOcr`). The Host's **Review pages…** dialog and a
+  worker laptop in **Check pages** mode are two views on the same queue; an organizer can finish
+  at the desk, or hand the stack to a helper — neither path is the only way.
+- **The queue is derived from the archive**, exactly like OCR and faces: private text not yet
+  cleared, a `mixed` pixel verdict, a picture with no words (`needsCitation`), a possible repeat,
+  or a read under 55% confidence with real words. `auditAt` settles a classification; only
+  `reviewCleared` settles the privacy question. A class answer must never clear a flag by itself.
+- **A manual verdict is sticky.** It writes `materialSource: 'manual'`, `materialBy`, `materialAt`,
+  and every later OCR pass keeps `rec.material` instead of refining over it.
+- **The privacy answer is a person's, recorded as theirs.** `auditBy` names the laptop or "the
+  host". The detector never clears a flag, and nothing here identifies anybody.
+- **A laptop that stops answering cannot spin the queue.** A skip or a dead link puts the page in
+  `reviewHeld` for that pass, and it waits for a person on the Host.
+- **One decision at a time.** The desk dialog disables its buttons while a write lands and
+  re-enables them for the next page; a second click is never silently dropped (both bugs were
+  found by the headed test, see HISTORY).
+- **Measured 2026-12-02:** 60 headed-Chrome checks — queue rules, patch semantics, the desk dialog
+  on a seeded archive, the laptop card and its `{t:'verdict'}` frames, mode switching, and the
+  non-AI `classifyPage` on three bed photographs. **Not exercised:** a live PeerJS handoff between
+  a real Host and a real worker laptop; each end was driven on its own.
