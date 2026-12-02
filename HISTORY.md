@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-second round) — the lend page is a warning and two numbers
+
+- **Asked:** "simplify the public lending link experience to the bar minimum. Approval, and then your
+  contribution. pages read, total processing time. Also a warning on approval that parsing the
+  documents is CPU and RAM intensive, and that they may notice a significant slowdown… It's
+  recommended that they don't lend their computer during a time they are trying to work…"
+- **Done:** the page is now two screens. Approval is the title, one sentence (*you never see a
+  document*), a bordered warning card — processor and memory stay busy, **a significant slowdown**,
+  don't lend while you're working on the machine or need it for something demanding — and one
+  button. The contribution screen is a card with two numbers, pages read and processing time, a
+  *Lending* pill and Stop. Cut: the four bullets, the connection chip, the code box when the link
+  already carries a code, characters, elapsed session time, the station name, the engine's state
+  sentence and the per-second ticker.
+- **Measured (headed, 390×844):** the approval screen is about 630 characters and one button, 418 of
+  them the warning card itself; nothing connects before the tap (`state idle`, `peer false`,
+  `engine not loaded`). After
+  it, a real page: *1 PAGES READ · 0.3s PROCESSING TIME*, still no `bulk-`/`WT-` and none of the
+  drawn text in the DOM or the log. Stop restores approval as *Lend this computer again* with the
+  numbers left on screen. 390 = 390, no horizontal scroll on either screen.
+- **One judgement call:** processing time under ten seconds keeps a decimal (`0.3s`), because a first
+  page that read `0s` looked like nothing had happened. The duration is summed per-page reading time,
+  not wall-clock time with the tab open — that was the misreading the old ticker invited.
+- **The one thing to tell the next person:** the warning is the product, not a disclaimer to shrink.
+  This page asks a stranger to give up their computer's responsiveness; if a future edit makes it
+  read like a fun way to help, it has removed the only reason somebody can honestly agree.
+
 ## 2026-12-02 (twenty-first round) — the community can lend a browser tab
 
 - **Asked:** "support a public link and iframe option so folks who want to lend their compute to

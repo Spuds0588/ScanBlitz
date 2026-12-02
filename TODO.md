@@ -368,8 +368,12 @@ Google Books, postcards, prints.
       until *Lend this computer* is pressed.
 - [x] Joins as `role:'worker', mode:'ocr'` only; review jobs are dropped, `docId`/`seq` are dropped,
       and the log drawer carries no page id (`BufferSink` gets a logger that swallows `transfer start`).
-- [x] The lender's dashboard is their own work only: pages read, characters, reading time, elapsed.
-      Stop keeps the numbers and offers *Lend this computer again*.
+- [x] The lender's dashboard is their own work only — and since the 2026-12-02 trim, exactly two
+      numbers: pages read and total processing time. Stop keeps them and offers *Lend this computer
+      again*.
+- [x] **Two screens and no reading.** Approval is the CPU/RAM warning in its own card plus one
+      button (the code box only appears when the link had no code); the contribution screen is those
+      two numbers and Stop. Characters, elapsed time, station name and engine state are gone.
 - [x] Host: **Lend laptops…** in the join card opens `#lend-dialog` with the public URL and an iframe
       snippet (copy buttons), and a live count of lending laptops.
 - [x] `#ocr-line` says *2 lending laptops* instead of *1 extra laptop (Name)*.

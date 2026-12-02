@@ -11,21 +11,20 @@
 <link rel="stylesheet" href="assets/theme.css">
 <script type="module" src="assets/lend.js"></script>
 <style>
-  /* The public lending page: it is opened from a link or inside somebody's iframe, by somebody who
-     owes this project nothing. So it is short, it asks before it does anything, and after that it
-     shows one thing — what this computer contributed. No page, no text, no document id. */
+  /* The public lending page: opened from a link or inside somebody's iframe, by somebody who owes
+     this project nothing. Two screens only — agree, then your contribution. No page, no text, no
+     document id anywhere. */
   .lend { width: min(620px, 100%); }
   .lend h1 { font-size: clamp(1.5rem, 5vw, 2rem); margin: 0; }
-  .lend__list { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-  .lend__list li { line-height: 1.45; }
   .lend__mark {
     width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
     background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; font-size: 0.85rem;
   }
-  /* Inside an iframe the page is often 380–480 px wide and short: keep the first screen to the
-     promise, the code and the button. */
+  .lend__warn { border-color: var(--warn); }
+  .lend__warn h2 { margin: 0; font-size: 1.05rem; }
+  .lend__warn p { margin-top: 8px; }
   @media (max-width: 520px) {
-    .lend__list { font-size: 0.86rem; gap: 6px; }
+    .lend__warn p { font-size: 0.9rem; }
   }
 </style>
 </head>
@@ -39,7 +38,6 @@
       <strong>ScanBlitz</strong>
     </div>
     <div class="row" style="gap:8px">
-      <span class="pill" id="conn-chip" role="status" aria-live="polite">Not lending</span>
       <button class="btn btn--icon theme-toggle" id="theme-btn" type="button" aria-label="Colour scheme: automatic">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -50,46 +48,47 @@
   <h1>Lend your computer</h1>
   <p class="muted" style="margin-top:8px;max-width:52ch">
     A scanning party has more pages than one laptop can read. While this tab is open, your browser
-    reads the text off those pages and sends the words back.
+    reads the text off them. You never see a document.
   </p>
 
-  <div class="card" id="consent-card" style="margin-top:18px">
-    <ul class="lend__list">
-      <li><strong>You never see a document.</strong> Each page arrives over a private link, is read in
-        this tab, and is thrown away.</li>
-      <li><strong>Only the text goes back.</strong> No image leaves this browser, and nothing is stored
-        on this computer.</li>
-      <li><strong>It downloads a text reader once</strong> — about 4&nbsp;MB, cached by your browser.</li>
-      <li><strong>Stop whenever you like</strong> — press Stop, or just close the tab.</li>
-    </ul>
+  <!-- ---------------------------------------------------------------- approval -->
+  <div id="consent-card" style="margin-top:18px">
+    <div class="card lend__warn">
+      <h2>Before you lend</h2>
+      <p class="small">
+        Reading pages is hard work for a computer. It keeps the processor and memory busy, and
+        <strong>you may notice a significant slowdown</strong> while it runs — fans spin up, video
+        calls stutter, and other work takes longer.
+      </p>
+      <p class="small">
+        It is recommended that you <strong>don't lend this computer while you are trying to work
+        on it</strong>, or while you need it for anything else demanding. Lend it during a break
+        instead, and stop whenever you like.
+      </p>
+    </div>
 
-    <div class="field" style="margin-top:16px">
+    <div class="field" id="code-field" style="margin-top:16px">
       <label for="code">Session code</label>
       <input id="code" type="text" maxlength="6" autocomplete="off" spellcheck="false"
              placeholder="ABC123" style="letter-spacing:.24em;font-family:var(--mono);font-size:1.3rem;text-transform:uppercase">
     </div>
+
     <button class="btn btn--primary btn--xl btn--block" id="lend-btn" type="button" style="margin-top:12px">Lend this computer</button>
     <p class="small dimmer" id="consent-note" style="margin-top:10px" role="status" aria-live="polite"></p>
   </div>
 
-  <div class="card" id="live-card" style="margin-top:16px" hidden>
+  <!-- ------------------------------------------------------------ contribution -->
+  <div class="card" id="live-card" style="margin-top:18px" hidden>
     <div class="card__head">
       <h2>Your contribution</h2>
-      <span class="pill" id="work-pill">Starting…</span>
+      <span class="pill" id="work-pill">Lending</span>
     </div>
     <div class="statgrid" style="margin-top:14px">
       <div class="stat"><span class="stat__v num" id="s-pages">0</span><span class="stat__l">Pages read</span></div>
-      <div class="stat"><span class="stat__v num" id="s-chars">0</span><span class="stat__l">Characters</span></div>
-      <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Reading time</span></div>
+      <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Processing time</span></div>
     </div>
-    <p class="small dimmer" id="live-note" style="margin-top:12px"></p>
-    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:14px">Stop lending</button>
+    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:16px">Stop lending</button>
   </div>
-
-  <p class="small dimmer" style="margin-top:18px">
-    Nothing is uploaded anywhere: the pages come straight from the host laptop over a peer-to-peer
-    link, and the reader runs inside this tab.
-  </p>
 
 </div>
 

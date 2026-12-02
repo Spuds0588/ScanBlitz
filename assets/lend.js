@@ -1,14 +1,17 @@
 /* ScanBlitz — lend.js
    The public half of "borrow a laptop": a stranger opens a link (or an iframe on somebody's page),
-   presses one button, and lends their browser's spare cycles to a scanning party that has more
-   pages than laptops.
+   agrees, and lends their browser's spare cycles to a scanning party with more pages than laptops.
 
-   Two rules this page exists to keep:
-     1. **Nothing happens before the tap.** No peer, no model download, no connection. The link
-        carries a session code; the code is a suggestion until the person agrees.
-     2. **The lender never sees a page.** Images arrive over the peer link, are read inside this
-        tab, and are discarded. What comes back here is a count: pages, characters, time. No
-        document id, no page id, no recognised text — not even in the log drawer.
+   Two screens, and that is the whole page:
+     1. approve — what it costs (a busy CPU and RAM, a slower computer while it runs) and one button;
+     2. contribute — pages read, processing time, and Stop.
+
+   Three rules this page exists to keep:
+     - **Nothing happens before the tap.** No peer, no model download, no connection.
+     - **The lender never sees a page.** Images arrive over the peer link, are read inside this tab,
+       and are discarded. No document id, no page id, no recognised text — not even in the log.
+     - **The numbers are theirs.** Pages they read, time their computer spent reading them. Nothing
+       about the session, the queue, or anybody else's work.
 
    Protocol is the one worker.html already speaks, because the host needs no third kind of node:
      lend -> host  { t:'hello', role:'worker', mode:'ocr' }
@@ -26,10 +29,9 @@ import * as ocr from './ocr.js';
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
 
-/* The debug drawer is for whoever is looking after the party, but this one sits on a stranger's
-   screen: BufferSink's routine `transfer start` line prints the page id, so it is dropped here.
-   Faults still speak up — an id in a warning is the difference between fixing a lend and guessing
-   at one, and it names nothing a person could read. */
+/* The debug drawer is for whoever looks after the party, but this one sits on a stranger's screen:
+   BufferSink's routine `transfer start` line prints the page id, so it is dropped here. Faults
+   still speak up — an id in a warning names nothing a person could read. */
 const sinkLog = {
   debug() {},
   info: (...a) => log.info(...a),
@@ -43,12 +45,8 @@ const L = {
   peer: null,
   conn: null,
   state: 'idle',        // idle | connecting | lending
-  name: '',
   pages: 0,
-  chars: 0,
   ms: 0,
-  startedAt: 0,
-  tick: null,
   engine: 'not loaded',
   sink: new BufferSink(sinkLog),
 };
@@ -65,11 +63,12 @@ wireDrawer({
 });
 $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
 
-/* A lend link carries the code so nobody has to type six characters. It only fills the box. */
+/* A lend link carries the code, so the person who came from one has nothing to type and nothing to
+   read but the warning and the button. A direct visit still gets the box. */
 const fromUrl = (new URL(location.href).searchParams.get('host') || '').toUpperCase().trim();
 if (fromUrl) {
   $('#code').value = fromUrl;
-  $('#consent-note').textContent = `Someone asked for help with session ${fromUrl}.`;
+  $('#code-field').hidden = true;
 }
 
 $('#lend-btn').addEventListener('click', () => {
@@ -79,12 +78,6 @@ $('#lend-btn').addEventListener('click', () => {
 });
 
 $('#stop-btn').addEventListener('click', () => stop('Stopped. Thanks — close the tab whenever you like.'));
-
-function setConn(text, tone = '') {
-  const chip = $('#conn-chip');
-  chip.textContent = text;
-  chip.className = `pill${tone === 'ok' ? ' pill--ok' : tone === 'warn' ? ' pill--warn' : tone === 'err' ? ' pill--err' : ''}`;
-}
 
 function setWork(text, tone = '') {
   const pill = $('#work-pill');
@@ -99,7 +92,6 @@ async function start(code) {
   $('#lend-btn').disabled = true;
   $('#lend-btn').textContent = 'Connecting…';
   $('#consent-note').textContent = '';
-  setConn('Connecting…', 'warn');
   log.info('lending to', code);
 
   try {
@@ -140,21 +132,17 @@ async function start(code) {
       stop('The session closed. Thanks — this tab did its share.');
     });
     /* Say who we are before anything else: the host only sends pages to a station it has greeted,
-       and this is the same frame a keyboard laptop sends. `mode:'ocr'` is not negotiable here —
-       a review job would put somebody's page on this stranger's screen. */
+       and this is the same frame a keyboard laptop sends. `mode:'ocr'` is not negotiable here. */
     conn.send({ t: 'hello', role: 'worker', mode: 'ocr' });
     log.info('said hello as a lending laptop');
 
     L.state = 'lending';
-    L.startedAt = Date.now();
     $('#consent-card').hidden = true;
     $('#live-card').hidden = false;
     $('#lend-btn').disabled = false;
     $('#lend-btn').textContent = 'Lend this computer';
-    setConn('Lending', 'ok');
-    setWork('Starting…', 'warn');
+    setWork('Lending', 'ok');
     paintStats();
-    startTick();
     log.ok('connected; lending this computer');
     loadEngine();
   } catch (e) {
@@ -164,7 +152,6 @@ async function start(code) {
     L.conn = null;
     $('#lend-btn').disabled = false;
     $('#lend-btn').textContent = 'Lend this computer';
-    setConn('Not lending', 'err');
     $('#consent-note').textContent = e && e.message
       ? `Could not join: ${e.message}.`
       : 'Could not join that session.';
@@ -172,33 +159,25 @@ async function start(code) {
 }
 
 function onControl(data) {
-  if (data.t === 'welcome') {
-    L.name = data.name || '';
-    paintStats();
-    return;
-  }
   if (data.t === 'ping') {
     try { L.conn.send({ t: 'pong', at: data.at }); } catch { /* gone */ }
   }
 }
 
 async function loadEngine() {
+  if (L.engine === 'loading' || L.engine === 'ready') return;
   L.engine = 'loading';
-  setWork('Getting the reader…', 'warn');
+  setWork('Getting ready…', 'warn');
   try {
-    await ocr.init(log, 'eng', (p, msg) => {
-      setWork(`Downloading ${Math.round(p * 100)}%`, 'warn');
-      if (msg) log.debug('reader', msg);
-    });
+    await ocr.init(log, 'eng', (p) => setWork(`Getting ready… ${Math.round(p * 100)}%`, 'warn'));
     L.engine = 'ready';
-    setWork('Ready', 'ok');
+    if (L.state === 'lending') setWork('Lending', 'ok');
     log.ok('text reader ready');
   } catch (e) {
     L.engine = 'failed';
     setWork('Reader failed', 'err');
     log.error('text reader failed', e && e.message ? e.message : e);
   }
-  paintLiveNote();
 }
 
 async function runJob(meta, buffer) {
@@ -211,10 +190,9 @@ async function runJob(meta, buffer) {
     const blob = new Blob([buffer], { type: 'image/jpeg' });
     const res = await ocr.recognize(blob, log);
 
-    const ms = Math.round(performance.now() - t0);
     L.pages += 1;
-    L.chars += res.text.length;
-    L.ms += ms;
+    L.ms += Math.round(performance.now() - t0);
+    setWork('Lending', 'ok');
     paintStats();
 
     L.conn.send({
@@ -225,10 +203,9 @@ async function runJob(meta, buffer) {
       confidence: res.confidence,
       lines: res.lines,
     });
-    /* No docId, no pageId, no text: the lender sees a page number they contributed and nothing
-       that could identify the document on their screen, in a log, or in a screenshot of it. */
-    log.ok('read a page —', res.text.length, 'characters in', ms, 'ms');
-    setWork('Ready', 'ok');
+    /* No docId, no pageId, no text: the lender sees a count, and nothing that could identify the
+       document on their screen, in a log, or in a screenshot of it. */
+    log.ok('read a page —', res.text.length, 'characters');
   } catch (e) {
     log.error('page failed', e && e.message ? e.message : e);
     try {
@@ -236,59 +213,39 @@ async function runJob(meta, buffer) {
         t: 'result', jobId: meta.jobId, pageId: meta.pageId, text: '', confidence: 0, lines: [],
       });
     } catch { /* host gone */ }
-    setWork('One page failed', 'err');
+    setWork('Lending', 'ok');
   }
-  paintLiveNote();
 }
 
 function stop(note) {
-  clearInterval(L.tick);
-  L.tick = null;
   try { if (L.conn) L.conn.close(); } catch { /* already closed */ }
   try { if (L.peer) L.peer.destroy(); } catch { /* already gone */ }
   L.conn = null;
   L.peer = null;
   L.state = 'idle';
-  setConn('Not lending');
-  setWork(L.pages ? `${L.pages} page${L.pages === 1 ? '' : 's'} read` : 'Nothing read', L.pages ? 'ok' : '');
+  setWork('Stopped');
   $('#stop-btn').hidden = true;
   $('#consent-card').hidden = false;
   $('#lend-btn').disabled = false;
   $('#lend-btn').textContent = L.pages ? 'Lend this computer again' : 'Lend this computer';
   $('#consent-note').textContent = note || '';
-  paintLiveNote();
+  paintStats();
+  log.info('stopped lending after', L.pages, 'pages');
 }
 
-function startTick() {
-  clearInterval(L.tick);
-  $('#stop-btn').hidden = false;
-  L.tick = setInterval(() => {
-    if (!L.startedAt) return;
-    const secs = Math.round((Date.now() - L.startedAt) / 1000);
-    const elapsed = secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)} min ${String(secs % 60).padStart(2, '0')} s`;
-    paintLiveNote(elapsed);
-  }, 1000);
+/** "0.4s", "38s", "4m 12s" — a number a person can read, not milliseconds. Under ten seconds it
+    keeps one decimal, because a first page that reads "0s" looks like nothing happened. */
+function clockText(ms) {
+  if (ms < 10000) return `${(ms / 1000).toFixed(1)}s`;
+  const secs = Math.round(ms / 1000);
+  if (secs < 60) return `${secs}s`;
+  return `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, '0')}s`;
 }
 
 function paintStats() {
   $('#s-pages').textContent = L.pages;
-  $('#s-chars').textContent = L.chars >= 1000 ? `${(L.chars / 1000).toFixed(1)}k` : L.chars;
-  $('#s-time').textContent = L.ms >= 1000 ? `${Math.round(L.ms / 1000)}s` : `${L.ms}ms`;
-  paintLiveNote();
-}
-
-function paintLiveNote(elapsed) {
-  const bits = [];
-  if (L.name) bits.push(`Lending as ${L.name}`);
-  if (elapsed) bits.push(`for ${elapsed}`);
-  if (L.engine === 'loading') bits.push('loading the reader');
-  else if (L.engine === 'ready') bits.push('reader ready');
-  else if (L.engine === 'failed') bits.push('reader could not load');
-  $('#live-note').textContent = bits.join(' · ');
+  $('#s-time').textContent = clockText(L.ms);
 }
 
 /* Handles for the headed harness. Nothing here can show a page. */
-window.__SB = {
-  L, start, stop, paintStats,
-  engine: () => L.engine,
-};
+window.__SB = { L, start, stop, paintStats };

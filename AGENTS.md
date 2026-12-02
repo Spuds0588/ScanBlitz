@@ -998,15 +998,24 @@ button, and says how many are lending right now.
 - **Consent first, always.** The link carries the code (`?host=ABC123`) and the code does nothing but
   fill the box. No peer is opened, no model downloaded and no `hello` sent until the person presses
   *Lend this computer*. An iframe that auto-joined would spend a stranger's battery before they had
-  looked at the page.
+  looked at the page. The code box is hidden entirely when the link carried the code, so a person who
+  arrived from a shared link sees a warning and one button and types nothing.
 - **The lender never sees a page.** `lend.js` joins as `{t:'hello', role:'worker', mode:'ocr'}` and
   never anything else; a review job puts a page in front of somebody, and this person agreed to
   spend cycles, not to read the mail. Any job whose `meta.kind` is not `ocr` is dropped, and the
   `docId`/`seq` the host sends are dropped on the floor.
-- **Stats, not content.** The only numbers on the page belong to that computer: pages read,
-  characters, reading time, and how long it has been lending. The log drawer gets no page id either
-  — `BufferSink` is handed a logger that swallows its routine `transfer start <pageId>` debug line.
-  Faults still log: an id in a warning costs the lender nothing and saves the organizer a guess.
+- **Say what it costs, before they agree.** The approval screen carries a warning in its own card
+  and it names the price rather than hinting at it: reading pages keeps the processor and memory
+  busy, **the computer may slow down significantly while it runs**, and it is recommended not to lend
+  while the person is trying to work on that machine or needs it for anything else demanding. A
+  favour that costs somebody an afternoon is not a favour; the sentence is part of the consent.
+- **Two numbers, and that is the whole dashboard.** Pages read and total processing time — time the
+  computer actually spent reading, not how long the tab has been open. Characters, elapsed session
+  time, the station name and the engine's state were all cut on the owner's instruction ("bar
+  minimum"); the pill says *Lending* / *Reading a page…* / *Stopped* and that is the entire status
+  vocabulary. The log drawer gets no page id either — `BufferSink` is handed a logger that swallows
+  its routine `transfer start <pageId>` debug line. Faults still log: an id in a warning costs the
+  lender nothing and saves the organizer a guess.
 - **Stopping keeps the receipt.** Stop closes the peer, brings the consent card back as *Lend this
   computer again*, and leaves the numbers on screen. Somebody who lent for twenty minutes should
   still see what they did.
