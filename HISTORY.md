@@ -5,6 +5,42 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (eighth round) — the host looks like it is working, and the code rides in the URL
+
+- **Reported from production:** the host laptop did not appear to be running the model or
+  parsing anything. Two things were wrong: nothing on the dashboard reported the reading
+  queue's progress, and a reader that failed to load *marked every page `error`*, so a blocked
+  CDN quietly emptied the queue and the pages never got another chance.
+- **`Reading pages` card** replaces the bare `Text recognition: …` line: a progress bar,
+  `N of M read`, `N queued · N failed · about N min left`, the page being read right now with
+  its elapsed seconds, and the reader's state (`downloading … %`, `ready`, `off`, `failed — why`)
+  plus a `Try again` button. The bar counts reads that landed, not attempts.
+- **`ensureReader()`** is one shared promise for the engine (session start, a page arriving
+  early, the retry button). `runLocally` tags an engine failure, and `pumpOcr` stops the sweep
+  and leaves pages `pending` instead of marking them `error`.
+- **The code is in the address bar:** `?code=ABC234` written on start, removed on end, trusted
+  at boot only where this browser already has pages; `openPeer({holdCode:true})` waits 2.5 s
+  per attempt for a still-held `sb-CODE` before minting a new one, so a refresh keeps the code
+  the room already scanned.
+- **Measured** with a headed browser at 1280×800 and a stub archive folder, driving the real
+  card:
+  - mid-sweep with a stub reader: `1 of 6 read`, bar 17%, `5 queued · under a minute left`,
+    `Reading p0002 · phys-0193 · 0s`, `Reader: ready on this laptop.`; after: `6 of 6 read`,
+    bar 100%, `All 6 pages read`.
+  - CDN blocked: `Reader: failed to load — Could not load the OCR engine from the CDN.`,
+    `Stopped: the pages below are still queued, not lost.`, all three pages still `pending`,
+    `Try again` shown; one click after the reader came back read all three.
+  - layout: health card 572–810 with a failure present (buttons end 791), ~790 with none, so the
+    card and its buttons stay above the 800 fold; the card is one card, not two, for that reason.
+  - URL helpers: `setUrlCode('XYZ789')` → `?code=XYZ789`, `urlCode()` → `XYZ789`, clearing
+    removes only that parameter, and a junk code (`IIIlll`) is ignored.
+- **Not tested:** a real session start against the PeerJS cloud (no folder handle survives in a
+  stub, so `startSession` could not run here), which means the `holdCode` retry was written and
+  reviewed but not exercised against the signalling server; and a real Tesseract download — the
+  reader was always a stub.
+
+---
+
 ## 2026-12-02 (seventh round) — Fix page: straighten, even the light, adjust contrast
 
 - **Asked for:** additional document-correcting tools, e.g. adjusting for photo angle and

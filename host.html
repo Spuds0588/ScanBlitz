@@ -37,7 +37,18 @@
   .dash__join { grid-area: join; }
   .dash__rank { grid-area: rank; }
   .dash__stats { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .dash__health { grid-area: health; }
+  .dash__health { grid-area: health; display: grid; gap: 12px; align-content: start; }
+
+  /* what the host laptop itself is doing: a bar that moves, a count, an ETA, the reader's
+     own state — the thing that was invisible in production */
+  .read-bar {
+    height: 8px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden;
+    background: var(--surface-3, #e6e3dc); border: 1px solid var(--line-soft, var(--line));
+  }
+  #read-bar-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 240ms ease; }
+  .read-line { font-size: 0.82rem; line-height: 1.28; color: var(--ink-2, var(--ink)); margin: 0; }
+  .read-line--dim { color: var(--ink-3); }
+  @media (prefers-reduced-motion: reduce) { #read-bar-fill { transition: none; } }
   @media (max-width: 980px) {
     /* Narrow: the rankings still come straight after the code — they are the second thing
        anyone looks at, and a phone-shaped window should not bury them under the counts. */
@@ -326,12 +337,31 @@
           <div class="card stat-card"><span class="stat-card__v num" id="stat-flagged">0</span><span class="stat-card__l">With private text</span></div>
         </div>
 
-        <div class="card dash__health">
-          <div class="card__head"><h2>Session</h2><span class="pill" id="elapsed-pill">0:00</span></div>
-          <p class="small dimmer" id="ocr-line"></p>
-          <p class="small dimmer" id="faces-line" style="margin-top:6px"></p>
-          <p class="small dimmer" id="audit-line" style="margin-top:6px">Nothing to look at by hand</p>
-          <button class="btn" id="review-open" type="button" style="margin-top:12px" disabled>Review pages…</button>
+        <div class="dash__health">
+          <div class="card">
+            <div class="card__head">
+              <h2>Reading pages</h2>
+              <span class="row" style="gap:6px">
+                <span class="pill pill--live" id="read-pill" aria-live="polite">0 of 0 read</span>
+                <span class="pill" id="elapsed-pill">0:00</span>
+              </span>
+            </div>
+            <div class="read-bar" id="read-bar" role="progressbar" aria-label="Pages read"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="read-bar-fill"></span>
+            </div>
+            <p class="read-line" id="ocr-line"></p>
+            <p class="read-line read-line--dim" id="read-now"></p>
+            <p class="read-line read-line--dim" id="read-engine"></p>
+            <p class="read-line read-line--dim" id="faces-line" hidden></p>
+            <div class="row" style="justify-content:space-between; align-items:center; margin-top:10px; gap:10px">
+              <p class="read-line read-line--dim" id="audit-line" style="margin:0">Nothing to look at by hand</p>
+              <span class="row" style="gap:8px; flex:0 0 auto">
+                <button class="btn btn--quiet" id="read-retry" type="button" hidden>Try again</button>
+                <button class="btn" id="review-open" type="button" disabled>Review pages…</button>
+              </span>
+            </div>
+          </div>
         </div>
 
       </div>

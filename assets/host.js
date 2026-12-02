@@ -52,6 +52,15 @@ const thumbUrls = new Map();
 /* ocr */
 let ocrRunning = false;
 let ocrEngineState = 'off';   // off | loading | ready | error
+/* What the Reading card reports: how far the engine download got, why it failed if it did,
+   which page is in front of the reader right now, and how long recent pages took. The owner's
+   report from production was that nothing on the dashboard showed the host working at all. */
+let readEngineProgress = 0;
+let readEngineError = '';
+let readCurrent = null;
+const readTimings = [];
+let readTicker = null;
+let readerPromise = null;
 
 /* ------------------------------------------------------------------ *
  * boot
@@ -89,6 +98,7 @@ async function boot() {
   wireSetup();
   wireCast();
   wireAdjust();
+  wireReadCard();
   /* A cast window can be opened before anyone presses Cast: listen from boot so
      its hello finds the host and it gets a snapshot straight away. */
   castChannelRef();
@@ -116,6 +126,20 @@ async function boot() {
   runState = await archive.loadRunState();
   if (runState && runState.active) {
     log.info('last session was still live', runState.code || '(no code)', '·', archive.pages.length, 'pages');
+  }
+  /* The code in the address bar outlives a cleared database, a second laptop tab or a crash
+     that never wrote the run state. It is only trusted on a browser that already has pages
+     from a session, so opening a shared link elsewhere cannot steal a code. */
+  const fromUrl = urlCode();
+  if (fromUrl && (!runState || !runState.active) && archive.writable && archive.pages.length) {
+    log.info('the address bar names session', fromUrl, '— reopening it');
+    runState = {
+      code: fromUrl,
+      startedAt: (runState && runState.startedAt) || Date.now(),
+      active: true,
+      endedAt: null,
+      recoveredFromUrl: true,
+    };
   }
   const stillToRead = archive.pages.filter((p) => p.ocrStatus === 'pending').length;
   if (stillToRead && !(runState && runState.active)) {
@@ -587,6 +611,37 @@ function wireTabs() {
   });
 }
 
+/* ------------------------------------------------------------------ *
+ * the code in the address bar
+ * ------------------------------------------------------------------ *
+ * `host.html?code=ABC234` says which session this laptop is. A refresh then knows the code
+ * before IndexedDB has even been read, and `openPeer` can wait for the previous page to let go
+ * of `sb-ABC234` instead of minting a new one and making the room rescan. Written with
+ * `replaceState`, so the browser's back button never walks through a session's codes.
+ */
+const URL_CODE_KEY = 'code';
+const CODE_SHAPE = /^[2-9A-HJ-NP-Z]{6}$/;
+
+function urlCode() {
+  try {
+    const raw = (new URL(location.href).searchParams.get(URL_CODE_KEY) || '').toUpperCase();
+    return CODE_SHAPE.test(raw) ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
+function setUrlCode(next) {
+  try {
+    const url = new URL(location.href);
+    if (next) url.searchParams.set(URL_CODE_KEY, next);
+    else url.searchParams.delete(URL_CODE_KEY);
+    history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch (e) {
+    log.warn('could not put the code in the address bar', e && e.message);
+  }
+}
+
 async function startSession(opts = {}) {
   const resume = !!opts.resume;
   archive.collection = readForm();
@@ -598,8 +653,12 @@ async function startSession(opts = {}) {
 
   /* A resumed session keeps its old code, so `sb-CODE` is the same PeerJS id and every
      phone that is already retrying finds this laptop again on its own. */
-  const wanted = resume && runState && runState.code ? runState.code : randomCode();
-  const res = await openPeer({ code: wanted, log });
+  /* Prefer, in order: the code of the session being resumed, a code handed in, the code in
+     the address bar, then a fresh one. Holding a code that is still held by the page this
+     one replaced is what makes a refresh invisible to the room. */
+  const fromUrl = opts.code || urlCode();
+  const wanted = resume && runState && runState.code ? runState.code : (fromUrl || randomCode());
+  const res = await openPeer({ code: wanted, log, holdCode: !!(resume || fromUrl) });
   peer = res.peer;
   code = res.code;
   if (resume && wanted !== code) {
@@ -633,17 +692,11 @@ async function startSession(opts = {}) {
   paintLeaderboard();
   startElapsed();
 
+  setUrlCode(code);
   if (archive.collection.ocrEnabled) {
-    ocrEngineState = 'loading';
+    ensureReader().then(() => pumpOcr()).catch(() => { /* the card says why */ });
+  } else {
     paintOcrLine();
-    ocr.init(log).then(() => {
-      ocrEngineState = 'ready';
-      paintOcrLine();
-      pumpOcr();
-    }).catch(() => {
-      ocrEngineState = 'error';
-      paintOcrLine();
-    });
   }
 
   if (resume) {
@@ -1075,10 +1128,14 @@ function faceCount() {
 function paintFaceLine() {
   const el = $('#faces-line');
   if (!el) return;
+  /* The card is already dense; a job that does not look for faces does not need a line
+     saying so, and every line here costs the session its place above the fold. */
   if (!archive.collection.facesEnabled) {
-    el.textContent = 'Face finding is off for this job.';
+    el.hidden = true;
+    el.textContent = '';
     return;
   }
+  el.hidden = false;
   const st = { off: 'ready when a photo arrives', loading: 'loading model…', ready: 'ready', error: 'model failed to load' }[faceEngineState] || 'ready';
   const queued = pendingFaces().length;
   el.textContent = `Faces: ${st} · ${faceCount()} found · ${archive.persons.length} person${archive.persons.length === 1 ? '' : 's'}`
@@ -1326,17 +1383,181 @@ function reviewWorker() {
   return null;
 }
 
-function paintOcrLine() {
-  const el = $('#ocr-line');
-  if (!el) return;
-  if (!archive.collection.ocrEnabled) {
-    el.textContent = 'Text recognition is off for this session.';
-    return;
+/* ------------------------------------------------------------------ *
+ * the Reading card — what the host laptop is doing, made visible
+ * ------------------------------------------------------------------ *
+ * Reported from production: nothing on the dashboard showed the host running the model or
+ * parsing anything, so there was no way to tell "working through 40 pages" from "stopped".
+ * This card answers, at a glance and from across the room: how many pages are read, how many
+ * are still queued, which page is in the reader right now, how long the rest should take, and
+ * whether the reader itself is downloading, ready, off, or broken (with the reason).
+ */
+function ocrCounts() {
+  let done = 0;
+  let error = 0;
+  let pending = 0;
+  for (const p of archive.pages) {
+    if (p.ocrStatus === 'error') error++;
+    else if (p.ocrStatus === 'done') done++;
+    else pending++;
   }
-  const st = { off: 'off', loading: 'loading engine…', ready: 'ready', error: 'engine failed to load' }[ocrEngineState];
+  return { done, error, pending, total: archive.pages.length };
+}
+
+/** "about 2 min left", from how long the last dozen pages actually took. */
+function readEta(pending) {
+  if (!pending || !readTimings.length) return '';
+  const avg = readTimings.reduce((a, b) => a + b, 0) / readTimings.length;
+  const secs = Math.round((pending * avg) / 1000);
+  if (secs < 40) return 'under a minute left';
+  if (secs < 100) return 'about a minute left';
+  return `about ${Math.round(secs / 60)} min left`;
+}
+
+function engineSentence() {
+  if (!archive.collection.ocrEnabled) return 'Reader: off for this session (setup switch).';
+  if (ocrEngineState === 'loading') {
+    return readEngineProgress > 0 && readEngineProgress < 1
+      ? `Reader: downloading the engine… ${Math.round(readEngineProgress * 100)}%`
+      : 'Reader: loading the engine…';
+  }
+  if (ocrEngineState === 'ready') return 'Reader: ready on this laptop.';
+  if (ocrEngineState === 'error') return `Reader: failed to load${readEngineError ? ` — ${readEngineError}` : ''}.`;
+  return 'Reader: not started yet.';
+}
+
+function paintOcrLine() {
+  const pill = $('#read-pill');
+  if (!pill) return;
+  const c = ocrCounts();
+  /* The bar is reads that landed. A failed page is reported on its own line instead of being
+     counted as progress, so 100% never means "all nine tried". */
+  const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+  pill.textContent = `${c.done} of ${c.total} read`;
+  const fill = $('#read-bar-fill');
+  if (fill) fill.style.width = `${pct}%`;
+  const bar = $('#read-bar');
+  if (bar) bar.setAttribute('aria-valuenow', String(pct));
+
+  const bits = [];
+  if (c.pending) bits.push(`${c.pending} queued`);
+  if (c.error) bits.push(`${c.error} failed`);
+  const eta = readEta(c.pending);
   const worker = liveWorker();
-  const pending = pendingOcr().length;
-  el.textContent = `Text recognition: ${st} · ${pending} queued${worker ? ` · 1 extra laptop (${worker.name})` : ''}`;
+  const tapNote = worker ? ` · 1 extra laptop (${worker.name})` : '';
+  $('#ocr-line').textContent = !archive.collection.ocrEnabled
+    ? 'Nothing is being read: text recognition is off for this session.'
+    : !c.total
+      ? 'No pages yet — reading starts the moment one lands on disk.'
+      : (c.pending || c.error)
+        ? `${bits.join(' · ')}${eta ? ` · ${eta}` : ''}${tapNote}`
+        : `All ${c.done} page${c.done === 1 ? '' : 's'} read${tapNote}`;
+
+  const now = $('#read-now');
+  if (now) {
+    if (readCurrent && ocrRunning) {
+      const secs = Math.max(0, Math.round((Date.now() - readCurrent.at) / 1000));
+      now.textContent = `Reading p${String(readCurrent.seq).padStart(4, '0')} · ${readCurrent.docId} · ${secs}s`;
+    } else if (!archive.collection.ocrEnabled) {
+      now.textContent = '';
+    } else if (c.pending && ocrEngineState === 'error') {
+      now.textContent = 'Stopped: the pages below are still queued, not lost.';
+    } else if (c.pending) {
+      now.textContent = archive.dir ? 'Waiting for the reader…' : 'Waiting for a save folder.';
+    } else if (c.error) {
+      now.textContent = `${c.error} page${c.error === 1 ? '' : 's'} could not be read — Try again re-queues them.`;
+    } else if (c.total) {
+      now.textContent = 'Every page has been read.';
+    } else {
+      now.textContent = '';
+    }
+  }
+
+  const engine = $('#read-engine');
+  if (engine) engine.textContent = engineSentence();
+
+  const retry = $('#read-retry');
+  if (retry) {
+    /* A failed page is retryable whenever there are failed pages: the click re-queues them and
+       the reader loads if it has to. Only the wording changes with the engine's state. */
+    const canRetry = ocrEngineState === 'error' || c.error > 0;
+    retry.hidden = !canRetry || !archive.collection.ocrEnabled;
+    retry.textContent = ocrEngineState === 'error'
+      ? 'Load the reader again'
+      : `Read the ${c.error} failed page${c.error === 1 ? '' : 's'} again`;
+  }
+}
+
+/**
+ * Start (or join) the reader loading, once.
+ *
+ * Every caller shares one promise: the session start, a page arriving before it is ready, and
+ * the "load the reader again" button all wait on the same download instead of starting three.
+ * A failure is *not* a page failure — see pumpOcr, which leaves the queue alone when the
+ * engine itself is missing.
+ */
+function ensureReader() {
+  if (ocrEngineState === 'ready') return Promise.resolve();
+  if (readerPromise) return readerPromise;
+  ocrEngineState = 'loading';
+  readEngineProgress = 0;
+  readEngineError = '';
+  paintOcrLine();
+  readerPromise = ocr.init(log, 'eng', (p) => {
+    readEngineProgress = p;
+    paintOcrLine();
+  }).then(() => {
+    ocrEngineState = 'ready';
+    readEngineProgress = 1;
+    readEngineError = '';
+    paintOcrLine();
+  }).catch((e) => {
+    ocrEngineState = 'error';
+    readEngineError = (e && e.message) || 'could not start the reader';
+    log.error('ocr engine failed to load', readEngineError);
+    paintOcrLine();
+    const err = new Error(readEngineError);
+    err.engine = true;
+    throw err;
+  }).finally(() => {
+    readerPromise = null;
+  });
+  return readerPromise;
+}
+
+function startReadTicker() {
+  if (readTicker) return;
+  readTicker = setInterval(() => paintOcrLine(), 1000);
+}
+
+function stopReadTicker() {
+  clearInterval(readTicker);
+  readTicker = null;
+}
+
+function wireReadCard() {
+  const btn = $('#read-retry');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      if (ocrEngineState === 'error') {
+        ocrEngineState = 'off';
+        await ensureReader();
+        pumpOcr();
+      } else {
+        const failed = archive.pages.filter((p) => p.ocrStatus === 'error');
+        for (const p of failed) await archive.updatePage(p.pageId, { ocrStatus: 'pending' });
+        log.info('re-queued failed pages', failed.length);
+        enqueueOcr();
+      }
+    } catch (e) {
+      log.warn('reader retry failed', e && e.message);
+    } finally {
+      btn.disabled = false;
+      paintOcrLine();
+    }
+  });
 }
 
 async function pumpOcr() {
@@ -1344,6 +1565,7 @@ async function pumpOcr() {
   if (!pendingOcr().length) { paintOcrLine(); scheduleOcrWatchdog(); return; }
 
   ocrRunning = true;
+  startReadTicker();
   paintOcrLine();
   /* One pass may not clear everything (a page can arrive mid-pass), and a page whose write
      never lands must not spin the loop: each page is attempted at most once per pass. */
@@ -1354,6 +1576,9 @@ async function pumpOcr() {
       const rec = pendingOcr().find((p) => !attempted.has(p.pageId));
       if (!rec) break;
       attempted.add(rec.pageId);
+      readCurrent = { pageId: rec.pageId, docId: rec.docId, seq: rec.seq, at: Date.now() };
+      const startedAt = Date.now();
+      paintOcrLine();
       log.debug('ocr job start', rec.pageId, 'of', pendingOcr().length);
 
       let res = null;
@@ -1370,7 +1595,18 @@ async function pumpOcr() {
           res = await runLocally(rec);
         }
       } catch (e) {
+        /* The engine missing is not the page's fault: leave it `pending` and stop the sweep,
+           so a reader that never loaded cannot burn the whole archive into `error` (it did
+           exactly that before this line, and the pages then looked read-able to nobody). */
+        if (e && e.engine) {
+          log.warn('reader unavailable;', pendingOcr().length, 'pages stay queued');
+          readCurrent = null;
+          paintOcrLine();
+          break;
+        }
         log.warn('ocr failed', rec.pageId, e && e.message ? e.message : e);
+        readTimings.push(Date.now() - startedAt);
+        if (readTimings.length > 12) readTimings.shift();
         await archive.updatePage(rec.pageId, { ocrStatus: 'error' });
         paintOcrLine();
         continue;
@@ -1443,24 +1679,28 @@ async function pumpOcr() {
         pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
       }
       if (flags.length) log.info('page flagged for review', rec.pageId, flags.map((f) => f.id).join(','));
+      readTimings.push(Date.now() - startedAt);
+      if (readTimings.length > 12) readTimings.shift();
+      readCurrent = null;
       paintOcrLine();
       await sleep(40);
     }
   } finally {
     ocrRunning = false;
+    readCurrent = null;
+    stopReadTicker();
     paintOcrLine();
     scheduleOcrWatchdog();
   }
 }
 
 async function runLocally(rec) {
-  if (ocrEngineState === 'error') throw new Error('ocr engine unavailable');
-  if (ocrEngineState !== 'ready') {
-    ocrEngineState = 'loading';
-    paintOcrLine();
-    await ocr.init(log);
-    ocrEngineState = 'ready';
+  if (ocrEngineState === 'error') {
+    const err = new Error(readEngineError || 'the reader is not available');
+    err.engine = true;
+    throw err;
   }
+  await ensureReader();
   const blob = await pageBlob(archive, rec);
   if (!blob) throw new Error('page file not found on disk');
   return await ocr.recognize(blob, log);
@@ -1842,6 +2082,7 @@ function paintStats() {
     $('#stat-vols').textContent = new Set(archive.pages.map((p) => p.stationId)).size;
         $('#stat-flagged').textContent = flaggedCount();
     paintAuditLine();
+    paintOcrLine();
   }
 }
 
@@ -2197,6 +2438,7 @@ async function endSession() {
   if (!ok) return;
 
   sessionActive = false;
+  setUrlCode(null);
   if (runState) {
     runState = { ...runState, active: false, endedAt: new Date().toISOString() };
     archive.saveRunState(runState).catch((e) => log.warn('run state save failed', e));
@@ -2335,6 +2577,7 @@ window.__SB = {
     queue: auditQueue(archive.pages).map((p) => p.pageId),
   }),
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
+  urlCode, setUrlCode, ocrCounts, ensureReader, paintOcrLine,
   cast: {
     request: () => castRequest,
     attach: attachCastConnection,

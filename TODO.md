@@ -71,6 +71,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Fixing a page on a real photographed sheet, and a correction landing in a backup folder
 - [x] Cast asks the browser for a display (`PresentationRequest.start()`, `defaultRequest` for
       the Cast menu) with the big-screen window as the fallback
+- [x] Reading pages card: queue length, progress bar, page being read, ETA, reader state
+- [x] A reader that fails to load no longer marks pages `error`; `Try again` re-queues them
+- [x] Session code in the address bar (`?code=`), and a refresh waits for a held `sb-CODE`
+- [ ] Check a real refresh against the PeerJS cloud: same code back, phones rejoin, no rescan
 - [ ] Cast to a real Chromecast or TV; if the receiver must be a registered Cast app, decide
       between a registered receiver and the Chrome presentation-display path
 - [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install

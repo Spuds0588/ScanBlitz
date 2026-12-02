@@ -328,6 +328,40 @@ cost a page, a reading job, or a phone's place in the session.
 - **`window.__SB.cast`** exposes the request, the attach, a manual post and the connection, so a
   headed run can check both branches with a stubbed `start()` and no cast hardware (done
   2026-12-02: fallback and connected paths both, 5 snapshots over the fake connection).
+- **The host has to look like it is working, because the owner could not tell.** Reported from
+  production: "I didn't see the host laptop running the model or parsing any of the documents."
+  The dashboard's health card is now **Reading pages** — a real progress bar, `N of M read` in
+  the head, `N queued · N failed · about 2 min left`, the page in the reader right now
+  (`Reading p0014 · phys-0193 · 3s`), and the reader's own state: *downloading … 62%*, *ready on
+  this laptop*, *off for this session (setup switch)*, or *failed to load — <reason>*. The bar
+  counts **reads that landed**, so 100% never means "all nine tried"; a failure has its own line
+  and its own button.
+  - **Everything is derived from `ocrStatus`,** like the queue itself (§2.7): `ocrCounts()` reads
+    the archive, so a reload mid-sweep shows the same numbers, and `paintOcrLine()` is called from
+    `paintStats()`, after every page, and once a second while a sweep is running (for the elapsed
+    seconds on the current page).
+  - **The ETA comes from the last twelve pages actually read,** not from a fixed guess.
+  - **One loader.** `ensureReader()` is a single shared promise: the session start, a page that
+    arrives before the engine is ready, and the retry button all wait on the same download.
+- **A missing reader is not a failed page.** `runLocally` throws an error tagged `engine`, and
+  `pumpOcr`'s catch stops the sweep and leaves the page `pending` instead of stamping it
+  `error`. Before this, a blocked CDN cost the whole archive: every page was marked `error` by
+  an engine that never loaded, and nothing said so. Measured with the CDN deliberately blocked:
+  three pages stayed `pending`, the card read `Reader: failed to load — Could not load the OCR
+  engine from the CDN.` / `Stopped: the pages below are still queued, not lost.`, the retry
+  button appeared, and clicking it once the reader was back read all three (3 of 3, bar 100%).
+  - **`Try again`** loads the reader again when the engine is the problem, and re-queues the
+    failed pages when it is not (`ocrStatus: 'error'` → `'pending'`).
+- **The session code lives in the address bar.** `host.html?code=ABC234` is written with
+  `history.replaceState` when a session starts and removed when one is ended. A refresh then
+  knows the code before IndexedDB is read, and at boot a code in the URL is trusted when there
+  are already pages from a session in this browser (`archive.writable && archive.pages.length`),
+  so a cleared database or a crashed tab can still reopen the same session. Never trust it on a
+  browser with no archive: a shared link must not steal a code.
+  - **A held code is waited for, not replaced.** `openPeer({ holdCode: true })` retries the same
+    `sb-CODE` every 2.5 s while the signalling server still says `unavailable-id` — the normal
+    state for a few seconds after a refresh — and only mints a new code when the waits run out.
+    That is what "pick up where it left off" means to the room: the same code, no rescan.
 - **Reconnect is loud, bounded and honest.** The phone watches `conn.close`, `peer.error`,
   `peer-unavailable`, a 5 s ping/pong heartbeat (14 s of silence = dead link), `online` /
   `offline` and `visibilitychange`; retries back off 1/2/4/8/15 s with 0–400 ms of jitter so

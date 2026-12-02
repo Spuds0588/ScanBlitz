@@ -374,7 +374,7 @@ export async function loadPeerJS() {
  * Opens a peer with a stable session id. Retries with fresh codes on
  * 'unavailable-id' so two organizers can never fight over the same room code.
  */
-export async function openPeer({ code, log, attempts = 5 }) {
+export async function openPeer({ code, log, attempts = 5, holdCode = false }) {
   const Peer = await loadPeerJS();
   for (let i = 0; i < attempts; i++) {
     const id = peerIdFor(code);
@@ -397,6 +397,15 @@ export async function openPeer({ code, log, attempts = 5 }) {
     try { peer.destroy(); } catch { /* already gone */ }
     log.warn('peer open failed', id, outcome.reason);
     if (outcome.reason !== 'unavailable-id' && outcome.reason !== 'timeout') break;
+    /* A refresh, a crashed tab or a lid closed mid-party leaves the signalling server holding
+       this id for a little while. Waiting for it is the whole point of resuming: the same code
+       comes back, so every phone that is already retrying finds this laptop again without a
+       rescan. Only when the wait runs out does a new code get minted. */
+    if (holdCode && outcome.reason === 'unavailable-id' && i < attempts - 1) {
+      log.info('code still held by the page before this one; waiting 2.5 s for it', code);
+      await new Promise((r) => setTimeout(r, 2500));
+      continue;
+    }
     code = randomCode();
     log.info('retrying with new code', code);
   }
