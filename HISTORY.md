@@ -5,6 +5,34 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (fourteenth round) — Google image search for covers, researched and filed
+
+- **Asked:** wire Google image search for title page or cover matching, "if our VLM would support
+  it", into a future phase "if possible and would have high accuracy". Nothing was built; the
+  answer needed the market checked first.
+- **Google has no reverse-image API.** Lens has none public; Cloud Vision **Web Detection** is the
+  official substitute — web entities with scores, full/partial matching images, pages with matching
+  images, visually similar images, a best-guess label — at $3.50 per 1,000 after 1,000 free each
+  month, and it needs a Cloud project plus credentials. A credential shipped to a static page breaks
+  §2.6, so this route is closed by architecture before policy even matters. Bing's Visual Search was
+  retired 11 Aug 2025, TinEye sells prepaid bundles from $200 / 5,000 searches, Yandex sells
+  search-by-image through Yandex Cloud.
+- **Accuracy is the wrong question for the material we scan.** Web Detection answers "where else on
+  the web is this picture". A photographed 19th-century title page normally has no indexed twin, so
+  the answer is generic entities and a best-guess label; it would be strong for modern covers and
+  for pamphlets already scanned by Internet Archive / HathiTrust / Google Books. Recorded as an
+  expectation, not a measurement — there was nothing to measure without a key.
+- **The accurate, private half is text, not images.** Checked live: Open Library's `search.json`
+  and `/api/books` return `access-control-allow-origin: *` (a browser `fetch` from this static page
+  is allowed), need no key or account, and answer from the page's own words —
+  `title:"brown's almanac"` came back with *Brown's almanac, no. XXIV [for] 1861* and the 1868
+  pocket memorandum, publisher `D.B. Brooks & Brother`. That is a title-page match a cataloguer can
+  verify, with no image leaving the laptop. Google Books was checked as a fallback and is out:
+  keyless requests now return HTTP 429 with a daily quota of 0.
+- **Written down:** `TODO.md` → Phase 5 (routes, guardrails, the suggestion-not-a-decision rule,
+  the join-sheet copy consequence) and an AGENTS §2.6 rule that a page leaving the machine is a
+  product decision with a named consent switch.
+
 ## 2026-12-02 (thirteenth round) — the laptop scans in its own tab, and the sheet for the table
 
 - **Reported:** the join card's button ("Open the scanner on this laptop") is not supported that

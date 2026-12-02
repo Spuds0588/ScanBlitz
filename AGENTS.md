@@ -39,6 +39,18 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
    disk write fails, the Host sends `nack` and the phone keeps the page in its queue.
 6. **No secrets, no accounts, no cloud.** Phase 1 has no OAuth, no tokens, no server. If you
    find yourself adding a backend, you have misread the phase.
+   - **A third-party lookup is a product decision, not a wiring detail.** Anything that sends a
+     captured page to somebody else's server (reverse image search, a hosted vision API, cloud
+     OCR) contradicts the line printed on the join sheet: "Pages go straight to the host laptop.
+     Nothing is uploaded anywhere." Such a feature ships switched off, one page at a time, behind
+     a per-session consent switch that names the service, never for a page carrying private-text
+     flags — and the copy for that session says what leaves the laptop.
+   - **Google sells no reverse-image-search API.** Lens has none public; Cloud Vision **Web
+     Detection** is the official substitute (web entities, matching images, pages with matching
+     images, best-guess label) at $3.50 per 1,000 after 1,000 free a month, and it needs a Cloud
+     project plus credentials — a key in a static page is exactly what this section forbids.
+     Bing's Visual Search was retired in August 2025. Details, and the keyless route that *is*
+     allowed, are in `TODO.md` → "Phase 5 — catalogue matching".
 7. **The archive is the work queue.** OCR work is derived from `ocrStatus` on the archive
    records, never from a side queue: anything still `pending` gets read, in capture order.
    A side queue can lose a page (it did, twice, on 2026-12-01) and a page nobody reads is

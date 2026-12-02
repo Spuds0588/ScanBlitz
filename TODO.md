@@ -292,6 +292,45 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] There is no web API that drives a scanner: WebUSB/WebHID see a device but cannot run TWAIN/WIA/
       SANE, and each vendor ships its own protocol. Paper goes through the scanner's own software first
 
+## Phase 5 — catalogue matching for title pages and covers  (not scheduled, 2026-12-02)
+Asked for after the laptop-scanning round: "if our VLM would support it, we could consider wiring in
+Google image search for title page or cover matching — add to a future phase if possible and would
+have high accuracy."
+
+**The image half is both blocked and inaccurate for our material.** Google sells no reverse-image
+API (Lens has none public). The official substitute is Cloud Vision **Web Detection** — web entities
+with scores, full and partial matching images, pages with matching images, similar images, a
+best-guess label — at $3.50 per 1,000 after 1,000 free a month, needing a Cloud project and
+credentials, i.e. a key in a static page (§2.6 forbids it, so this is architecture, not policy).
+Bing's Visual Search was retired 11 Aug 2025; TinEye sells prepaid bundles from $200 / 5,000;
+Yandex sells search-by-image through Yandex Cloud. And the question Web Detection answers is "where
+else on the web is this picture": a photographed 19th-century title page or a hand-written cover
+usually has no indexed twin, so the reply is generic entities and "title page / old book" — no
+measurement to claim here, but that is what the shape of the answer allows. It *would* be strong for
+what has an indexed twin: modern covers, pamphlets already scanned by Internet Archive / HathiTrust /
+Google Books, postcards, prints.
+
+**The half that can be accurate, and is allowed:** a title page is text, and we already read text.
+- [ ] When a page reads as `text` and looks like a title page (short lines, a date, a publisher
+      line — or the VLM's own caption), query **Open Library** with the page's own words. Free, no
+      key, no account, 1 request/s (3 with an identifying `User-Agent`), and
+      `access-control-allow-origin: *` — verified live 2026-12-02 on `search.json` and `/api/books`,
+      so a static page can call it directly. The same check measured `title:"brown's almanac"` →
+      *Brown's almanac, no. XXIV [for] 1861* and the 1868 pocket memorandum, publisher
+      `D.B. Brooks & Brother`.
+- [ ] Offer it as a **suggestion**, not a write: `titleSuggestion`, `titleSource`, `titleScore` on
+      the page/record and a column in the CSV; confirming sets the title, rejecting clears it, and
+      a person's title is never overwritten. Same rule as the audit queue (§15).
+- [ ] Only behind an explicit per-session switch, and only the words — no image leaves the laptop.
+- [ ] Google Books is not a fallback for this: keyless requests now return HTTP 429 with a daily
+      quota of 0 (reported 15 Nov 2026), so it needs a key too.
+- [ ] If a cover search is ever tried, compare **against a known catalogue cover**
+      (`covers.openlibrary.org` by ISBN/OLID) instead of hunting the open web: a local perceptual
+      hash is defensible against a reference image, the opposite direction from the
+      capture-vs-capture test §2.8 forbids — and it stays a candidate generator, never a decision.
+- [ ] Any image route needs the join sheet's promise reworded for the sessions that enable it and a
+      consent switch that names Google (AGENTS §2.6).
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real
