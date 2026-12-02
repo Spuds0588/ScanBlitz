@@ -5,6 +5,37 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (later still) — a photographed-document test bed
+
+Tuning needs real photographs, not drawn fixtures, so `testbed/` now holds **194 photos of
+113 documents** (1324–1987), all camera captures, downscaled to the 2400 px the product
+stores:
+
+- **DocPTBench** (Apache-2.0): 51 modern documents, 102 photos — newspaper pages and
+  handwritten notes on a desk, two captures each (perspective, shadow, a hand holding the
+  sheet, crumple).
+- **SmartDoc-QA** (CC BY 4.0): 30 documents, 60 photos — one mild single distortion and one
+  harsh multiple distortion each, with light, rotation, angle, blur and occlusion in the
+  manifest. Read out of the 13 GB Zenodo zip over HTTP Range requests; the zip is never
+  downloaded.
+- **Wikimedia Commons** (CC0/PD): 32 photographs of 32 documents — 16th-century charters
+  with wax seals, a 1793 deed, a 1942 handwritten will, a 2018 deed poll, account books,
+  contracts.
+
+Chosen by rule, not by eye: a Commons file must carry camera EXIF and no scanner software,
+and must pass the product's own ink/colour measure at 128 px. The first colour test was too
+strict — it threw out good phone photos with a colour cast or a coloured table (colour 0.86
+on a readable manuscript) — so it now rejects only a frame that is a scene: saturated and
+almost no ink. Wikimedia 429s a fast bot, so the fetcher backs off and waits 1.5 s between
+downloads.
+
+`testbed/images/` is gitignored; `fetch.py`, `manifest.json` and the README are committed.
+
+**Limits:** no page came from a real scanning party; there is no OCR ground truth (SmartDoc
+QA's transcripts sit unfetched inside its zip); there are no flatbed scans; and the
+non-English subset (Chinese notes; Russian, Hungarian, Catalan and Latin documents) tests
+layout and material only, not English OCR.
+
 ## 2026-12-02 (later) — the local models double-checked: the gate, the faint page, no downscale
 
 Second headed-Chrome pass over all four local pipelines, on fresh fixtures (a rendered

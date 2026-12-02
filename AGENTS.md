@@ -179,6 +179,11 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
 4. Test the scanner at **390×844** (phone) and **1280×800** (host). Check both colour schemes.
 5. Re-read the console log array from the page (`window.__SB_LOGS`) and assert zero `error`
    level entries before calling anything done.
+6. **Tune against photographs, not drawings.** `testbed/` holds 194 camera photographs of
+   113 documents (1324–1987) with their capture details in `manifest.json`; `testbed/fetch.py`
+   rebuilds it. Read those files through the real modules before changing a threshold in
+   `classifyPage`, `refineMaterial`, `photoLike` or the caption prompt — a drawn fixture
+   cannot show a colour cast, a hand on the page or a curved binding.
 
 ---
 

@@ -48,7 +48,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Host-side duplicate detection: SHA-256 for a re-sent capture, OCR-text similarity proposes a re-shot page
 - [x] Repeat candidates need a human: "Same page" / "Keep both" in the gallery; nothing leaves the exports until clicked
 - [x] Boilerplate guard: number tokens (dates, amounts, case numbers) must match, so two contracts off one template are not flagged
-- [ ] Thresholds checked against real volunteer captures — they come from drawn fixtures and synthetic OCR noise
+- [ ] Thresholds checked against real volunteer captures — `testbed/` now carries 113 photographed documents (1504–2018) to tune against, but no page from an actual scanning party yet
+- [x] Photographed-document test bed: 194 photos of 113 documents from three openly licensed sources (`testbed/`)
 - [x] Find faces in photographs (MediaPipe BlazeFace, off by default) — detection only; names come from a person
 - [x] Person records + face links persisted: `persons.json`, `archive.jsonl`, `archive-data.js`, CSV `subject`
 - [x] Viewer: click a face → every photo of that person, who they are pictured with, search by name or text
