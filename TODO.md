@@ -303,7 +303,10 @@ contract is `AGENTS.md` §17.
       library; non-image entries counted and shown as ignored, password-protected ones refused
 - [x] Two shapes only — one document, or one document per file — and a plain statement that parts of
       several documents in one batch are not supported (send two batches instead)
-- [x] Speed mode: `A`/`S`/`C`/`1`/`2`, chips on the buttons, remembered in `localStorage`
+- [x] Wizard, four steps — join, shape, files, send — restarting at step 2 after a send, with the
+      shape asked before any files exist and the files confirmed before anything leaves the browser
+- [x] Speed mode: `1`/`2` on step 2, `A`/`S` on step 3, `S`/`A`/`C` on step 4, inert elsewhere,
+      remembered in `localStorage`
 - [ ] There is no web API that drives a scanner: WebUSB/WebHID see a device but cannot run TWAIN/WIA/
       SANE, and each vendor ships its own protocol. Paper goes through the scanner's own software first
       (§16) — that is why this is a file upload and not a "Scan" button

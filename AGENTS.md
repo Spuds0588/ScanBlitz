@@ -865,6 +865,27 @@ reason to photograph the paper again. `bulk.html` feeds those files into the sam
 as a volunteer phone, over the same DataChannel, with the host still minting every id. It is the
 third link on the host's join card, opened with `?host=CODE` so it joins itself.
 
+- **Four steps, one question at a time: join → what this batch is → files → check and send.**
+  Only the current `<section class="step">` is on screen (`hidden`, with `.step[hidden]{display:none}`
+  so the class cannot beat the attribute), the rail of four chips carries `aria-current="step"` and
+  marks visited steps, and each step's heading takes focus on arrival so a screen reader announces
+  where the page moved. The order is the answer to the one thing people get wrong: the shape of the
+  batch is asked *before* files exist, and the files are confirmed *before* anything is sent.
+  - **A send restarts the wizard at step 2**, with a note saying what landed ("6 pages sent in 4
+    documents"). That is the loop this page exists for, and the next batch is one choice away. The
+    note stays until the next files are added.
+  - **Joining advances by itself**, to step 2 — or to step 4 when a batch was already read and the
+    link came back, because those pages are still in memory and waiting.
+  - **A dropped link goes back to step 1 and never strands the batch.** `conn.on('close')` shows the
+    join card, says how many pages are still in the browser, and leaves the code in the box; pressing
+    Enter rejoins and returns straight to the confirm step (measured: 4 files / 6 pages survived a
+    deliberate `conn.close()`, rejoined by Enter, and sent).
+  - **The file list is one element, moved between steps** (`#files` into `files-slot-3` or
+    `files-slot-4`), so "what landed" and "what will be sent" can never disagree.
+  - Adding files auto-advances 3 → 4 once everything readable is in; a batch where nothing could be
+    read stays on 3 with the reasons on the rows, and "Check the files" is there for the case where
+    somebody wants to look again.
+
 - **Two shapes, and no third one.** *One document* — every file is another page, in the order
   listed, a PDF's own pages keeping their order. *One document per file* — each file starts its own
   document at page 1 (images inside a ZIP count as files; a PDF stays one document). Anything like
@@ -900,11 +921,15 @@ third link on the host's join card, opened with `?host=CODE` so it joins itself.
 - **A batch can be cleared, but not by accident.** `Clear` is one press once every page is sent and
   two presses while pages are unsent (the second press is armed for 5 s and the button turns
   `btn--danger`); `beforeunload` asks before a reload or close that would drop unsent pages.
-- **Speed mode is the point of the page.** `A` choose files, `S` send, `C` clear, `1`/`2` the
-  shape, wired through `wireShortcuts()` (§16) and gated on the `Speed mode` checkbox, remembered
-  in `localStorage['sb-bulk-speed']`. The checkbox, the `<kbd>` chips and the help block only exist
-  at ≥900 px with a fine pointer — the same test `.kbd` and `isLaptop()` use — so a phone gets the
-  drop zone and the buttons and is never shown a key it cannot press.
+- **Speed mode is the point of the page, and every key means the one thing the step in front of
+  you does.** Step 2: `1`/`2` answer the shape. Step 3: `A` choose files, `S` check what landed.
+  Step 4: `S` send, `A` back to the files, `C` clear. On any other step those keys do nothing (a
+  key that silently meant something else a step later is how a batch gets sent twice). Wired
+  through `wireShortcuts()` (§16), gated on the `Speed mode` checkbox, remembered in
+  `localStorage['sb-bulk-speed']`; the help line under the wizard changes per step. The checkbox,
+  the `<kbd>` chips and the help block only exist at ≥900 px with a fine pointer — the same test
+  `.kbd` and `isLaptop()` use — so a phone gets the drop zone and the buttons and is never shown a
+  key it cannot press.
 - **A page the host already has is reported, not hidden.** An exact repeat is kept in
   `duplicates/` (§2.8) and acked with `duplicate:true`; the row says *1 repeat* and the status line
   says how many of the batch the host already had. A duplicate measured as "sent, 6 of 6 repeats" is
@@ -916,3 +941,7 @@ third link on the host's join card, opened with `?host=CODE` so it joins itself.
   fix; do not go back to deriving the counter from `pages` alone.
 - **Logging is `UI` on this page.** §6's module list has no `BULK` and inventing one splits the
   log filter for nothing; the file reader logs under `UI` like the rest of the shell.
+- **Constants that the boot path reads go above the boot calls.** This page has now been bitten
+  twice by the temporal dead zone — `attemptSeq` (the auto-join died silently, chip stuck on *Not
+  connected*) and `KEYS_HELP` (`goStep` ran at boot and threw). Anything a function called at the
+  top of the module touches must be declared above it.

@@ -5,6 +5,46 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (seventeenth round) — the bulk page becomes a wizard
+
+- **Asked:** "bulk upload page needs to be more like a wizard. Join session first, then select what
+  you are uploading (single or multiple), then show the drop zone big, then confirm files received
+  and send button that restarts at step 2."
+- **Done:** `bulk.html` is four sections — 1 *Join*, 2 *What this batch is*, 3 *Files* (a 330 px
+  drop zone, 240 px on a phone), 4 *Check, then send* — with a four-chip rail that carries
+  `aria-current` and marks visited steps. Only the current step is rendered; each step heading takes
+  focus on arrival. The join form, the two shape buttons, the drop zone and the file rows are the
+  same objects as before, regrouped, so the protocol, the ZIP reader and the PDF rasteriser did not
+  move. `assets/bulk.js` gained `goStep()`/`pickMode()` and lost the flat single-page layout.
+- **The loop is the point:** picking a shape answers step 2 and moves on; a drop auto-advances to
+  the confirm step once every file is read; Send returns to **step 2** with "6 pages sent in 4
+  documents" under the buttons. The batch is cleared at that moment because every page has been
+  acked — a partial failure stays on step 4 with the error and the remaining count instead.
+- **Keys now mean one thing per step** (2: `1`/`2`; 3: `A`, `S`; 4: `S`, `A`, `C`) and are inert
+  elsewhere, with the help line changing to match.
+- **Measured**, headed Chromium 1280 × 900 against a real PeerJS session: step 1 → typed the code
+  and pressed Enter → step 2 connected, rail `1` marked done; clicking *One document per file* →
+  step 3 with a 1010 × 330 drop zone; dropping the four test files (2 JPEGs, a 2-page PDF, a
+  deflated ZIP) auto-advanced to step 4 with `4 documents · 6 pages`; `S` sent and returned to step
+  2 with the note; the host archive grew by 6 pages in `Doc-0002`–`Doc-0005`. Second pass: `1` →
+  step 3 → second batch → `1 document · 6 pages` → `S` → `Doc-0006`(6), host total 12. `A` on step
+  4 went back to step 3 (the list moved with it), `S` on step 3 moved on without sending, `C` on
+  step 4 armed (*Press again to clear 4 unsent pages*) and a second press within 5 s cleared and
+  returned to step 2. Reading status was watched live: "Reading wiz4.pdf — page 1 of 2" … "4 pages
+  read from 2 files." At 390 × 844: no horizontal overflow, rail wraps to 60 px, modes 99 px each,
+  drop zone 309 × 262, no chips and no speed checkbox.
+- **The reconnect path was driven, not assumed:** `conn.close()` mid-batch put the page back on step
+  1 with "The link to the host closed. 6 pages are still in this browser — join again and they can
+  be sent.", the code still in the box; Enter rejoined and landed on step 4 with the pages ready,
+  and sending them completed the batch.
+- **Bug found at boot:** `goStep()` ran before `const KEYS_HELP` and threw
+  `ReferenceError: Cannot access 'KEYS_HELP' before initialization`, which left the page as markup
+  and no script. That is the second dead-zone crash on this page (the first was `attemptSeq`); the
+  constant now sits above the boot calls.
+- **Not tested:** the real OS file picker (keys were pressed for real, the input received the click,
+  no dialog opened in automation), a drag-and-drop from Finder/Explorer (drops were synthetic
+  `DataTransfer`s), and the wizard at a tablet width.
+
 ## 2026-12-02 (sixteenth round) — bulk upload of scanned files, with a speed mode
 
 - **Asked:** a page that takes images, PDFs or ZIPs; a choice between "one document as separate

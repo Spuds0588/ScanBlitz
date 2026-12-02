@@ -6,6 +6,11 @@
    and the same frames a phone uses. The host still mints every document id and page sequence, and
    it still writes the bytes: this page reads files and never keeps an archive.
 
+   It is a wizard, in four steps, because the one thing somebody can get wrong here is the shape of
+   the batch — and that answer decides where the pages land. Join, say what the batch is, drop the
+   files, check and send. Sending puts the page back on step 2 with what just landed on the host, so
+   the next batch is one choice away.
+
    Two shapes only, because the host cannot be told anything finer than this:
      - one document, every file another page of it;
      - one document per file (a ZIP's images count as files, a PDF stays one document).
@@ -17,6 +22,7 @@ import {
 } from './core.js';
 
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
 const log = new Logger('UI');
 
 const MAX_EDGE = 2400;             // the same long edge the phone targets
@@ -26,13 +32,27 @@ const PDF_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.m
 const PDF_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 const SPEED_KEY = 'sb-bulk-speed';
 
+/* What the keys do on each step, printed under the wizard. Above the boot calls on purpose: a
+   `const` reached from a function that runs at the top of the module is a dead-zone ReferenceError
+   (measured twice on this page now — goStep read KEYS_HELP before it was initialised). */
+const KEYS_HELP = {
+  1: '<kbd>Enter</kbd> joins once the code is typed',
+  2: '<kbd>1</kbd> one document &nbsp;·&nbsp; <kbd>2</kbd> one document per file',
+  3: '<kbd>A</kbd> choose files &nbsp;·&nbsp; <kbd>S</kbd> check what landed',
+  4: '<kbd>S</kbd> send &nbsp;·&nbsp; <kbd>A</kbd> back to the files &nbsp;·&nbsp; <kbd>C</kbd> clear the batch',
+};
+
 const B = {
   code: '',
   peer: null,
   conn: null,
   state: 'idle',           // idle | connecting | connected
   station: '',
-  items: [],               // {id, name, kind, state, pages[], sent, error, progress, skipped}
+  step: 1,                 // 1 join · 2 shape · 3 files · 4 send
+  seen: new Set(),         // steps visited, for the rail
+  joinError: '',
+  sentNote: '',
+  items: [],               // {id, name, kind, state, pages[], sent, error, progress, skipped, dups}
   mode: 'separate',        // 'one' | 'separate'
   speed: true,
   sending: false,
@@ -65,6 +85,7 @@ try { B.speed = localStorage.getItem(SPEED_KEY) !== 'off'; } catch { /* private 
 
 wireUi();
 wireKeys();
+goStep(1, { focus: false });
 paint();
 
 /* ------------------------------------------------------------------ *
@@ -89,6 +110,7 @@ async function connect(code) {
 
   const mine = ++attemptSeq;
   B.state = 'connecting';
+  B.joinError = '';
   setConn('Connecting…', 'warn');
   paint();
 
@@ -112,11 +134,14 @@ async function connect(code) {
   conn.on('open', () => {
     if (B.conn !== conn) return;
     B.state = 'connected';
+    B.joinError = '';
     setConn(`Connected · ${B.code}`, 'ok');
     /* The same hello a phone sends: the host answers with the document to append to. */
     conn.send({ t: 'hello', role: 'phone', name: 'Bulk upload', resumeDocId: null });
     log.ok('joined session', B.code);
-    paint();
+    /* Step 2 is the question this page exists to ask; a batch left over from a dropped link
+       resumes at the confirm step instead, because its pages are still read and waiting. */
+    goStep(totalPages() ? 4 : 2);
   });
   conn.on('data', (data) => onData(conn, data));
   conn.on('close', () => {
@@ -124,7 +149,13 @@ async function connect(code) {
     B.conn = null;
     B.state = 'idle';
     setConn('Link closed', 'err');
-    paint();
+    /* Never strand somebody on a send step with nowhere to send: back to the join, files intact. */
+    if (B.step !== 1) {
+      B.joinError = 'The link to the host closed.';
+      goStep(1);
+    } else {
+      paint();
+    }
   });
   peer.on('error', (e) => log.warn('peer error', e && e.type ? e.type : e));
   peer.on('disconnected', () => {
@@ -188,12 +219,12 @@ function waitAck(pageId) {
 }
 
 function failedJoin(e) {
-  const msg = e && e.superseded ? '' : (e && e.message ? e.message : 'could not join');
-  if (msg) {
-    log.warn('join failed', msg);
-    setConn('Not connected', 'err');
-    toast(msg);
-  }
+  if (e && e.superseded) return;
+  const msg = e && e.message ? e.message : 'could not join';
+  log.warn('join failed', msg);
+  setConn('Not connected', 'err');
+  B.joinError = `Could not join: ${msg}`;
+  toast(msg);
   paint();
 }
 
@@ -203,6 +234,54 @@ function setConn(text, tone = '') {
   chip.className = `pill${tone === 'ok' ? ' pill--ok' : tone === 'warn' ? ' pill--warn' : ''}`;
   if (tone === 'err') chip.style.color = 'var(--err)';
   else chip.style.removeProperty('color');
+}
+
+/* ------------------------------------------------------------------ *
+ * the wizard
+ * ------------------------------------------------------------------ */
+function goStep(n, opts = {}) {
+  const step = Math.min(4, Math.max(1, Math.round(Number(n) || 1)));
+  B.step = step;
+  B.seen.add(step);
+
+  for (const el of $$('.step')) el.hidden = Number(el.dataset.step) !== step;
+  for (const chip of $$('.stepchip')) {
+    const num = Number(chip.dataset.step);
+    if (num === step) {
+      chip.setAttribute('aria-current', 'step');
+      delete chip.dataset.done;
+    } else {
+      chip.removeAttribute('aria-current');
+      if (B.seen.has(num)) chip.dataset.done = '1';
+      else delete chip.dataset.done;
+    }
+  }
+
+  /* One list element, moved to whichever step is showing it — so a row can never disagree
+     with itself between "what landed" and "what will be sent". */
+  const slot = $(step === 4 ? '#files-slot-4' : '#files-slot-3');
+  if (slot && $('#files').parentElement !== slot) slot.appendChild($('#files'));
+
+  $('#keys-line').innerHTML = KEYS_HELP[step] || '';
+  paint();
+
+  if (opts.focus === false) return;
+  if (step === 1) $('#code').focus({ preventScroll: true });
+  else {
+    const head = $(`#step-${step} h2`);
+    if (head) head.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+}
+
+/** Picking a shape is the answer to step 2, so it moves the wizard on. */
+function pickMode(mode) {
+  if (mode !== 'one' && mode !== 'separate') return false;
+  B.mode = mode;
+  log.info('batch shape', mode);
+  paint();
+  goStep(3);
+  return true;
 }
 
 /* ------------------------------------------------------------------ *
@@ -217,10 +296,16 @@ function kindOf(file) {
   return 'other';
 }
 
+function totalPages() {
+  return B.items.reduce((n, it) => n + it.pages.length, 0);
+}
+
 async function addFiles(list) {
   const files = [...(list || [])];
   if (!files.length) return;
   log.info('added', files.length, 'file(s)');
+  B.sentNote = '';                       // a new batch is under way; the last send's note can go
+  if (B.step === 4) goStep(3);
   for (const f of files) {
     const item = {
       id: `it-${B.items.length + 1}-${Date.now().toString(36)}`,
@@ -232,6 +317,7 @@ async function addFiles(list) {
       error: '',
       progress: '',
       skipped: 0,
+      dups: 0,
       docId: '',
     };
     B.items.push(item);
@@ -240,6 +326,8 @@ async function addFiles(list) {
     await readFile(f, item);
   }
   paint();
+  /* Everything readable is in: show the confirmation, which is what the next step is for. */
+  if (B.step === 3 && totalPages() > 0 && !B.items.some((it) => it.state === 'reading')) goStep(4);
 }
 
 async function readFile(file, item) {
@@ -437,7 +525,7 @@ function pageId() {
 
 async function sendBatch() {
   if (B.sending) return;
-  if (!online()) { toast('Join the session first.'); return; }
+  if (!online()) { toast('Join the session first.'); goStep(1); return; }
   const queue = readyItems();
   if (!queue.length) { toast('Nothing waiting to send.'); return; }
 
@@ -489,22 +577,27 @@ async function sendBatch() {
       log.ok('sent', item.name, item.sent, 'page(s)', 'to', docId);
       paint();
     }
+
+    B.sending = false;
     const docs = B.mode === 'separate'
       ? new Set(queue.filter((it) => it.docId).map((it) => it.docId)).size
       : 1;
-    $('#status').textContent = `${B.totalPages} page${B.totalPages === 1 ? '' : 's'} sent`
+    B.sentNote = `${B.totalPages} page${B.totalPages === 1 ? '' : 's'} sent`
       + `${docs ? ` in ${docs} document${docs === 1 ? '' : 's'}` : ''}.`
       + (B.dupPages
         ? ` ${B.dupPages} of them the host already had — kept in duplicates/, nothing was thrown away.`
         : '')
-      + ' Clear when you are ready for the next batch.';
+      + ' Choose the next batch, or close this tab.';
+    log.ok('batch sent', B.totalPages, 'page(s)');
+    /* The batch is on the host, so the wizard restarts at the question that shapes a batch. */
+    clearBatch({ keepNote: true });
+    goStep(2);
   } catch (e) {
     const left = pendingPages();
     log.warn('send stopped', e && e.message ? e.message : e);
     $('#status').textContent = `Stopped: ${e && e.message ? e.message : 'the link failed'}.`
       + ` ${left} page${left === 1 ? '' : 's'} still to send — press Send to try again.`;
     toast('Send stopped — the pages are still here.');
-  } finally {
     B.sending = false;
     paint();
   }
@@ -513,7 +606,7 @@ async function sendBatch() {
 /* ------------------------------------------------------------------ *
  * clearing
  * ------------------------------------------------------------------ */
-function clearBatch() {
+function clearBatch(opts = {}) {
   B.items = [];
   B.sentPages = 0;
   B.totalPages = 0;
@@ -525,17 +618,19 @@ function clearBatch() {
   $('#bar').hidden = true;
   $('#bar-fill').style.width = '0%';
   $('#status').textContent = '';
+  if (!opts.keepNote) B.sentNote = '';
   log.info('batch cleared');
   paint();
-  /* Ready for the next drop: the drop zone is where the eye should go. */
-  const pick = $('#pick-btn');
-  if (pick) pick.focus({ preventScroll: true });
 }
 
 /** Clear is one press once everything is sent, two presses when pages would be lost. */
 function clearPress() {
   if (B.sending) return false;
-  if (pendingPages() === 0 || B.clearArmed) { clearBatch(); return true; }
+  if (pendingPages() === 0 || B.clearArmed) {
+    clearBatch();
+    goStep(2);
+    return true;
+  }
   B.clearArmed = true;
   clearTimeout(B.clearTimer);
   B.clearTimer = setTimeout(() => { B.clearArmed = false; paint(); }, 5000);
@@ -554,8 +649,8 @@ function wireUi() {
     try { await connect(code); } catch (err) { failedJoin(err); }
   });
 
-  $('#mode-one').addEventListener('click', () => setMode('one'));
-  $('#mode-separate').addEventListener('click', () => setMode('separate'));
+  $('#mode-one').addEventListener('click', () => pickMode('one'));
+  $('#mode-separate').addEventListener('click', () => pickMode('separate'));
 
   $('#speed').addEventListener('change', (e) => {
     B.speed = !!e.currentTarget.checked;
@@ -582,6 +677,9 @@ function wireUi() {
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => e.preventDefault());
 
+  $('#review-btn').addEventListener('click', () => goStep(4));
+  $('#back-2').addEventListener('click', () => goStep(2));
+  $('#more-btn').addEventListener('click', () => goStep(3));
   $('#send-btn').addEventListener('click', () => sendBatch());
   $('#clear-btn').addEventListener('click', () => clearPress());
 
@@ -594,33 +692,28 @@ function wireUi() {
   });
 }
 
-function setMode(mode) {
-  if (mode !== 'one' && mode !== 'separate') return;
-  if (B.mode === mode) return;
-  B.mode = mode;
-  /* Documents already minted stay where they are; changing the shape applies to the next send. */
-  log.info('mode', mode);
-  paint();
-}
-
 /**
- * Speed mode is the whole point of this page: A adds, S sends, C clears, 1/2 pick the shape.
- * Ignored while the code box has focus (wireShortcuts skips fields) and while speed mode is off.
+ * Speed mode is the whole point of this page: A adds, S moves on, C clears, 1/2 answer step 2.
+ * Each key means the one obvious thing on the step in front of you, and nothing at all elsewhere.
  */
 function wireKeys() {
   wireShortcuts({
-    a: () => { $('#file-input').click(); return true; },
+    a: () => {
+      if (B.step === 3) { $('#file-input').click(); return true; }
+      if (B.step === 4) { goStep(3); return true; }
+      return false;
+    },
     s: () => {
-      if ($('#send-btn').disabled) return false;
-      sendBatch();
-      return true;
+      if (B.step === 3 && !$('#review-btn').disabled) { goStep(4); return true; }
+      if (B.step === 4 && !$('#send-btn').disabled) { sendBatch(); return true; }
+      return false;
     },
     c: () => {
-      if ($('#clear-btn').disabled) return false;
+      if (B.step !== 4 || $('#clear-btn').disabled) return false;
       return clearPress();
     },
-    1: () => { setMode('one'); return true; },
-    2: () => { setMode('separate'); return true; },
+    1: () => (B.step === 2 ? pickMode('one') : false),
+    2: () => (B.step === 2 ? pickMode('separate') : false),
   }, { allow: () => B.speed && !document.querySelector('dialog[open]') });
 }
 
@@ -628,7 +721,6 @@ function wireKeys() {
  * paint
  * ------------------------------------------------------------------ */
 function paint() {
-  const connected = online();
   document.body.classList.toggle('no-speed', !B.speed);
   const speedBox = $('#speed');
   if (speedBox && speedBox.checked !== B.speed) speedBox.checked = B.speed;
@@ -636,36 +728,59 @@ function paint() {
 
   $('#mode-one').setAttribute('aria-pressed', B.mode === 'one' ? 'true' : 'false');
   $('#mode-separate').setAttribute('aria-pressed', B.mode === 'separate' ? 'true' : 'false');
+  $('#shape-note').textContent = B.mode === 'one'
+    ? 'One document — every file you add is another page of it, in the order listed.'
+    : 'One document per file — each file starts its own document at page 1.';
 
   paintFiles();
   paintStatus();
 
-  const pages = B.items.reduce((n, it) => n + it.pages.length, 0);
+  const pages = totalPages();
+  const bad = B.items.filter((it) => it.state === 'error').length;
+  const reading = B.items.some((it) => it.state === 'reading');
   $('#total-pill').textContent = `${pages} page${pages === 1 ? '' : 's'}`;
   $('#empty-note').hidden = B.items.length > 0;
 
   const docs = B.mode === 'separate'
     ? B.items.filter((it) => it.pages.length).length
-    : (B.items.some((it) => it.pages.length) ? 1 : 0);
+    : (pages ? 1 : 0);
   $('#plan').textContent = pages
     ? `${docs} document${docs === 1 ? '' : 's'} · ${pages} page${pages === 1 ? '' : 's'}`
-    : '';
+    : 'Nothing to send yet';
+
+  setNote($('#sent-note'), B.sentNote);
+  const waiting = [];
+  if (B.joinError) waiting.push(B.joinError);
+  if (pages) {
+    waiting.push(`${pages} page${pages === 1 ? '' : 's'} ${pages === 1 ? 'is' : 'are'} still in this browser`
+      + ' — join again and they can be sent.');
+  } else if (bad) {
+    waiting.push(`${bad} file${bad === 1 ? '' : 's'} could not be read.`);
+  }
+  setNote($('#step1-note'), waiting.join(' '));
 
   const wait = pendingPages();
-  $('#send-btn').disabled = !connected || B.sending || wait === 0;
+  $('#review-btn').disabled = !pages || reading;
+  $('#send-btn').disabled = !online() || B.sending || wait === 0;
   $('#send-btn').firstChild.textContent = B.sending ? 'Sending… ' : 'Send to the host';
   $('#clear-btn').disabled = B.sending || B.items.length === 0;
   $('#clear-btn').firstChild.textContent = B.clearArmed
     ? `Press again to clear ${wait} unsent page${wait === 1 ? '' : 's'} `
-    : 'Clear';
+    : 'Clear this batch';
   $('#clear-btn').classList.toggle('btn--danger', B.clearArmed);
+}
+
+function setNote(el, text) {
+  if (!el) return;
+  el.textContent = text || '';
+  el.hidden = !text;
 }
 
 function paintFiles() {
   const box = $('#files');
   box.innerHTML = B.items.map((it) => {
     const total = it.pages.length;
-    const state = it.state === 'reading' ? 'reading' : it.state;
+    const state = it.state;
     const label = state === 'reading' ? (it.progress || 'reading…')
       : state === 'ready' ? `${total} page${total === 1 ? '' : 's'} ready`
         : state === 'sent' ? `${it.sent} of ${total} sent${it.dups ? ` · ${it.dups} repeat${it.dups === 1 ? '' : 's'}` : ''}`
@@ -688,18 +803,22 @@ function paintStatus() {
   const total = B.totalPages || pendingPages();
   const pct = total ? Math.round((done / total) * 100) : 0;
   $('#bar-fill').style.width = `${pct}%`;
-  const bar = $('#bar');
-  bar.setAttribute('aria-valuenow', String(pct));
-  if (B.sending) {
-    const reading = B.items.find((it) => it.state === 'reading');
-    $('#status').textContent = reading
-      ? `Reading ${reading.name} — ${reading.progress || 'working'}`
-      : `Sending ${done} of ${total} pages…`;
-  } else if (B.items.some((it) => it.state === 'reading')) {
-    const reading = B.items.find((it) => it.state === 'reading');
-    $('#status').textContent = `Reading ${reading.name} — ${reading.progress || 'working'}`;
-    paintFiles();
-  }
+  $('#bar').setAttribute('aria-valuenow', String(pct));
+
+  const reading = B.items.find((it) => it.state === 'reading');
+  const bad = B.items.filter((it) => it.state === 'error').length;
+  const pages = totalPages();
+  let three = '';
+  if (reading) three = `Reading ${reading.name} — ${reading.progress || 'working'}`;
+  else if (pages) {
+    three = `${pages} page${pages === 1 ? '' : 's'} read from ${B.items.filter((it) => it.pages.length).length}`
+      + ` file${B.items.filter((it) => it.pages.length).length === 1 ? '' : 's'}`
+      + `${bad ? ` · ${bad} file${bad === 1 ? '' : 's'} skipped` : ''}.`;
+  } else if (bad) three = `${bad} file${bad === 1 ? '' : 's'} could not be read — the reason is on its row.`;
+
+  /* step 3 is about reading; the file list is repainting itself as it goes */
+  if ($('#step3-status')) $('#step3-status').textContent = three;
+  if (B.sending) $('#status').textContent = `Sending ${done} of ${total} page${total === 1 ? '' : 's'}…`;
 }
 
 /* A `?host=CODE` link from the host joins by itself. This sits at the bottom on purpose: the
@@ -712,4 +831,7 @@ if (hostParam) {
 }
 
 /* handles for the headed test harness */
-window.__SB = { B, addFiles, sendBatch, clearBatch, connect, readZip, unzipEntry, setMode };
+window.__SB = {
+  B, addFiles, sendBatch, clearBatch, connect, readZip, unzipEntry, goStep, pickMode,
+  setMode: pickMode, totalPages, pendingPages,
+};
