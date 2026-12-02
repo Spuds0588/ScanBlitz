@@ -27,6 +27,26 @@ export function shortLinkBase() {
   return null;
 }
 
+/* The four jobs, one page each (AGENTS §15). The link a device opens decides which job it can do,
+   and every link carries the session code. */
+export const ROLE_PAGES = {
+  scan: 'scan.html', check: 'check.html', upload: 'bulk.html', lend: 'lend.html',
+};
+
+/**
+ * A job's join link. On the deployed site it is the short form the organizer can type or text:
+ * `bit.ly/scanningparty/#7AVJV4` scans, `…#check/7AVJV4` checks, `…#upload/…`, `…#lend/…`, and
+ * `index.html` sends each to its page. Everywhere else it is the plain page with `?host=CODE`.
+ */
+export function roleLink(role, code) {
+  const page = ROLE_PAGES[role] || ROLE_PAGES.scan;
+  const short = shortLinkBase();
+  if (short && code) return `${short}#${role === 'scan' ? '' : `${role}/`}${code}`;
+  const u = new URL(page, location.href);
+  if (code) u.searchParams.set('host', code);
+  return u.toString();
+}
+
 /* ------------------------------------------------------------------ *
  * ids
  * ------------------------------------------------------------------ */

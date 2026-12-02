@@ -11,9 +11,11 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 <script type="module" src="assets/join.js"></script>
 <style>
-  /* A sheet of letter paper, not a web page. It exists for the case where the host laptop is
-     busy scanning or checking pages and cannot be turned round to face the room: print it,
-     tape it to the wall or stand it on the table, and nobody has to interrupt the host. */
+  /* A sheet of letter paper, not a web page — printed in full colour and meant to be read from a
+     few feet away. It exists for the case where the host laptop is busy and cannot be turned round
+     to face the room: print it, tape it to the wall or stand it on the table.
+     The four brand colours are the whole palette: deep green #0e6650, mint #4ddba5, amber #f2b53c,
+     white. Amber is a fill only, never text on white (§12). */
   html, body { background: var(--bg); }
   body { margin: 0; }
 
@@ -30,58 +32,74 @@
   .sheet {
     box-sizing: border-box;
     width: 8.5in; min-height: 11in;
-    padding: 0.55in 0.6in;
+    padding: 0.5in 0.55in;
     background: #fff; color: #10161a;
-    display: grid; grid-template-rows: auto auto 1fr auto; gap: 0.2in;
-    border: 1px solid var(--line); border-radius: 4px;
+    /* Space-between rather than a pile at the top: the sheet is a page, so the four blocks spread
+       down the full eleven inches instead of leaving a dead hand-width under the footer. */
+    display: flex; flex-direction: column; justify-content: space-between; gap: 0.22in;
+    border: 1px solid var(--line); border-radius: 6px;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    /* the amber step numbers and the green frame are part of the sheet, so print them */
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
 
-  .sheet__top {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
-    border-bottom: 3px solid #0e6650; padding-bottom: 10px;
+  /* The green band is what makes the sheet read as a sign from across a room. */
+  .sheet__band {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    background: #0e6650; color: #fff;
+    padding: 0.16in 0.2in; border-radius: 10px; border-bottom: 7px solid #4ddba5;
   }
-  .sheet__brand { font-size: 21pt; font-weight: 800; letter-spacing: -0.01em; color: #0e6650; }
-  .sheet__what { font-size: 12pt; color: #46545c; text-align: right; }
+  .sheet__brand { font-size: 24pt; font-weight: 800; letter-spacing: -0.015em; }
+  .sheet__what { font-size: 11.5pt; text-align: right; color: #d8f5e8; max-width: 3.1in; }
 
-  .sheet h1 { font-size: 33pt; line-height: 1.04; margin: 0; letter-spacing: -0.01em; }
-  .sheet__code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 62pt; font-weight: 700; letter-spacing: 0.06em;
-    margin: 4px 0 0; line-height: 1.1; color: #10161a;
+  .sheet__role {
+    display: inline-block; margin: 0 0 10px;
+    background: #f2b53c; color: #10161a;
+    font-size: 10.5pt; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+    padding: 5px 12px; border-radius: 999px;
+  }
+  .sheet h1 { font-size: 32pt; line-height: 1.05; margin: 0; letter-spacing: -0.015em; color: #0c3f33; }
+
+  .sheet__codeblock {
+    border-left: 8px solid #4ddba5; padding: 2px 0 2px 14px;
   }
   .sheet__codelabel {
-    font-size: 11pt; letter-spacing: 0.18em; text-transform: uppercase; color: #46545c;
-    margin: 14px 0 0;
+    font-size: 10.5pt; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #0e6650; font-weight: 700; margin: 0;
+  }
+  .sheet__code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 64pt; font-weight: 700; letter-spacing: 0.06em;
+    margin: 2px 0 0; line-height: 1.05; color: #0e6650;
   }
 
-  .sheet__row { display: grid; grid-template-columns: 4.3in 1fr; gap: 0.3in; align-items: start; }
+  .sheet__row { display: grid; grid-template-columns: 4.1in 1fr; gap: 0.3in; align-items: start; }
   .sheet__qr {
-    width: 4.3in; height: 4.3in; box-sizing: border-box;
-    border: 3px solid #0e6650; border-radius: 6px; padding: 10px;
+    width: 4.1in; height: 4.1in; box-sizing: border-box;
+    border: 6px solid #0e6650; border-radius: 10px; padding: 10px;
     display: grid; place-items: center; background: #fff;
   }
   .sheet__qr svg { width: 100%; height: 100%; display: block; }
-  .sheet__qr--none { font-size: 13pt; line-height: 1.35; text-align: center; color: #46545c; }
+  .sheet__qr--none { font-size: 12.5pt; line-height: 1.35; text-align: center; color: #46545c; }
 
-  .sheet__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .sheet__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
   .sheet__steps li {
-    display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start;
-    font-size: 15pt; line-height: 1.25;
+    display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start;
+    font-size: 16pt; line-height: 1.26;
   }
   .sheet__steps b {
-    display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-    background: #f2b53c; color: #10161a; font-size: 13pt; font-weight: 800;
+    display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+    background: #f2b53c; color: #10161a; font-size: 14pt; font-weight: 800;
   }
 
   .sheet__foot {
-    border-top: 1px solid #d8dfe3; padding-top: 10px;
-    display: flex; justify-content: space-between; gap: 18px;
-    font-size: 11pt; color: #46545c;
+    background: #4ddba5; color: #08382d;
+    border-radius: 10px; padding: 0.16in 0.2in;
+    display: grid; gap: 6px; font-size: 11pt; line-height: 1.35;
   }
-  .sheet__url { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #10161a; }
+  .sheet__url {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700; color: #0c3f33; white-space: nowrap;
+  }
 
   /* Exactly one page, no browser margin: the sheet carries its own padding. */
   @page { size: letter portrait; margin: 0; }
@@ -100,38 +118,38 @@
 <body>
 
 <div class="bar no-print">
-  <strong>Join sheet</strong>
-  <span class="bar__hint" id="bar-hint">Letter size — tape it to the wall or stand it on the table.</span>
+  <strong id="bar-title">Join sheet</strong>
+  <span class="bar__hint" id="bar-hint">Letter size, in colour — tape it to the wall or stand it on the table.</span>
   <span class="grow"></span>
   <button class="btn btn--primary" id="print-btn" type="button">Print this sheet</button>
 </div>
 
 <div class="wrap">
   <div class="sheet" id="sheet">
-    <div class="sheet__top">
+    <header class="sheet__band">
       <span class="sheet__brand">ScanBlitz</span>
       <span class="sheet__what" id="sheet-what">Join a scanning party</span>
-    </div>
+    </header>
 
-    <div>
-      <h1>Scan a page with your phone</h1>
+    <section>
+      <p class="sheet__role" id="sheet-role">Scanning</p>
+      <h1 id="sheet-h1">Scan a page with your phone</h1>
+    </section>
+
+    <section class="sheet__codeblock">
       <p class="sheet__codelabel">Session code</p>
       <p class="sheet__code" id="sheet-code">— — — — — —</p>
-    </div>
+    </section>
 
-    <div class="sheet__row">
+    <section class="sheet__row">
       <div class="sheet__qr" id="sheet-qr" aria-hidden="true"></div>
-      <ol class="sheet__steps">
-        <li><b>1</b><span>Open the camera app on your phone.</span></li>
-        <li><b>2</b><span>Point it at the square and tap the link that appears.</span></li>
-        <li><b>3</b><span>Press <strong>Start scanning</strong>, then hold the page under your phone.</span></li>
-      </ol>
-    </div>
+      <ol class="sheet__steps" id="sheet-steps"></ol>
+    </section>
 
-    <div class="sheet__foot">
+    <footer class="sheet__foot">
       <span>No camera? Type <span class="sheet__url" id="sheet-url"></span> into your browser.</span>
       <span>Pages go straight to the host laptop. Nothing is uploaded anywhere.</span>
-    </div>
+    </footer>
   </div>
 </div>
 

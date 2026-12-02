@@ -10,7 +10,7 @@
    - No `skipWaiting` prompts, no background sync, no push. Nothing here runs while idle.
 */
 
-const CACHE = 'sb-shell-v11';
+const CACHE = 'sb-shell-v12';
 
 const SHELL = [
   './',

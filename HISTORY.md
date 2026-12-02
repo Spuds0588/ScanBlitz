@@ -5,6 +5,30 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-third round) — one link per job, and a sheet that looks like a sign
+
+- **Asked for:** a copy button for every job's link at the bottom of the dashboard, a print button
+  that asks which role is being printed, and a print page that uses the brand colour and pops.
+- **The link now carries the job.** `roleLink()` in `core.js`: `#CODE` still scans, and
+  `#check/CODE`, `#upload/CODE`, `#lend/CODE` reach the other three through the head script in
+  `index.html`. Before this, “the lend link” was a long page URL while the join card was a six-
+  character sign; now every row copies something a person can type, and a copied link cannot do a
+  job it was not copied for.
+- **The tools strip is four rows** — Scanner, Checking pages, Uploading files, Lending laptops — each
+  with `Copy link` and (except lending, which keeps its embed-code dialog) `Open` on this laptop.
+  Measured headed with a live session: all four copy buttons turn to `Copied`, and the four links
+  read `bit.ly/scanningparty/#KFVAKG`, `#check/KFVAKG`, `#upload/KFVAKG`, `#lend/KFVAKG`.
+- **`Print a sheet…` asks first:** a dialog with four buttons, each opening
+  `join.html?host=…&role=…&print=1&title=…` in a new tab (captured from a stubbed `window.open`, so
+  no print dialog was raised during the check).
+- **The sheet is now a sign in colour:** green band with the wordmark and the collection's name,
+  amber role chip, the code at 64 pt in deep green beside a mint rule, a 4.1 in QR in a heavy green
+  frame, amber numbered steps, mint footer carrying the typed link. Spread with
+  `justify-content: space-between` so it fills the page: 816×1056 px, nothing overflowing, checked
+  in all four roles (three steps each, QR present, text and link correct for the role).
+- Honest gap: the print *preview* itself was not opened — the page geometry and the `@page` rule
+  were checked in the browser, not on paper.
+
 ## 2026-12-02 (thirty-second round) — the short link is real
 
 - **Given:** `bit.ly/scanningparty`, because there is no custom domain for this project.

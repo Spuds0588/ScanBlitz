@@ -5,7 +5,7 @@
 import {
   Logger, wireDrawer, initThemeButton, copyLogs, openPeer, randomCode, BufferSink,
   uid, fmtBytes, escapeHtml, toast, sleep, allLogs, applyStoredTheme, sendBuffer,
-  isControlFrame, wireShortcuts, shortLinkBase,
+  isControlFrame, wireShortcuts, shortLinkBase, roleLink,
 } from './core.js';
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
@@ -432,6 +432,7 @@ function wireSetup() {
   $('#share-btn').addEventListener('click', shareImpact);
   $('#resume-btn').addEventListener('click', resumeFromButton);
   wireLend();
+  wireShare();
   wireDestinations();
   wirePeople();
   wireReview();
@@ -517,20 +518,26 @@ function scanUrl() {
   return u.toString();
 }
 
-/** The printable join sheet: the same code the QR carries, on one letter page. */
-function joinUrl() {
+/** The printable join sheet for one job: the code the QR carries, on one letter page. */
+function joinUrl(role = 'scan') {
   const u = new URL('join.html', location.href);
   if (code) u.searchParams.set('host', code);
+  u.searchParams.set('role', role);
   u.searchParams.set('print', '1');
   if (archive.collection && archive.collection.title) u.searchParams.set('title', archive.collection.title);
   return u.toString();
 }
 
-/** The checking job's own address: this page and nothing else, carrying the session code. */
-function checkUrl() {
-  const u = new URL('check.html', location.href);
+/** A job's page on this laptop, carrying the session code. */
+function pageUrl(page) {
+  const u = new URL(page, location.href);
   if (code) u.searchParams.set('host', code);
   return u.toString();
+}
+
+/** The checking job's own address: this page and nothing else, carrying the session code. */
+function checkUrl() {
+  return pageUrl('check.html');
 }
 
 /**
@@ -568,14 +575,10 @@ function paintJoinLinks() {
   paintJoinLink();
   const scan = $('#open-scan');
   if (scan) scan.href = scanUrl();
-  const sheet = $('#print-join');
-  if (sheet) sheet.href = joinUrl();
   const bulk = $('#open-bulk');
-  if (bulk) {
-    const u = new URL('bulk.html', location.href);
-    if (code) u.searchParams.set('host', code);
-    bulk.href = u.toString();
-  }
+  if (bulk) bulk.href = pageUrl('bulk.html');
+  const check = $('#open-check');
+  if (check) check.href = pageUrl('check.html');
 }
 
 /* ------------------------------------------------------------------ *
@@ -3129,6 +3132,41 @@ function wireLend() {
   if (reviewCopy) reviewCopy.addEventListener('click', (e) => copyText(checkUrl(), e.currentTarget));
   $('#lend-copy-url').addEventListener('click', (e) => copyText($('#lend-url').value, e.currentTarget));
   $('#lend-copy-embed').addEventListener('click', (e) => copyText($('#lend-embed').value, e.currentTarget));
+}
+
+/* ------------------------------------------------------------------ *
+ * share — one copy button per job, and the sheet for whichever job is being printed
+ *
+ * The link *is* the job (AGENTS §15), so copying the right one is the whole feature. On the
+ * deployed site each copy is the organizer's short form (`bit.ly/scanningparty/#check/7AVJV4`);
+ * locally it is the plain page with the code, because the short link resolves to production.
+ * ------------------------------------------------------------------ */
+function wireShare() {
+  const roles = { scan: '#copy-scan', check: '#copy-check', upload: '#copy-upload', lend: '#copy-lend' };
+  for (const [role, sel] of Object.entries(roles)) {
+    const btn = $(sel);
+    if (!btn) continue;
+    btn.addEventListener('click', (e) => {
+      if (!code) { toast('Start a session first — the link needs its code.'); return; }
+      copyText(roleLink(role, code), e.currentTarget);
+    });
+  }
+
+  const printBtn = $('#print-join');
+  const printDlg = $('#print-dialog');
+  if (printBtn && printDlg) {
+    printBtn.addEventListener('click', () => {
+      if (!code) { toast('Start a session first — the sheet needs its code.'); return; }
+      printDlg.showModal();
+    });
+    $('#print-cancel').addEventListener('click', () => printDlg.close());
+    for (const btn of printDlg.querySelectorAll('[data-print-role]')) {
+      btn.addEventListener('click', () => {
+        window.open(joinUrl(btn.dataset.printRole), '_blank', 'noopener');
+        printDlg.close();
+      });
+    }
+  }
 }
 
 function openExport() {

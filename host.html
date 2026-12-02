@@ -123,9 +123,15 @@
      so they can be middle-clicked, copied, and are never popup-blocked. */
   /* The four things an organizer may want from the live screen, out of the join card and into a
      quiet strip under the dashboard: nothing here is more important than the code. */
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tools { display: grid; gap: 8px; margin-top: 18px; justify-items: start; }
   .tools .btn { min-height: var(--tap); }
-  .tools__note { width: 100%; margin: 2px 0 0; }
+  .tools__row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 0; border-bottom: 1px solid var(--line-soft); width: 100%;
+  }
+  .tools__row:last-of-type { border-bottom: 0; }
+  .tools__name { min-width: 160px; font-size: 0.82rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  @media (max-width: 700px) { .tools__name { min-width: 100%; } }
   @media (max-width: 700px) {
     .join__grid { grid-template-columns: 1fr; justify-items: center; text-align: center; }
     #qr-box svg { width: min(320px, 74vw); max-height: none; }
@@ -430,11 +436,30 @@
 
       </div>
 
+      <!-- One row per job. The link *is* the job, so this is where an organizer copies the one
+           they mean to hand out, and each rows can also be opened on this laptop to try it. -->
       <div class="tools">
-        <a class="btn btn--quiet" id="print-join" href="join.html" target="_blank" rel="noopener">Print join info</a>
-        <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Scanner on this laptop</a>
-        <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Upload files…</a>
-        <button class="btn btn--quiet" id="open-lend" type="button">Lend laptops…</button>
+        <div class="tools__row">
+          <span class="tools__name">Scanner</span>
+          <button class="btn btn--quiet" id="copy-scan" type="button">Copy link</button>
+          <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Open</a>
+        </div>
+        <div class="tools__row">
+          <span class="tools__name">Checking pages</span>
+          <button class="btn btn--quiet" id="copy-check" type="button">Copy link</button>
+          <a class="btn btn--quiet" id="open-check" href="check.html" target="_blank" rel="noopener">Open</a>
+        </div>
+        <div class="tools__row">
+          <span class="tools__name">Uploading files</span>
+          <button class="btn btn--quiet" id="copy-upload" type="button">Copy link</button>
+          <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Open</a>
+        </div>
+        <div class="tools__row">
+          <span class="tools__name">Lending laptops</span>
+          <button class="btn btn--quiet" id="copy-lend" type="button">Copy link</button>
+          <button class="btn btn--quiet" id="open-lend" type="button">Embed code…</button>
+        </div>
+        <button class="btn" id="print-join" type="button">Print a sheet…</button>
       </div>
     </div>
 
@@ -628,6 +653,25 @@
 </dialog>
 
 <!-- -------------------------------------------------------------- export dialog -->
+<dialog id="print-dialog" style="width:min(600px, 96vw)">
+  <div class="card">
+    <h2>Print a join sheet</h2>
+    <p class="small muted" style="margin-top:6px">
+      One page of letter paper, in colour, with the code and a QR big enough to scan from a couple of
+      feet away. Pick the job the sheet has to explain.
+    </p>
+    <div class="stack-s" id="print-roles" style="margin-top:14px">
+      <button class="btn" data-print-role="scan" type="button">Scanning — a phone and a page</button>
+      <button class="btn" data-print-role="check" type="button">Checking pages — one question at a time</button>
+      <button class="btn" data-print-role="upload" type="button">Uploading files — already scanned</button>
+      <button class="btn" data-print-role="lend" type="button">Lending a computer — never shows a page</button>
+    </div>
+    <div class="row row--end" style="margin-top:16px">
+      <button class="btn btn--quiet" id="print-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="export-dialog">
   <div class="card">
     <div class="card__head">

@@ -38,14 +38,16 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.json">
 <script>
-  /* The short join link: ScanBlitz/#7AVJV4 takes a phone straight to the scanner. Six characters,
-     so it can be read off the host screen from a pace away and typed by somebody who would
-     rather not point a camera at the QR. Anchors on this page (`#faq`) do not match the shape. */
+  /* The short join links: `#7AVJV4` scans, `#check/7AVJV4` checks pages, `#upload/…` uploads files,
+     `#lend/…` lends a computer. Six characters after the optional role, so the link can be read off
+     the host screen from a pace away and typed by somebody who would rather not point a camera at
+     the QR. Anchors on this page (`#faq`) do not match the shape. */
   (function () {
-    var m = /^#([A-Za-z0-9]{6})$/.exec(location.hash || '');
+    var m = /^#(?:(scan|check|upload|lend)\/)?([A-Za-z0-9]{6})$/.exec(location.hash || '');
     if (!m) return;
-    var u = new URL('scan.html', location.href);
-    u.searchParams.set('host', m[1].toUpperCase());
+    var pages = { scan: 'scan.html', check: 'check.html', upload: 'bulk.html', lend: 'lend.html' };
+    var u = new URL(pages[m[1] || 'scan'], location.href);
+    u.searchParams.set('host', m[2].toUpperCase());
     location.replace(u.toString());
   })();
 </script>

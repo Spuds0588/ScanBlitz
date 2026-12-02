@@ -360,7 +360,8 @@ cost a page, a reading job, or a phone's place in the session.
 - **The join card is a sign, not a control panel.** It carries three things: the six-character
   code, the short link under it, and the QR. Every button that used to sit there — print the join
   sheet, a scanner on this laptop, upload files, lend laptops — moved to a quiet `.tools` strip
-  under the dashboard. Measured at 877 px wide: code 66 px tall, QR 339 px square, **zero buttons
+  under the dashboard, which since round 33 is **one row per job** (Scanner, Checking pages,
+  Uploading files, Lending laptops) with `Copy link`, and `Print a sheet…` at the end of the strip. Measured at 877 px wide: code 66 px tall, QR 339 px square, **zero buttons
   inside the card**, no horizontal overflow. The owner's words: the buttons were "getting in the way
   of making the qr code and join code and short link as big and easy to read from far away as
   possible". Anything added to that card competes with the code from across a table — add it to the
@@ -380,6 +381,21 @@ cost a page, a reading job, or a phone's place in the session.
   show the short form **only on the deployed origin**, because a typed short link always resolves to
   the live site — on localhost it would send a tester to production carrying a local code.
   **`?short=1` forces it**, which is how the production sign is checked without a deploy.
+- **Every job has its own join link, and the hash carries the job.** `roleLink(role, code)` in
+  `core.js` is the only place these are built: `#CODE` scans (the original shape, kept), and
+  `#check/CODE`, `#upload/CODE`, `#lend/CODE` reach the other three, which `index.html`'s head script
+  maps to `check.html?host=…` and so on before anything paints. The four copy buttons in the tools
+  strip, the printed sheets and the join card all read from it, so a code and a job can never drift
+  apart. Locally the same function returns the plain page with `?host=`, because the short link is
+  production-only (above). **A copied link must never be able to do the wrong job** — that is
+  role confinement (§15) seen from the organizer's side.
+- **The printed sheet is printed for one job.** `join.html?host=CODE&role=scan|check|upload|lend`:
+  the chip, the headline, the three steps and the QR all change, and the sheet is letter size in
+  full colour (deep green band and QR frame, amber step numbers and role chip, mint footer) with
+  `print-color-adjust: exact`. `Print a sheet…` on the dashboard opens a four-button dialog rather
+  than guessing. Measured 2026-12-02: 816×1056 px with no overflow, QR 4.1 in, content spread down
+  the page with `justify-content: space-between` so the footer sits at the bottom instead of a dead
+  hand-width of white under it.
 - **The short link is a real address, not a caption.** `spuds0588.github.io/ScanBlitz/#7AVJV4`:
   `index.html` runs a tiny classic script in the head that turns a six-character hash into
   `scan.html?host=…` before anything paints (anchors such as `#faq` do not match the shape), so the
