@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twentieth round) — the bulk page shows the step, not the brochure
+
+- **Asked:** "the bulk upload page should not show the title and explanation the whole time — we want
+  to just display the relevant choices and options for that step and as little else as possible."
+- **Done:** the standing eyebrow (*Already scanned*), the `<h1>` and the three-line paragraph are
+  gone from the visible page; the heading survives as `<h1 class="visually-hidden">` so the tab and
+  a screen reader still get a name. What is left is the rail and the current step: the shape card
+  lost its introductory sentence and its caveat went from four lines to two ("Nothing in between. A
+  batch is one document, or one document per file; parts of a few documents are two passes."), the
+  files step lost its "No files yet — drop some, or choose them." line (the drop zone says it) and
+  the zone subtitle is now "Each page is read here before anything is sent.", and the speed-mode
+  block is the key line without the disclaimer under it.
+- **Measured (headed, 1280 px):** visible copy is 227 characters at the gate (down from ~450), 389 on
+  the shape step, 393 on the workbench including the table's own labels. The gate card now starts at
+  y=98 directly under the brand bar with nothing between them; the `<h1>` measures 1×1,
+  `clip: rect(0,0,0,0)`.
+- **The loop survived the edit**, which was the risk: the drop zone was still 300 px tall at the same
+  y before and after a drop, and after a send the note lands *below* it (256 → 256, 300 px). At
+  390×845 there is no horizontal scroll and Send sits at y=626, above the fold.
+- **The one thing to tell the next person:** every sentence that was cut here either repeated a
+  control's own label or described a step from outside it. If a future change needs to explain
+  something, put it in the control that needs it — a page-level paragraph above the steps is what
+  this round removed.
+
+---
+
 ## 2026-12-02 (nineteenth round) — join is a gate, the workbench does not move, the laptop lends itself
 
 - **Asked:** "join is not a step in the 1-2-3-4 part"; when uploading, don't hide the drag-to-drop

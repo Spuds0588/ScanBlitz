@@ -744,7 +744,6 @@ function paint() {
   const bad = B.items.filter((it) => it.state === 'error').length;
   const reading = B.items.some((it) => it.state === 'reading');
   $('#total-pill').textContent = `${pages} page${pages === 1 ? '' : 's'}`;
-  $('#empty-note').hidden = B.items.length > 0;
 
   const docs = B.mode === 'separate'
     ? B.items.filter((it) => it.pages.length).length

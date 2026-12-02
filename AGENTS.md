@@ -896,6 +896,16 @@ third link on the host's join card, opened with `?host=CODE` so it joins itself.
   the steps and the keys hint stay inside `#workbench`, which is `hidden` until a session opens.
   `showGate()` / `showWork(step)` replace what used to be "step 1", and `goStep()` never leaves
   1–2.
+- **No standing title, no standing blurb.** This page is used in a loop with a stack of files beside
+  it, so the visible screen is the rail plus the choice for the step you are on and nothing else.
+  The `<h1>` is `.visually-hidden` (the tab and a screen reader keep a name; nothing paints), each
+  step's heading is what is actually seen, the shape question has no introductory sentence, the
+  caveat is two lines, the files step has no "no files yet" line — the drop zone is right there and
+  says it — and the speed-mode block is the key line only. Measured 2026-12-02: 227 characters of
+  visible copy at the gate, 389 on the shape step, 393 on the workbench including the table. Before
+  the change the page carried a standing eyebrow, heading and three-line paragraph above every step.
+  When this page needs to explain something, put the words *inside* the control that needs them or
+  in the step's own heading line; do not reintroduce a page-level block.
 - **Two steps, because the shape is the only question.** `1` *What this batch is*, `2` *Files and
   send*. Only the current `<section class="step">` is on screen (`hidden`, with
   `.step[hidden]{display:none}` so the class cannot beat the attribute), the rail carries
