@@ -300,6 +300,10 @@ of* that folder. Never invert that direction.
   USB stick, an SD card, or a folder inside the Google Drive / OneDrive desktop sync app.
   Say so in the setup card; it is the recommended path for anyone who would rather not
   authorize anything.
+- **Uploads go in groups, and a group is resumable.** When a cloud adapter lands, a target sends
+  pages in batches (bounded by count *and* bytes), records each batch's page ids in its own queue,
+  and on failure re-sends from the first page id that did not land. A party of 500 pages must never
+  become one giant request, and a dropped connection must never mean starting over.
 - **The backup is complete, not partial.** Images land as copies arrive, and the three
   generated manifests are re-copied whenever the host rewrites them
   (`Archive.onManifestWritten`), so the backup opens on its own with `file://`.
@@ -322,6 +326,20 @@ cost a page, a reading job, or a phone's place in the session.
   being recovered from.
 - **The reading queue is not a queue.** OCR work is derived from `ocrStatus` (§2.7), so a
   refresh in the middle of a sweep just means the resumed session reads the rest.
+- **The folder carries a worklog, and it is derived, never truth.** `worklog.json`
+  (`format: scanblitz-worklog/1`) is rewritten at most every 2 s and immediately on a session
+  start or end: counts (pages, waiting for review, waiting for parsing, failed, repeats set aside)
+  plus up to 400 waiting page ids with their file paths, capped and marked `truncated`. Its job is
+  the case §11 exists for — a laptop that died, or a browser whose IndexedDB is gone — because
+  pointing at the folder then still says what was unfinished and under which code. The resume card
+  reads it (`Archive.readWorklog()`) and adds one sentence; backup targets copy it with the other
+  manifests (`MANIFEST_FILES` in `targets.js`). Never let a reader treat it as the archive.
+- **Page bytes never live in the index.** `Archive.addPage` writes the JPEG into
+  `images/<doc>/…` inside the write mutex **before** the phone is acked (§2.5); the IndexedDB
+  record keeps metadata, OCR text and a 220 px thumbnail, never the page image. The receive buffer
+  is per peer, assembled at `bin-end`, handed to `commitPage`, and dropped — `sink.pending.clear()`
+  on close. localStorage holds four small preferences (theme, camera id, mute, bulk speed) and no
+  scan data at all.
 - **Resuming may load the engine.** A cold page still must not pull 4 MB (§4), but a session
   that is genuinely resuming is a session start and may.
 - **The phone is always the dialler; the host only listens.** That is what makes a host

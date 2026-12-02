@@ -5,6 +5,31 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (fortieth round) — a worklog in the folder, and where the bytes actually live
+
+- **Owner's concern:** too much sitting in browser storage for pages nobody has parsed yet, and RAM
+  should never hold scans. Asked for a work log / queue file on disk that a later run can pick up.
+- **Audit first, because the premise needed checking.** localStorage holds four preferences (theme,
+  camera id, mute, bulk speed) and nothing else. The host's IndexedDB holds page *records* — metadata,
+  OCR text and a 220 px thumbnail — never the page JPEG. `Archive.addPage` writes the image into
+  `images/<doc>/…` inside the write mutex **before** the phone is acked, and the receive buffer is
+  assembled per peer at `bin-end` and dropped (`sink.pending.clear()` on close). So the laptop was
+  already writing to disk immediately; what was missing was a record of the work itself.
+- **`worklog.json`** (`scanblitz-worklog/1`) now sits beside `archive.jsonl`: `code`, `title`,
+  `autoParsing`, `sessionActive`, counts (pages, waiting for review, waiting for parsing, failed,
+  repeats set aside) and up to 400 waiting page ids with their file paths. Written immediately when
+  a session starts or ends and otherwise debounced to 2 s; 1.2 KB for five pages.
+- **It is derived, not the truth.** `archive.jsonl` stays authoritative (§2.7); the worklog exists
+  so a folder can explain itself when the browser's index is gone. `paintResume()` now reads it and
+  adds “The folder’s worklog says 5 still to check by a person (written …)” to the resume card, and
+  backup targets copy it with the other manifests.
+- **Cloud uploads are written down as batches, not a stream** (§10): a target sends bounded groups,
+  records the batch's page ids, and resumes from the first page id that did not land.
+- Measured headed with the stub folder: worklog at start (active, code BDZXEV, 4 waiting), after a
+  page (5), and after ending (active false, code blank); 1 page file on disk, 0 console errors. Not
+  seen: the resume card's new sentence on screen — `paintResume()` needs the session closed through
+  the UI to show it.
+
 ## 2026-12-02 (thirty-ninth round) — it is the reviewing card now
 
 - **Owner:** call the card *Reviewing pages*, and when automatic parsing is off, list the pages that

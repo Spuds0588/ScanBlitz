@@ -24,7 +24,9 @@ import { pageBlob } from './archive.js';
 export const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = [3000, 10000, 30000, 90000, 180000];
 const STATE_KEY = 'destinations';
-const MANIFEST_FILES = ['archive.jsonl', 'archive-data.js', 'viewer.html'];
+/* The files that make a folder self-describing. `worklog.json` rides along so a backup also says
+   what was still unfinished when it was made. */
+const MANIFEST_FILES = ['archive.jsonl', 'archive-data.js', 'viewer.html', 'worklog.json'];
 
 /* ------------------------------------------------------------------ *
  * base

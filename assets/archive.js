@@ -435,6 +435,11 @@ export class Archive {
     this.persons = [];
     /* Set by the host: lets extra destinations copy the generated manifests too. */
     this.onManifestWritten = null;
+    /* The worklog (below): what is still owed, written into the folder itself. */
+    this._worklogTimer = null;
+    this._worklogDirty = false;
+    this.sessionActive = false;
+    this.sessionCode = '';
   }
 
   /* -- mutex ------------------------------------------------------- */
@@ -838,6 +843,7 @@ export class Archive {
       await idbPut(db, 'pages', { ...rec, thumb: capture.thumb || null, ocrText: '' });
     } catch (e) { this.log.warn('index persist failed', e); }
 
+    this.scheduleWorklog();
     this._scheduleViewer();
     this.log.ok('page on disk', rec.relativePath, rec.bytes, 'bytes');
     return rec;
@@ -887,6 +893,7 @@ export class Archive {
       const prev = await idbGet(db, 'pages', pageId);
       await idbPut(db, 'pages', { ...(prev || this.pages[i]), ...this.pages[i], ...patch });
     } catch (e) { this.log.warn('index update failed', e); }
+    this.scheduleWorklog();
     this._scheduleViewer();
     return this.pages[i];
   }
@@ -963,6 +970,94 @@ export class Archive {
       this._viewerDirty = false;
       this.writeManifest().catch((e) => this.log.warn('manifest write failed', e));
     }, 1200);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * the worklog — what is still owed, in the folder, so a dead laptop can be picked up
+   *
+   * `archive.jsonl` is the truth and stays the truth (§2.7). This file is a small derived
+   * snapshot — counts and the ids that still need a machine or a person — written beside it so
+   * that pointing a fresh browser at the folder says what is unfinished without an IndexedDB
+   * index having to exist. It is capped and debounced because a party of thousands of pages must
+   * not rewrite a megabyte every time a page lands.
+   * ------------------------------------------------------------------ */
+  static WORKLOG = 'worklog.json';
+  static WORKLOG_FORMAT = 'scanblitz-worklog/1';
+
+  /** A snapshot small enough to rewrite: counts, plus at most 400 waiting pages. */
+  worklogData() {
+    const waiting = [];
+    let review = 0;
+    let ocr = 0;
+    let failed = 0;
+    let repeats = 0;
+    for (const p of this.pages) {
+      repeats += (p.duplicates || []).length;
+      const needs = [];
+      if (p.ocrStatus === 'error') { needs.push('ocr-failed'); failed += 1; }
+      else if (p.ocrStatus === 'pending') { needs.push('ocr'); ocr += 1; }
+      if (!p.auditAt) { needs.push('person'); review += 1; }
+      if (needs.length && waiting.length < 400) {
+        waiting.push({ pageId: p.pageId, docId: p.docId, seq: p.seq, file: p.relativePath, needs });
+      }
+    }
+    return {
+      format: Archive.WORKLOG_FORMAT,
+      updatedAt: new Date().toISOString(),
+      code: this.sessionCode || '',
+      title: (this.collection && this.collection.title) || '',
+      autoParsing: !!(this.collection && this.collection.ocrEnabled),
+      sessionActive: !!this.sessionActive,
+      counts: { pages: this.pages.length, waitingForReview: review, waitingForParsing: ocr, failed, repeatsSetAside: repeats },
+      waiting,
+      truncated: waiting.length >= 400,
+    };
+  }
+
+  scheduleWorklog() {
+    this._worklogDirty = true;
+    if (this._worklogTimer) return;
+    this._worklogTimer = setTimeout(() => {
+      this._worklogTimer = null;
+      if (!this._worklogDirty) return;
+      this._worklogDirty = false;
+      this.writeWorklog().catch((e) => this.log.warn('worklog write failed', e && e.message));
+    }, 2000);
+  }
+
+  async writeWorklog() {
+    if (!this.dir) return null;
+    const data = this.worklogData();
+    await this._serial(async () => {
+      const fh = await this.dir.getFileHandle(Archive.WORKLOG, { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(data, null, 2));
+      await w.close();
+    });
+    return data;
+  }
+
+  /** Says a session started or ended, and writes the worklog straight away. */
+  setSessionActive(flag, code = '') {
+    this.sessionActive = !!flag;
+    if (code) this.sessionCode = code;
+    if (!flag) this.sessionCode = '';
+    return this.writeWorklog().catch((e) => {
+      this.log.warn('worklog write failed', e && e.message);
+      return null;
+    });
+  }
+
+  /** What the folder itself says is unfinished, or null when there is no readable worklog. */
+  async readWorklog() {
+    if (!this.dir) return null;
+    try {
+      const fh = await this.dir.getFileHandle(Archive.WORKLOG);
+      const text = await (await fh.getFile()).text();
+      const data = JSON.parse(text);
+      if (!data || data.format !== Archive.WORKLOG_FORMAT) return null;
+      return data;
+    } catch { return null; }
   }
 
   async writeManifest() {

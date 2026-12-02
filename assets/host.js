@@ -899,6 +899,9 @@ async function startSession(opts = {}) {
   startElapsed();
 
   setUrlCode(code);
+  /* The worklog goes into the folder at the moment a session starts, so a laptop that dies
+     mid-party leaves behind something that says which code it was and what was still owed. */
+  archive.setSessionActive(true, code);
   if (archive.collection.ocrEnabled) {
     ensureReader().then(() => pumpOcr()).catch(() => { /* the card says why */ });
   } else {
@@ -2945,6 +2948,8 @@ async function endSession() {
   hostWake.stop();
   trendReset();
   setUrlCode(null);
+  /* Ended on purpose: the worklog keeps the counts and says nobody is running. */
+  archive.setSessionActive(false);
   if (runState) {
     runState = { ...runState, active: false, endedAt: new Date().toISOString() };
     archive.saveRunState(runState).catch((e) => log.warn('run state save failed', e));
@@ -3267,6 +3272,13 @@ async function paintResume() {
 
   if (!memory && !disk) { card.hidden = true; return; }
 
+  /* What the folder itself says is unfinished. This is the signal that survives a browser whose
+     IndexedDB is gone, which is the point of writing the worklog next to the pages. */
+  let work = null;
+  if (archive.writable) {
+    try { work = await archive.readWorklog(); } catch { work = null; }
+  }
+
   resumeUseDisk = disk > memory;
   const count = resumeUseDisk ? disk : memory;
   const needFolder = !archive.writable;
@@ -3274,12 +3286,26 @@ async function paintResume() {
   $('#resume-why').textContent = (resumeUseDisk
     ? `This folder already holds ${disk} page${disk === 1 ? '' : 's'}. Resume loads them into this laptop — pages still waiting for text go back into the queue, and nothing on disk is rewritten.`
     : `This browser kept ${memory} page${memory === 1 ? '' : 's'} from the last session${runState && runState.code ? ` (${runState.code})` : ''}. Resume reopens it under the same code, so phones that are still trying find this laptop again.`)
+    + (worklogSentence(work) ? ` ${worklogSentence(work)}` : '')
     + (needFolder ? ' Choose the save folder first, so the pages have somewhere to go.' : '');
   $('#resume-btn').textContent = resumeUseDisk ? 'Load this folder’s archive' : 'Resume this session';
   /* Nothing can resume into a folder that is not there, and a button that silently does
      nothing is worse than a disabled one that says why. */
   $('#resume-btn').disabled = needFolder;
   card.hidden = false;
+}
+
+/** One sentence from the folder's worklog: what it says is still owed, and when it last moved. */
+function worklogSentence(work) {
+  if (!work || !work.counts || !work.counts.pages) return '';
+  const c = work.counts;
+  const bits = [];
+  if (c.waitingForReview) bits.push(`${c.waitingForReview} still to check by a person`);
+  if (c.waitingForParsing) bits.push(`${c.waitingForParsing} still to parse`);
+  if (c.failed) bits.push(`${c.failed} failed`);
+  if (!bits.length) return 'The folder’s worklog says nothing is left to do.';
+  const when = work.updatedAt ? new Date(work.updatedAt).toLocaleString() : '';
+  return `The folder’s worklog says ${bits.join(', ')}${when ? ` (written ${when})` : ''}.`;
 }
 
 async function resumeFromButton() {
