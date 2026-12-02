@@ -805,12 +805,20 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   cut carries `originalPath`; the person reviewing the page is the one who would notice a
   seal row under the cut, and the frame is one click away in `_orig`. Not built as of
   2026-12-02b — the manual pass found the seals case with the file open in a second tab.
-- **The same queue, on a phone.** `check.html` is the mobile half: a volunteer taps **Check
-  pages instead** on the scan start screen and lands on `?host=CODE`. It joins as
-  `{role:'worker', mode:'review'}` — the same handshake the host already answers — so the host
-  keeps one kind of reviewer and `reviewWorker()`/`pumpReview()`/`applyAudit()` needed no
-  change. A computer is still recommended in the copy ("a laptop is easier for a long stack");
-  the phone is offered, not pushed.
+- **The link decides the job, and there is no role menu anywhere.** The owner's call, 2026-12-02:
+  “the url or QR code the organizer provides you determines the job that your device can do and does
+  not give you options.” So `scan.html` has **no** “Check pages instead” button, `check.html` has no
+  “Rather scan pages?” link, and neither page can reach the other's job. What a volunteer gets is
+  the page the organizer handed them, and the six-character code inside that URL is the only thing
+  that changes.
+  - **The organizer hands the checking link out** from the Review dialog: a disclosure — *Hand the
+    checking to somebody else* — with the `check.html?host=CODE` address, a copy button, an *Open it
+    on this laptop* link and a 148 px QR. That panel is the only place the checking job is offered,
+    because the person who decides whether volunteers classify anything is the organizer.
+  - **The checking page still joins as** `{role:'worker', mode:'review'}` — the same handshake the
+    host already answers — so `reviewWorker()`/`pumpReview()`/`applyAudit()` needed no change. If
+    somebody opens `check.html` with no code they can type one, but they cannot turn it into a
+    scanner from there.
 - **A wizard, with the sheet pinned.** One question at a time and the page stays above the
   buttons (42% of the viewport; tap to take it full-screen, Escape closes). Question 1 is the
   material; question 2 — "May the private text above be published?" — appears only when the page

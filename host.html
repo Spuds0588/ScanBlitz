@@ -191,6 +191,16 @@
 
   #summary-body .statgrid { margin-bottom: 6px; }
   .ocr-line { font-size: 0.8rem; color: var(--ink-3); }
+  /* hand the checking to a helper: a link and a QR, in a disclosure so the dialog stays about
+     the page in front of you */
+  .helper { margin-top: 14px; border-top: 1px solid var(--line-soft); }
+  .helper > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--ink-2); }
+  .helper__body { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; padding: 4px 0 6px; }
+  .helper__qr { width: 148px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .helper__qr svg { width: 100%; height: auto; display: block; }
+  .helper__side { flex: 1 1 260px; min-width: 0; display: grid; gap: 8px; }
+  .helper__side p { margin: 0; overflow-wrap: anywhere; }
+
   .dest { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
   .dest:last-of-type { border-bottom: 0; }
   .dest .btn { justify-self: start; margin-top: 4px; }
@@ -589,6 +599,27 @@
       </div>
     </div>
     <p class="small review__done" id="review-done" aria-live="polite" style="margin-top:10px"></p>
+
+    <!-- The organizer hands the stack to somebody else: the link *is* the job. A device that opens
+         it can only check pages, and it never gets a role menu. -->
+    <details class="helper" id="helper-handout">
+      <summary class="small">Hand the checking to somebody else</summary>
+      <div class="helper__body">
+        <div class="helper__qr" id="review-qr" aria-hidden="true"></div>
+        <div class="helper__side">
+          <p class="small dimmer" id="review-link"></p>
+          <div class="row" style="gap:8px; flex-wrap:wrap">
+            <button class="btn btn--quiet" id="review-copy" type="button">Copy the link</button>
+            <a class="btn btn--quiet" id="review-open-link" href="check.html" target="_blank" rel="noopener">Open it on this laptop</a>
+          </div>
+          <p class="small dimmer" style="margin-top:8px">
+            That link opens the checking page and nothing else. They see one page and one
+            question at a time, and they can stop whenever they like.
+          </p>
+        </div>
+      </div>
+    </details>
+
     <div class="row row--end" style="margin-top:18px">
       <button class="btn btn--quiet" id="review-skip" type="button">Skip for now<kbd class="kbd">S</kbd></button>
       <button class="btn" id="review-close" type="button">Close</button>

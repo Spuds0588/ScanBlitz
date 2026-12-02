@@ -526,6 +526,26 @@ function joinUrl() {
   return u.toString();
 }
 
+/** The checking job's own address: this page and nothing else, carrying the session code. */
+function checkUrl() {
+  const u = new URL('check.html', location.href);
+  if (code) u.searchParams.set('host', code);
+  return u.toString();
+}
+
+/**
+ * The organizer hands this to somebody else. The link decides the job: a device that opens it can
+ * check pages and has no way to start scanning, classifying or lending from it.
+ */
+function paintReviewLink() {
+  const el = $('#review-link');
+  const url = checkUrl();
+  if (el) el.textContent = url.replace(/^https?:\/\//, '');
+  const open = $('#review-open-link');
+  if (open) open.href = url;
+  renderQr(url, '#review-qr');
+}
+
 /**
  * The short link, as a person would type it: host + folder + `#CODE`, no scheme, no `scan.html`.
  * `index.html` turns that hash into the phone scanner (see the redirect at the top of its script),
@@ -739,8 +759,9 @@ function wireCast() {
   });
 }
 
-function renderQr(url) {
-  const box = $('#qr-box');
+function renderQr(url, sel = '#qr-box') {
+  const box = $(sel);
+  if (!box) return;
   box.textContent = '';
   const qrLib = window.qrcode;
   if (typeof qrLib !== 'function') {
@@ -2057,7 +2078,9 @@ function paintAuditLine() {
   const checked = archive.pages.filter((p) => p.auditAt).length;
   const laptop = reviewWorker();
   const btn = $('#review-open');
-  if (btn) btn.disabled = !queue.length;
+  /* Open even with an empty queue while a session runs: the dialog is also where the checking link
+     and its QR are handed out, and an organizer may want that before there is anything to review. */
+  if (btn) btn.disabled = !queue.length && !sessionActive;
   el.textContent = (queue.length
     ? `${queue.length} page${queue.length === 1 ? '' : 's'} to look at`
     : 'Nothing to look at by hand')
@@ -2284,6 +2307,7 @@ function openReview(pageId = '') {
   if (!dlg) return;
   reviewPageId = pageId || null;
   reviewSkipped.clear();
+  paintReviewLink();
   renderReview().catch((e) => log.warn('review render failed', e && e.message));
   if (!dlg.open) dlg.showModal();
 }
@@ -3101,6 +3125,8 @@ function wireLend() {
     $('#lend-dialog').showModal();
   });
   $('#lend-close').addEventListener('click', () => $('#lend-dialog').close());
+  const reviewCopy = $('#review-copy');
+  if (reviewCopy) reviewCopy.addEventListener('click', (e) => copyText(checkUrl(), e.currentTarget));
   $('#lend-copy-url').addEventListener('click', (e) => copyText($('#lend-url').value, e.currentTarget));
   $('#lend-copy-embed').addEventListener('click', (e) => copyText($('#lend-embed').value, e.currentTarget));
 }

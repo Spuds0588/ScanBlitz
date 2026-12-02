@@ -385,6 +385,9 @@ Google Books, postcards, prints.
       silent audio earns nothing from Chromium's exemptions, an audible-but-inaudible tone does.
       Verified on the accept path and over a hidden 7-minute tab; the OS-instruction footer is
       collapsed at the bottom of both lending pages.
+- [x] **The link is the job** (2026-12-02): no role switch anywhere — the scanner cannot become a
+      checker and the checking page cannot become a scanner. Organizers hand out `check.html?host=`
+      (link, copy button, QR) from the Review dialog.
 - [ ] **Short link in production** — waiting on the owner's URL. It must resolve to
       `https://spuds0588.github.io/ScanBlitz/` (root, trailing slash) so `<short>/#CODE` survives the
       redirect; then it replaces the `host/path/#CODE` line on the join card and goes on the printed
