@@ -48,6 +48,36 @@
   #read-bar-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 240ms ease; }
   .read-line { font-size: 0.82rem; line-height: 1.28; color: var(--ink-2, var(--ink)); margin: 0; }
   .read-line--dim { color: var(--ink-3); }
+
+  /* Rights is a row of buttons, not a dropdown: five statements nobody knows by heart, and the
+     chosen one has to be readable at a glance. Picking one hides the other four so the setup
+     card stays short; "Change the rights statement…" brings them back. */
+  .field__head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .choice { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .choice__btn {
+    display: grid; gap: 2px; text-align: left; min-height: var(--tap);
+    padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+  }
+  .choice__btn strong { font-size: 0.95rem; font-weight: 700; }
+  .choice__btn span { font-size: 0.82rem; color: var(--ink-2); line-height: 1.25; }
+  .choice__btn:hover { border-color: var(--ink-3); }
+  .choice__btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .choice__btn[aria-pressed="true"] {
+    border-color: var(--accent); background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .choice__btn[aria-pressed="true"] span { color: var(--accent); font-weight: 600; }
+  .choice--picked { grid-template-columns: 1fr; }
+  .choice--picked .choice__btn[aria-pressed="false"] { display: none; }
+  .rights-item {
+    display: grid; gap: 2px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  }
+  .rights-item strong { font-size: 0.92rem; }
+  .rights-item span { font-size: 0.84rem; color: var(--ink-2); line-height: 1.3; }
   @media (prefers-reduced-motion: reduce) { #read-bar-fill { transition: none; } }
   @media (max-width: 980px) {
     /* Narrow: the rankings still come straight after the code — they are the second thing
@@ -194,21 +224,22 @@
               <label for="col-source">Source / institution</label>
               <input id="col-source" type="text" autocomplete="off" placeholder="Travis County Archives">
             </div>
-            <div class="field" style="flex:0 0 190px">
-              <label for="col-rights">Rights</label>
-              <select id="col-rights">
-                <option value="CC0-1.0">CC0 1.0 (public domain)</option>
-                <option value="CC-BY-4.0">CC BY 4.0</option>
-                <option value="CC-BY-SA-4.0">CC BY-SA 4.0</option>
-                <option value="No known copyright">No known copyright</option>
-                <option value="In copyright - not published">In copyright – not published</option>
-              </select>
+            <div class="field" style="flex:0 0 220px">
+              <label for="col-prefix">Document ID prefix</label>
+              <input id="col-prefix" type="text" autocomplete="off" value="Doc" maxlength="16">
             </div>
           </div>
 
-          <div class="field" style="max-width:220px">
-            <label for="col-prefix">Document ID prefix</label>
-            <input id="col-prefix" type="text" autocomplete="off" value="Doc" maxlength="16">
+          <div class="field">
+            <div class="field__head">
+              <span class="label" id="col-rights-label">Rights</span>
+              <button class="btn btn--quiet small" id="rights-help" type="button" aria-haspopup="dialog">Which one do I pick?</button>
+            </div>
+            <div class="choice" id="col-rights" role="group" aria-labelledby="col-rights-label"></div>
+            <p class="small dimmer" id="rights-current" aria-live="polite" hidden></p>
+            <div class="row" style="margin-top:8px">
+              <button class="btn btn--quiet" id="rights-change" type="button" hidden>Change the rights statement…</button>
+            </div>
           </div>
 
           <hr class="divider">
@@ -404,6 +435,36 @@
   </div>
   <div class="drawer__body" id="drawer-body"></div>
 </div>
+
+<!-- -------------------------------------------------------------- rights help -->
+<dialog id="rights-dialog">
+  <div class="card">
+    <h2>Which rights statement?</h2>
+    <p class="muted" style="margin-top:6px">
+      One sentence that travels with the pages: it goes into every page's record, the
+      <code>rights</code> column of the Dublin Core CSV and the header of
+      <code>viewer.html</code>. It records what the statement is — it does not change who owns
+      anything.
+    </p>
+    <div class="stack-s" id="rights-list" style="margin-top:14px"></div>
+    <div class="card" style="margin-top:16px;background:var(--surface-2)">
+      <strong>If you don't know</strong>
+      <ul class="small muted" style="margin-top:8px;padding-left:20px;display:grid;gap:6px">
+        <li>Out of copyright — for US records that means published in 1930 or earlier, or anything the institution calls public domain — choose <strong>CC0 1.0</strong>.</li>
+        <li>A donor or accession agreement names a licence: use that one, and keep the paperwork with the collection.</li>
+        <li>Paperwork missing and the owner unknown: <strong>No known copyright</strong> says exactly that, and it is the honest answer.</li>
+        <li>Recent or still in copyright: <strong>In copyright — not published</strong>, so nobody publishes it by accident.</li>
+      </ul>
+      <p class="small dimmer" style="margin-top:10px">
+        Not legal advice. When the collection matters, ask the institution's archivist or rights
+        officer — this field only records what they tell you.
+      </p>
+    </div>
+    <div class="row row--end" style="margin-top:16px">
+      <button class="btn btn--primary" id="rights-close" type="button">Got it</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- ------------------------------------------------------------- confirm dialog -->
 <dialog id="confirm-dialog">

@@ -5,6 +5,36 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (eleventh round) — rights is a row of buttons, not a dropdown
+
+- **Reported:** "I don't like dropdowns from a UX perspective" — replace them with buttons, show
+  the selection by filling the button in, let the other buttons step aside once something is
+  chosen, and add an info button for anyone who does not know what the licences mean.
+- **The only dropdown in the app was `Rights`** (host setup, five options). It is now five
+  buttons in a `.choice` grid: 235×63 px each, the chosen one filled with the accent and mint
+  text, `aria-pressed` carrying the state for a screen reader. Picking one hides the other four,
+  lets the chosen one fill the row, and leaves a "Change the rights statement…" button that
+  brings them all back with the current one focused. The five start visible, so nobody has to
+  open anything to see the choice; the prefix field moved up beside the source to make room.
+- **"Which one do I pick?" opens an explainer** (`#rights-dialog`): what each statement means in
+  plain words, what to choose when the paperwork is missing or the material is still in
+  copyright, and a line saying it is not legal advice. The options and their blurbs live in one
+  `RIGHTS` table in `host.js`, so the buttons and the dialog cannot drift apart.
+- **The value written is unchanged** (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `No known
+  copyright`, `In copyright - not published`), so the CSV column, the viewer header, every page
+  record and the resume path see exactly what they saw before. The buttons save the collection
+  on click (a `div` fires no `change` event, so the old change-listener would have missed it).
+- **Measured** in a headed browser at 805×800, dark scheme: five buttons 235×63 in three
+  columns, no text overflow, help button 56 px tall, pressed state `#12261f` fill with a
+  `#4ddba5` border and mint hint text; picking "CC BY 4.0" left one 235×63 button plus "CC BY
+  4.0 — recorded with every page and in the CSV." and wrote `CC-BY-4.0` to the collection;
+  Change reopened all five with the choice still pressed and focused; a reload came back with
+  the saved statement pressed; "In copyright — not published" collapsed to a full-width
+  720×63 button; the explainer listed all five statements with their ids and the four
+  "if you don't know" answers, and closed with *Got it*.
+- **Not viewed by eye** — this was measured, not screenshotted (columns, heights, overflow,
+  computed colours), and the light scheme was not driven.
+
 ## 2026-12-02 — the owner's four-page test run, evaluated
 
 The owner ran a session on four sheets from their table and left the folder at

@@ -142,6 +142,18 @@ Many volunteers are elderly, disabled, or gloved. This is a hard requirement, no
 - **Never rely on colour alone.** Pair every state with a word and a shape/glyph.
 - **No hover-only affordances.** Everything reachable by tap. `:focus-visible` outlines are
   always visible and never removed without a replacement.
+- **No dropdowns.** A choice of five or fewer is a row of buttons, so every option is visible
+  and the answer is filled in rather than hidden behind a tap. The owner's words: "I don't like
+  dropdowns from a UX perspective." `Rights` on the host setup is the model — five `.choice__btn`
+  buttons with `aria-pressed` on the chosen one, 56 px tall, and picking one collapses the rest so
+  the card stays short and the decision reads at a glance. A collapsed choice keeps a
+  "Change the rights statement…" button, because hiding the others must never mean you cannot
+  change your mind.
+- **A field people cannot be expected to know gets an explainer of its own.** `Rights` carries
+  "Which one do I pick?" opening `#rights-dialog`, which says in plain words what each statement
+  means, what to do when the paperwork is missing, and that it is not legal advice. Blurbs and
+  the options themselves live in one `RIGHTS` table in `host.js`, so the buttons and the
+  explainer cannot drift apart.
 - **Icon-only is the exception, not the rule.** Exactly one control earns it: the colour-scheme
   toggle, a borderless 20 px sun / moon / half-circle in the header corner. It keeps the 56×56
   hit area and carries its state in `aria-label` and `title` ("Colour scheme: light. Tap to

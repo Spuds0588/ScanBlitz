@@ -164,11 +164,97 @@ async function boot() {
 /* ------------------------------------------------------------------ *
  * setup
  * ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ *
+ * rights — five statements as buttons, with a plain-language explainer
+ * ------------------------------------------------------------------ */
+/* A dropdown hid five options nobody knows by heart behind one tap. These are buttons: the
+   chosen one is filled in and the rest step aside, and "Which one do I pick?" explains the
+   vocabulary for anyone who has never had to choose a licence before. */
+const RIGHTS = [
+  { id: 'CC0-1.0', label: 'CC0 1.0', hint: 'Public domain — no conditions',
+    why: 'Anyone may reuse and republish the pages with no conditions at all. Choose this when the records are out of copyright or the donor has given them away; it is the usual answer for old public records.' },
+  { id: 'CC-BY-4.0', label: 'CC BY 4.0', hint: 'Credit the source',
+    why: 'Anyone may reuse the pages, including commercially, as long as they say where they came from. Choose this when the archive or the donor wants to be credited.' },
+  { id: 'CC-BY-SA-4.0', label: 'CC BY-SA 4.0', hint: 'Credit, and share alike',
+    why: 'Credit the source, and anything built from the pages has to carry the same licence. Choose this when the collection should stay open for good.' },
+  { id: 'No known copyright', label: 'No known copyright', hint: 'Rights status not established',
+    why: 'Not a licence: it says nobody could establish who holds the rights — an orphan work, or paperwork that never arrived. Readers may still need permission before publishing.' },
+  { id: 'In copyright - not published', label: 'In copyright — not published', hint: 'Reading-room use only',
+    why: 'The material is still in copyright and this copy is for reading-room use. It is marked that way in the CSV so nobody publishes it by accident.' },
+];
+const RIGHTS_DEFAULT = 'CC0-1.0';
+
+let rightsPicked = RIGHTS_DEFAULT;
+/* The five start visible so nobody has to open anything to see the choice; picking one is
+   what closes them again. */
+let rightsOpen = true;
+
+function renderRights() {
+  const box = $('#col-rights');
+  if (!box || box.dataset.ready) return;
+  box.innerHTML = RIGHTS.map((r) => `<button type="button" class="choice__btn" `
+    + `data-rights="${escapeHtml(r.id)}" aria-pressed="false">`
+    + `<strong>${escapeHtml(r.label)}</strong><span>${escapeHtml(r.hint)}</span></button>`).join('');
+  box.dataset.ready = '1';
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rights]');
+    if (!btn) return;
+    rightsPicked = btn.dataset.rights;
+    paintRights(rightsPicked, { open: false });
+    archive.collection = readForm();
+    archive.saveSessionMeta().catch(() => {});
+    log.info('rights statement set ·', rightsPicked);
+  });
+
+  const list = $('#rights-list');
+  if (list) {
+    list.innerHTML = RIGHTS.map((r) => `<div class="rights-item">`
+      + `<strong>${escapeHtml(r.label)}</strong>`
+      + `<span class="mono small dimmer">${escapeHtml(r.id)}</span>`
+      + `<span>${escapeHtml(r.why)}</span></div>`).join('');
+  }
+}
+
+/**
+ * Show the picked statement. With `open` the five are all visible (the current one pressed);
+ * otherwise the other four step aside and a line says what is chosen.
+ */
+function paintRights(value = rightsPicked, { open = rightsOpen } = {}) {
+  renderRights();
+  rightsPicked = value || RIGHTS_DEFAULT;
+  rightsOpen = !!open;
+  const box = $('#col-rights');
+  box.classList.toggle('choice--picked', !rightsOpen);
+  box.querySelectorAll('[data-rights]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.rights === rightsPicked));
+  });
+  const picked = RIGHTS.find((r) => r.id === rightsPicked) || RIGHTS[0];
+  const current = $('#rights-current');
+  if (current) {
+    current.hidden = rightsOpen;
+    current.textContent = `${picked.label} — recorded with every page and in the CSV.`;
+  }
+  const change = $('#rights-change');
+  if (change) change.hidden = rightsOpen;
+}
+
+function wireRights() {
+  paintRights();
+  $('#rights-help').addEventListener('click', () => $('#rights-dialog').showModal());
+  $('#rights-close').addEventListener('click', () => $('#rights-dialog').close());
+  $('#rights-change').addEventListener('click', () => {
+    paintRights(rightsPicked, { open: true });
+    const picked = [...document.querySelectorAll('#col-rights [data-rights]')]
+      .find((b) => b.dataset.rights === rightsPicked);
+    if (picked) picked.focus();
+  });
+}
+
 function fillForm() {
   const c = archive.collection || DEFAULT_COLLECTION;
   if (c.title && c.title !== DEFAULT_COLLECTION.title) $('#col-title').value = c.title;
   $('#col-source').value = c.source || '';
-  $('#col-rights').value = c.rights || 'CC0-1.0';
+  paintRights(c.rights || RIGHTS_DEFAULT, { open: true });
   $('#col-prefix').value = c.prefix || 'Doc';
   $('#opt-pii').checked = c.piiEnabled !== false;
   $('#opt-ocr').checked = !!c.ocrEnabled;
@@ -185,7 +271,7 @@ function readForm() {
   return {
     title: ($('#col-title').value || '').trim() || DEFAULT_COLLECTION.title,
     source: ($('#col-source').value || '').trim(),
-    rights: $('#col-rights').value,
+    rights: rightsPicked,
     prefix: (($('#col-prefix').value || 'Doc').trim().replace(/[^A-Za-z0-9_-]/g, '') || 'Doc'),
     piiEnabled: $('#opt-pii').checked,
     ocrEnabled: $('#opt-ocr').checked,
@@ -234,7 +320,7 @@ function paintFolder(restore) {
 
 function wireSetup() {
   $('#col-title').addEventListener('input', updateStartState);
-  ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces',
+  ['#col-title', '#col-source', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces',
     '#opt-vlm', '#col-next']
     .forEach((sel) => {
       const el = $(sel);
@@ -289,6 +375,8 @@ function wireSetup() {
       toast('Permission is still needed.');
     }
   });
+
+  wireRights();
 
   $('#start-session').addEventListener('click', () => {
     startSession().catch((e) => {
@@ -2754,7 +2842,8 @@ window.__SB = {
   }),
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
   urlCode, setUrlCode, ocrCounts, ensureReader, paintOcrLine,
-  openExport, paintResume, finishSummary, resumeFromButton,
+  openExport, paintResume, finishSummary, resumeFromButton, paintRights, RIGHTS,
+  rightsState: () => ({ picked: rightsPicked, open: rightsOpen }),
   resumeState: () => ({ useDisk: resumeUseDisk, hidden: $('#resume-card').hidden,
     why: $('#resume-why').textContent, label: $('#resume-btn').textContent }),
   cast: {
