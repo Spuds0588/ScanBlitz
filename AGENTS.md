@@ -509,8 +509,19 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   host page tells it what it needs. `?cta=share` forces the phone button for testing.
 - **PWA.** `manifest.json`, `sw.js` and `assets/icon-192/512/maskable-512`. The worker is
   network-first and same-origin only: it must never intercept PeerJS, Tesseract or any CDN,
-  and it must never serve yesterday's HTML from cache while the site is online. Registered
-  from `index.html` only; scope is the whole site.
+  and it must never serve yesterday's HTML from cache while the site is online. Registered from
+  `index.html` **and `lend.html`** — somebody handed the lending link never sees the landing page,
+  and without a registration from the page itself the install prompt never appears there. Scope is
+  the whole site either way.
+  - **Shortcuts name the two doors.** The manifest's `shortcuts` carry *Lend this computer*
+    (`./lend.html`, works standalone with the code box) and *Host a scanning party*, so an installed
+    app offers them on right-click / long-press instead of dropping everyone on the landing page.
+  - **An install buys an icon, not an exemption.** A standalone app window is still a window: the
+    same visibility rules, the same timer throttling, the same freeze under Energy Saver (see
+    §18.3). A service worker cannot run the work either — the spec lets a user agent kill it at
+    nearly any time and Chromium stops it after ~30 s idle, so OCR can never live there. Install is
+    a convenience for people who lend often, and the answer to “keep this awake” is still the wake
+    lock, the tone and the OS setting.
 - **SEO/AEO assets live in the repo:** `llms.txt` (plain summary + FAQ for AI answer
   engines), `sitemap.xml`, and JSON-LD on `index.html`. Keep FAQ answers on the page and
   in the JSON-LD identical — never let them drift.

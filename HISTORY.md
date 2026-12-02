@@ -5,6 +5,28 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-ninth round) — the lending page is installable, and that is all it is
+
+- **Asked:** can `lend.html` be a PWA, and would installing get past throttling and sleep — adding
+  the headers is easy.
+- **It can, and it now installs from its own URL.** `lend.html` carries the manifest link, the two
+  `theme-color` metas and its own guarded `serviceWorker.register('./sw.js')`: somebody handed the
+  link never visits the landing page, so without that registration the install prompt never appears.
+  `sw.js` gained `./lend.html` and the four modules it needs (`lend.js`, `worker.js`, `wake.js`,
+  `instance.js`); cache bumped to `sb-shell-v9`. `manifest.json` gained two `shortcuts` — *Lend this
+  computer* and *Host a scanning party* — so the installed app offers the lending page directly.
+- **No, it does not help with throttling or sleep, and the answer is written down rather than
+  guessed.** Timer throttling is keyed to visibility, not to installation (Chrome's background-tab
+  note); a standalone window that is minimised or behind another window is hidden like any tab;
+  Energy Saver freezes installed apps the same way. A service worker cannot take over: the spec says
+  a user agent may kill it “at nearly any time” and Chromium stops it after ~30 s idle. And workers
+  follow the page — `firt.dev`'s summary of the platform: “if your web app is suspended in the
+  background, the same will happen to its web workers.”
+- **So what we already have stays the answer:** the wake lock, the 21 kHz tone and, for a machine
+  that refuses both, the collapsed OS note at the bottom of the page (§18.3).
+- **Checked:** manifest parses and serves with both shortcuts, `sw.js` parses, all four cached
+  modules exist, `lend.html` returns 200 and carries both the manifest link and the registration.
+
 ## 2026-12-02 (twenty-eighth round) — an inaudible tone, because “just works” was the ask
 
 - **Asked:** a silent audio loop it is — the goal is that it just works, not that somebody

@@ -5,11 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ScanBlitz — Lend your computer</title>
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0f11" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
 <meta name="description" content="Lend a browser tab to a ScanBlitz scanning party: your computer reads the text off pages and sends back only the words. You never see the documents.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="assets/theme.css">
 <script type="module" src="assets/lend.js"></script>
+<script>
+  /* Installed from this page alone — somebody who was handed the link and never saw the landing
+     page — needs the worker registered here too. It is network-first and same-origin only, so it
+     cannot serve yesterday's page or touch the peer link. An installed app window is still a normal
+     window: it is throttled exactly like a tab, so this buys an icon, not an exemption (§18.3). */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* file:// or blocked */ });
+  }
+</script>
 <style>
   /* The public lending page: opened from a link or inside somebody's iframe, by somebody who owes
      this project nothing. Two screens only — agree, then your contribution. No page, no text, no

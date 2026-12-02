@@ -10,7 +10,7 @@
    - No `skipWaiting` prompts, no background sync, no push. Nothing here runs while idle.
 */
 
-const CACHE = 'sb-shell-v8';
+const CACHE = 'sb-shell-v9';
 
 const SHELL = [
   './',
@@ -21,7 +21,12 @@ const SHELL = [
   './worker.html',
   './join.html',
   './bulk.html',
+  './lend.html',
   './manifest.json',
+  './assets/lend.js',
+  './assets/worker.js',
+  './assets/wake.js',
+  './assets/instance.js',
   './assets/theme.css',
   './assets/core.js',
   './assets/icon.svg',
