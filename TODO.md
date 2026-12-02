@@ -213,6 +213,12 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [x] **`refineMaterial` never ran on photographs** — ink/colour no longer short-circuit; words×confidence decides (tuned 2026-12-02).
 - [x] **Auto-crop to the sheet** (`assets/crop.js`): stored page is the cut, the frame is kept as `_orig`, both copied to backups; 6 of 10 bed pages cropped, three checked by eye
 - [x] **Classification measured**: 27 hand-labelled pages, 26 correct (96.3%) — line shape, dense-token and ink-floor rules; one Cyrillic handwriting miss
+- [x] **Second classification pass**: 48 labelled pages (45 bed + 3 controls), 45 correct (93.8%), controls 3/3 — `testbed/results-2026-12-02b.json`. The ink floor now runs before the row-gap shortcut (line art at 1.4% ink was being filed as text).
+- [x] **The cut keeps a 6% light margin**: a page flush to its own edge read 69 words where the frame read 321; with a margin it reads 288
+- [ ] **Judge a cut by what it removes.** Both content losses found by eye (the Golden Bull's six wax seals below the cords, two panels of a three-picture Nobel frame) pass every current guard. Measure ink *outside* the cut — seals and cords live there, a tabletop does not
+- [ ] **Take the dense-token rule off a hard 80 words.** A 77-word page passes on the frame and fails on the cut; total characters over lines (400+ for that page, nothing on this bed reaches it) is the stabler measure
+- [ ] **Show the original frame in the review dialog** when the page was cut: `originalPath` is on the record and the seals are one click away, but nothing surfaces it
+- [ ] **OCR is unstable on tilted phone photos.** The same page measured 1052 / 543 / 240 words from the frame, the cut and the cut plus a border — pages within ±20% of a word threshold flip run to run (see the OCR pre-processing item above)
 - [ ] **OCR pre-processing.** No greyscale, binarisation or deskew: a 35°-angled page returns noise at conf 24–29 while flat print reads at 82–84. Add it and re-measure accuracy and time on the same 194 pages (now 16.4 s median, 26.7 s on newsprint, 59 min total).
 - [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).

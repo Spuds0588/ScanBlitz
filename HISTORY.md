@@ -5,6 +5,44 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (fourth round) — a second testbed pass: 45/48, the cut keeps a margin, and a write bug
+
+- **Classification measured on 48 labelled pages: 45/48 = 93.8%**, controls 3/3 (map, line
+  drawing, blank). The three misses: a page at 77 words against the 80-word dense line, the
+  Cyrillic handwriting case, and the Nobel will, whose frame is three photographs side by side
+  where the cut kept one panel and that panel read as one word.
+- **The ink floor was in the wrong place.** The line-drawing control (6 words, 1.4% ink) came
+  back `text` because the row-gap shortcut answered before the ink test. Moved
+  `inkCoverage > 0 && inkCoverage < 0.05 → graphic` ahead of it; controls re-ran 3/3. The `> 0`
+  matters: an old record stores 0 for "not measured".
+- **The cut now keeps a 6% light margin.** A sheet flush to the edge of its own image loses
+  its paragraphs: `d11` read 321 words from the frame, 69 from a tight cut, 288 from a cut
+  with a margin; `d9` 463 → 25 → 291; `s-d1` 1325 → 638 → 1070. Fill the margin light — a
+  sample of the sheet's own corner came out dark on a red table and cost nine tenths of the
+  words.
+- **Two bad-cut guards were written, measured and dropped**, because neither separated the
+  cases: "ink inside the cut" (it reads the page's shadow; rejected 36/36) and "the sheet
+  runs out of the frame" (rejected 6 of 36, one a page that reads fine, and still kept the
+  Nobel cut).
+- **A real write bug, found in the headed desk run:** `addPage` called
+  `ofh.createWritable()` without `await`, so keeping the uncropped frame threw
+  `ow.write is not a function` every time and cleared `originalPath`. Fixed; the manual run
+  kept 4 of 4 frames. The stub file system used to drive the desk has to provide
+  `getDirectoryHandle`, `getFileHandle` **and** `createWritable`.
+- **Cropping measured on 40 pages (seed 9):** 23 cropped, median 30% of the frame removed,
+  7% of the bytes saved; rejects split 8 "fills the frame", 4 "nothing to remove", 2 "box not
+  filled", 2 "flat frame", 1 "blob too small".
+- **Sorting: 7/7.** CSV order, `viewer.html` order (the generated file run in an iframe),
+  queue capture order, the repeat page kept out of the deliverables and still in the archive,
+  and the cleared/unclear queue rules.
+- **Manual pass, 8 pages, 7 answers, in the preview browser.** Every answer wrote
+  `materialSource: 'manual'`, `materialBy`, `auditAt`; the queue drained to 0. Two crop
+  content losses found by eye: the Golden Bull's six wax seals sit below the cords and were cut
+  off, and the Nobel frame lost two of its three panels. Both are `_orig` on disk.
+- **Data:** `testbed/results-2026-12-02b.json` and a new section in `testbed/report.md`.
+
+---
+
 ## 2026-12-02 (late, third round) — the sheet is cropped, and classification got measured
 
 - **Auto-crop is in the capture path.** `assets/crop.js` finds the page in the frame (Otsu,

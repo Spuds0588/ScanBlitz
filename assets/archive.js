@@ -159,6 +159,13 @@ export function refineMaterial(base, {
      measured 57 tokens over 16 lines on the synthetic control. This is the one place the
      English model's failure is still evidence of text. */
   if (words >= 80 && layout && layout.lines >= 12) return 'text';
+  /* A sheet with almost no ink on it is a drawing or a diagram, whatever handful of
+     labels OCR picked off it — and that is true before the row gaps are trusted. Measured:
+     the line-art control read 6 words and 1.4% ink, and its ladder of clean gaps filed it
+     as a page of writing until this check came first; a photographed diploma spread has
+     9% ink where the line drawing has 1.4%. Only a measured value can decide this: an
+     older record carries 0 for "not measured", which must not become "no ink". */
+  if (inkCoverage > 0 && inkCoverage < 0.05) return 'graphic';
   /* No pixel spread to go on (a record from before the measurement, or a failed
      classification) must not be forced by a default — the default would file a map with
      40 street names as text. The row gaps are the next best measurement, and no opinion
@@ -167,11 +174,6 @@ export function refineMaterial(base, {
     if (rowGap >= 0.3 && words >= 5) return 'text';
     return base;
   }
-  /* The shape branches below are for a sheet that carries writing; a sheet with almost no
-     ink on it is a drawing or a diagram, whatever handful of labels OCR picked off it.
-     Measured: a diagram with six labels and a photographed diploma spread both have under a
-     dozen words, and only the diploma has ink (9% against 1.4%). */
-  if (inkCoverage < 0.05) return 'graphic';
   /* Ink confined to a block with white around it is a letter, however dense.
      Measured on fixtures: typed 0.64 spread / 0.68 row gap, dense typed 1.0 / 0.445,
      thin-line map 0.84 / 0.008, line drawing 0.56 / 0.922. */
@@ -751,7 +753,10 @@ export class Archive {
       if (capture.original) {
         try {
           const ofh = await docDir.getFileHandle(rec.originalPath.split('/').pop(), { create: true });
-          const ow = ofh.createWritable();
+          /* `createWritable()` answers a promise on a real handle: without the await this
+             threw every time ("ow.write is not a function", seen in the headed desk run) and
+             the uncropped frame was cleared off the record instead of being kept. */
+          const ow = await ofh.createWritable();
           await ow.write(capture.original);
           await ow.close();
         } catch (e) {

@@ -169,6 +169,7 @@ export async function findPageBox(blob, { sample = 384, margin = MARGIN } = {}) 
     const area = (bw * bh) / n;
     if (area > MAX_AREA) return diag({ ...stats, reject: 'fills the frame' }) && null;
 
+
     const padX = margin * W;
     const padY = margin * H;
     const x = Math.max(0, (bx0 - padX) / W);
@@ -196,11 +197,16 @@ export async function findPageBox(blob, { sample = 384, margin = MARGIN } = {}) 
  * measured: a 0.92 re-encode of a cropped page came out *larger* than the frame it came from.
  * Returns `null` if the cut does not produce a usable file.
  *
+ * The cut keeps a margin of its own around the sheet, in the sheet's own paper tone. That is
+ * not decoration: measured on the bed, a sheet flush to the edge of the image loses its
+ * paragraphs — Tesseract read 69 words from a tight crop where the whole frame and the same
+ * crop with a border both read ~300. A crop is for the archive, not a guillotine.
+ *
  * @param {Blob} blob
  * @param {{x:number,y:number,w:number,h:number}} box normalized, from `findPageBox`
  * @returns {Promise<Blob|null>}
  */
-export async function cropToBox(blob, box, quality = 0.86) {
+export async function cropToBox(blob, box, quality = 0.86, margin = 0.06) {
   if (!blob || !box) return null;
   let bmp = null;
   try {
@@ -211,11 +217,28 @@ export async function cropToBox(blob, box, quality = 0.86) {
     const sh = Math.min(bmp.height - sy, Math.round(box.h * bmp.height));
     if (sw < 16 || sh < 16) return null;
 
+    /* A light margin, so the sheet has an edge to be a page against. Measured: a fill taken
+       from the sheet's own corner came out dark on a red-table photo and cost the page nine
+       tenths of its words, where a light fill read the page whole. */
+    const pad = Math.max(12, Math.round(margin * Math.max(sw, sh)));
     const c = document.createElement('canvas');
-    c.width = sw;
-    c.height = sh;
+    c.width = sw + pad * 2;
+    c.height = sh + pad * 2;
     const g = c.getContext('2d', { alpha: false });
-    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+    const probe = document.createElement('canvas');
+    probe.width = 8;
+    probe.height = 8;
+    const pg = probe.getContext('2d', { willReadFrequently: true });
+    pg.drawImage(bmp, sx, sy, sw, sh, 0, 0, 8, 8);
+    const d = pg.getImageData(0, 0, 8, 8).data;
+    let r = 0;
+    let gg = 0;
+    let b = 0;
+    for (let i = 0; i < 64; i++) { r += d[i * 4]; gg += d[i * 4 + 1]; b += d[i * 4 + 2]; }
+    const tone = (v) => Math.max(236, Math.round(v / 64));   // paper, never the table
+    g.fillStyle = `rgb(${tone(r)},${tone(gg)},${tone(b)})`;
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, sx, sy, sw, sh, pad, pad, sw, sh);
     const out = await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
     return out && out.size ? out : null;
   } catch {

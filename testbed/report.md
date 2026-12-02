@@ -118,3 +118,125 @@ One machine, one browser, CPU only. Tesseract and MediaPipe versions are the one
 loads from their CDNs (`tesseract.js@5.1.1`, `@mediapipe/tasks-vision@1.2.3`); SmolVLM-256M is
 the pinned checkpoint. Captions cover 13 of 194 pages. The bed has no portraits, no scanner
 output and no volunteer captures, and the OCR text was judged by reading samples, not scored.
+
+---
+
+# Second pass — 2026-12-02b: classification at 48 pages, crop on 40, sorting, and a manual review
+
+Raw rows: `testbed/results-2026-12-02b.json`. Everything below was run through the real
+modules (`archive.js`, `ocr.js`, `crop.js`, `audit.js`) in one headed Chromium, served from
+the repo over `127.0.0.1`.
+
+## Classification — 45 of 48, 93.8%
+
+48 labelled pages: the 25 from the first pass, 20 fresh draws from the bed (all labelled
+`text` by hand under the same rule), and three synthetic controls (street map, line drawing,
+blank sheet). Every bed page is a camera photograph.
+
+| | |
+| --- | --- |
+| correct | **45 / 48 = 93.8%** |
+| bed pages | 44 / 45 |
+| controls | 3 / 3 — map `graphic` (60 words), line drawing `graphic` (6 words, 1.4% ink), blank `blank` |
+| pixel verdict | `graphic` on **every one** of the 45 bed pages, before and after the cut |
+
+The three misses are worth reading in full:
+
+| page | label | verdict | words @ conf | why |
+| --- | --- | --- | --- | --- |
+| `commons-alfred-nobel-testament` | text | graphic | 1 @ 60 | the frame is a triptych of three photographs; the cut kept one panel and that panel, read alone, gave one word |
+| `docptbench-notes-1ba14cb3…-100-1` | text | graphic | 77 @ 25, 18 lines | one line under the 80-word dense rule; the same page from the whole frame read 147 words and would have passed |
+| `commons-dzhalil-will-1942-05-27` | text | graphic | 14 @ 30 | the known Cyrillic handwriting case from the first pass; nothing in these features separates it from a picture with labels |
+
+Two things this run settles:
+
+1. **A page counts as writing when the reader read it**, and the reader's word count moves
+   with how the page was prepared. Same page, three renderings, measured: `d7` 1052 / 543 /
+   240 words; `d9` 463 / 25 / 291. That is not noise in the threshold, it is noise in the
+   measurement, and pages sitting within ±20% of the 80-word line will flip. A person is the
+   answer for them, which is what the review queue is for.
+2. **The ink floor has to come first.** The line-drawing control read 6 words at 1.4% ink
+   and was filed as `text` because its ladder of clean row gaps answered before the ink test
+   was reached. Moving `inkCoverage > 0 && inkCoverage < 0.05 → graphic` ahead of the
+   row-gap shortcut fixed it: controls re-ran 3/3. The `> 0` guard matters — an older record
+   carries 0 for "not measured" and must not be read as "no ink".
+
+## Cropping — 23 of 40 pages cut, 7% of the bytes
+
+`?mode=crop&n=40&seed=9`, the same real `findPageBox`/`cropToBox` the host uses:
+
+- **23 cropped** (median 30% of the frame removed, range 3.6%–73.8%).
+- Rejects: 8 "fills the frame", 4 "nothing to remove", 2 "box not filled", 2 "flat frame",
+  1 "blob too small". Those are the guards working, not failures.
+- Total bytes 30.3 MB → 28.1 MB, **7% smaller**, at the capture's own 0.86 quality.
+
+**The cut now keeps a margin, and that is a measurement, not a style choice.** A sheet flush
+to the edge of its own image loses its paragraphs — Tesseract's layout analysis wants space
+around a page. Words read from the frame vs the cut:
+
+| page | frame | cut, no margin | cut, 6% light margin |
+| --- | --- | --- | --- |
+| `smartdocqa-m-…-d11` | 321 | **69** | 288 |
+| `smartdocqa-s-…-d1` | 1325 | **638** | 1070 |
+| `smartdocqa-m-…-d9` | 463 | **25** | 291 |
+| `commons-goldener-bund` | 539 | 605 | 822 |
+| `commons-midsummer-night-s-dream` | 84 | 78 | 86 |
+
+Two guards were written for the bad cuts, measured, and **not shipped**, because neither
+separated the cases:
+
+- *"the strip inside the cut has ink, so the cut crossed writing"*: measured 0.29–0.95 on
+  ordinary pages. The strip is the sheet's own shadow, not text. It rejected 36 of 36.
+- *"the sheet runs out of the frame"*: rejected 6 of 36 (one of them a page that reads
+  perfectly) and still kept the cut that cost the Nobel will its text.
+
+What is left is honest: a cut can still be wrong, and the frame is always on disk as `_orig`,
+listed as `originalPath` and copied to every destination. A wrong cut costs a file.
+
+## Sorting — 7 of 7
+
+Run against a deliberately scrambled fixture (two documents, page 10 next to page 1, a repeat
+page, a cleared page, an unclear page) through the real deliverables:
+
+| check | result |
+| --- | --- |
+| Dublin Core CSV rows ordered by document then page | pass — `a1,a2,a3,a10,b1,b2` |
+| `viewer.html` (the real generated file, run in an iframe) lists documents by id, pages by `seq`, drops the repeat | pass — same order, 6 figures |
+| the review queue keeps capture order | pass — `b2,b1,a1` |
+| a repeat page is out of both deliverables and still in the archive | pass |
+| an unclear page stays queued past a cleared one; a cleared, confident page is out | pass |
+
+## Manual pass — 8 pages, 7 answers, driven in the headed browser
+
+Seeded into the real desk page through `commitPage` (so the crop, the classification and the
+archive write all ran), then answered in the Review pages dialog by hand:
+
+| page | machine | person | cut | original kept | note |
+| --- | --- | --- | --- | --- | --- |
+| Nobel will | graphic | text | 70% | yes | frame is three photos side by side; the cut kept one whole panel. Readable, but two thirds of the frame left the page |
+| newspaper, two columns | graphic | text | — | — | no cut offered |
+| Testamento Isabel, f.1 | graphic | text | 4% | yes | surround only; sheet, initial and seal all inside |
+| Nottingham charter | graphic | text | — | — | no cut offered |
+| street-map control | graphic | graphic | — | — | never queued: a graphic sheet with no OCR has no citation flag yet |
+| notes on a dark mat | graphic | text | 15% | yes | mat removed, every line inside |
+| Golden Bull | graphic | text | 30% | yes | **the cut ends at the cords: the six wax seals are outside the page and only in `_orig`** |
+
+Every answer wrote `materialSource: 'manual'`, `materialBy: 'the host'` and an `auditAt`,
+the queue drained to 0, and the flash said "Saved as Page of text. Next page."
+
+**A real bug fell out of the desk run:** the uncropped frame was never kept. `addPage` called
+`ofh.createWritable()` without `await`, which is a promise on a real handle, so the write
+threw with `ow.write is not a function` every time and the record's `originalPath` was
+cleared. Fixed (`await ofh.createWritable()`); the manual run above then kept 4 of 4 frames.
+
+## What to do next, from this data
+
+- **Judge the cut by what it removes, not by its shape.** Both content losses found here
+  (the seals under the Golden Bull, the two dropped panels of the Nobel frame) are ordinary
+  cuts by every current guard. A cheap test that would have caught the seals: re-measure ink
+  just outside the cut — a page's own seals and cords hang there, a tabletop does not.
+- **Move the dense-token rule off a hard 80.** Pages at 77 words pass on the frame and fail
+  on the cut. Either read the frame for shape, or use total characters over lines — 77 words
+  over 18 lines is 400+ characters, which no map or photograph has produced in this bed.
+- **Give the review dialog the frame when a page was cut.** The person is already looking at
+  the page; the seals are one click away in `_orig`.

@@ -479,6 +479,18 @@ white page with lines of type — so the failures to avoid are all downstream.
   - Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445, thin-line map
     0.875 / 0.008, line drawing 0.56 / 0.922. Those are flat scans; the photograph numbers
     above are the ones that matter for a phone capture.
+  - **Second pass, measured 2026-12-02b on 48 labelled pages** (45 bed photographs — the 25
+    from the first pass plus 20 fresh draws — and three synthetic controls): **45 of 48,
+    93.8%**, controls 3 of 3. The three misses are the shape of the problem, not a threshold
+    to nudge: a page at 77 words against the 80-word dense line, the known Cyrillic
+    handwriting case, and a frame that is three photographs side by side where the cut kept
+    one panel and that panel read as a single word. Two lessons: **the ink floor must come
+    before the row-gap shortcut** (`inkCoverage > 0 && inkCoverage < 0.05 → graphic`; the
+    line-drawing control's clean row gaps had filed 1.4%-ink line art as text), and the `> 0`
+    guard is load-bearing because an older record stores 0 for "not measured". And **word
+    count is only as stable as the reader**: the same page measured 1052 / 543 / 240 words
+    from the frame, the cut, and the cut with another border, so a page within ±20% of a word
+    threshold will flip run to run. `testbed/report.md` has the tables.
   - **Accuracy, measured 2026-12-02 on 27 labelled pages** (25 from the bed, stratified by
     kind, plus a synthetic street map and a synthetic line drawing): **26 of 27, 96.3%**. The
     label rule is written down with the harness — `text` is a document page carrying a body of
@@ -499,9 +511,24 @@ white page with lines of type — so the failures to avoid are all downstream.
   measured *larger* than the frame it came from — and the frame as received is written beside
   it as `..._orig.jpg`, listed as `originalPath`, and copied to every destination, so a bad
   box costs a file and never a page. `sha` stays the digest of the received bytes, so a
-  re-sent capture still matches itself exactly. Measured on 10 bed pages: 6 cropped, removing
-  16–84% of the frame; checked by eye on a till receipt on a red table, the Golden Bull
-  (seals kept) and a framed manuscript (frame kept, display case gone).
+  re-sent capture still matches itself exactly. Measured on 40 bed pages (seed 9): 23 cropped,
+  median 30% of the frame removed, 7% of the bytes saved; checked by eye on a till receipt on
+  a red table, the Golden Bull and a framed manuscript (frame kept, display case gone).
+  - **The cut keeps a 6% light margin, because a page flush to its own edge loses its
+    paragraphs.** Measured with Tesseract: `d11` read 321 words from the frame, 69 from a
+    tight cut and 288 from the cut with a margin; `d9` 463 → 25 → 291; `s-d1` 1325 → 638 →
+    1070. Fill it light, not with the sheet's own corner colour (a corner sample came out dark
+    on a red-table photo and cost nine tenths of the words).
+  - **Two guards for bad cuts were written, measured and dropped.** "The strip inside the cut
+    has ink, so it crossed writing" measured 0.29–0.95 on ordinary pages — it reads the
+    sheet's own shadow — and rejected 36 of 36. "The sheet runs out of the frame" rejected 6
+    of 36, one of them a page that reads perfectly, and still kept the cut it was written for.
+    What is left is accepted: a cut can be wrong, and the frame is always kept.
+  - **A cut can still cost content, and these are the measured cases.** The Golden Bull's six
+    wax seals hang below the cords and were cut off (30% removed); the Nobel will's frame is a
+    triptych where the cut kept one panel (70% removed). Both are ordinary cuts by every
+    guard. If you tighten this, measure ink *outside* the cut — a page's own seals and cords
+    live there and a tabletop does not.
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of
@@ -583,6 +610,10 @@ therefore has a manual half, and it is a product surface, not a debug panel.
   host". The detector never clears a flag, and nothing here identifies anybody.
 - **A laptop that stops answering cannot spin the queue.** A skip or a dead link puts the page in
   `reviewHeld` for that pass, and it waits for a person on the Host.
+- **The original frame is on disk, and nothing yet shows it in the dialog.** A page that was
+  cut carries `originalPath`; the person reviewing the page is the one who would notice a
+  seal row under the cut, and the frame is one click away in `_orig`. Not built as of
+  2026-12-02b — the manual pass found the seals case with the file open in a second tab.
 - **One decision at a time.** The desk dialog disables its buttons while a write lands and
   re-enables them for the next page; a second click is never silently dropped (both bugs were
   found by the headed test, see HISTORY).
