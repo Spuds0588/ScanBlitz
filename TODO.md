@@ -484,3 +484,29 @@ Google Books, postcards, prints.
       capitalised heading or a line of its own for the seal vocabulary, and re-check the CSV.
 - [ ] **Scanner page pill does not reset with a new document** (`paintMeta()` uses the session total).
 - [ ] **Laptop keys bind only at boot** — rebind on crossing 900 px instead of asking for a reload.
+
+---
+
+## Phase 6 — EPUB as a final format?  (asked 2026-12-02, deliberately not built)
+
+Short answer: **no, not as a final format — and probably not yet as any format.**
+
+- **What we hold is a photograph of a sheet.** EPUB is a reading format: its whole value is text
+  that reflows, changes size and can be read aloud. Our record is the page image; a map, a seal, a
+  receipt, a hand-written will and a blueprint have no reflow in them.
+- **Our text is not good enough to stand in for the page.** The 2026-12-02 bed run measured OCR
+  confidence at a median of 26 over 194 camera photographs. An EPUB built on that would present
+  garbage as the document's words, which is worse than an image-only page: it makes a claim the
+  data cannot support, and a screen reader would read the claim.
+- **PDFs are already the deliverable, and one gap matters more than EPUB.** `exportPdfs()` writes
+  one image-only PDF per document, so the PDFs are not searchable and not screen-reader friendly.
+  A hidden OCR text layer behind each page (or a `.txt`/Markdown sidecar per document) buys most of
+  what an EPUB would, for a fraction of the work, and cannot lie about layout.
+- **If somebody does need e-reader copies, the shape is:** one EPUB per document, `text` pages only,
+  gated on `ocrConf` plus `auditAt` (a person checked it), page image + OCR XHTML, `dc:` metadata
+  from the Dublin Core CSV we already write, fixed-layout spine when any page is `graphic`. EPUB is
+  a STORE-only zip with `mimetype` first — about 80 lines, no dependency (§2.2 holds).
+- [ ] **PDF text layer** (the cheaper win): draw each page's `ocrText` invisibly behind its image,
+  and only for pages whose `ocrConf` says it is worth having.
+- [ ] **Revisit EPUB** when OCR is good enough to gate on, or when a real collection asks for
+  e-reader copies.
