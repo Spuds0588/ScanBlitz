@@ -3179,20 +3179,14 @@ function wireShare() {
     btn.addEventListener('click', (e) => copyText(roleLink(role, code), e.currentTarget));
   }
 
-  const printBtn = $('#print-join');
-  const printDlg = $('#print-dialog');
-  if (printBtn && printDlg) {
-    printBtn.addEventListener('click', () => {
+  /* One print button per job, in that job's own row: the organizer knows which sheet they want,
+     and asking them again in a dialog was one tap too many (owner, 2026-12-02). Each opens the
+     sheet already set to its role and prints it. */
+  for (const btn of document.querySelectorAll('[data-print-sheet]')) {
+    btn.addEventListener('click', () => {
       if (!code) { toast('Start a session first — the sheet needs its code.'); return; }
-      printDlg.showModal();
+      window.open(joinUrl(btn.dataset.printSheet), '_blank', 'noopener');
     });
-    $('#print-cancel').addEventListener('click', () => printDlg.close());
-    for (const btn of printDlg.querySelectorAll('[data-print-role]')) {
-      btn.addEventListener('click', () => {
-        window.open(joinUrl(btn.dataset.printRole), '_blank', 'noopener');
-        printDlg.close();
-      });
-    }
   }
 }
 

@@ -368,7 +368,8 @@ cost a page, a reading job, or a phone's place in the session.
   code, the short link under it, and the QR. Every button that used to sit there — print the join
   sheet, a scanner on this laptop, upload files, lend laptops — moved to a quiet `.tools` strip
   under the dashboard, which since round 33 is **one row per job** (Scanner, Checking pages,
-  Uploading files, Lending laptops) with `Copy link`, and `Print a sheet…` at the end of the strip. Measured at 877 px wide: code 66 px tall, QR 339 px square, **zero buttons
+  Uploading files, Lending laptops) with `Copy link`, `Open` where the job has a page to open, and its
+  own `Print sheet`. Measured at 877 px wide: code 66 px tall, QR 339 px square, **zero buttons
   inside the card**, no horizontal overflow. The owner's words: the buttons were "getting in the way
   of making the qr code and join code and short link as big and easy to read from far away as
   possible". Anything added to that card competes with the code from across a table — add it to the
@@ -417,8 +418,9 @@ cost a page, a reading job, or a phone's place in the session.
   enter it"), and the footer carries one sentence, the privacy promise. The sheet is letter size in
   full colour (deep green band with the **logo mark beside the wordmark**, deep green QR frame,
   amber step numbers and role chip, mint footer) with `print-color-adjust: exact`. Steps are three
-  short actions, not an explanation of the machinery — the how lives on `how.html`. `Print a sheet…` on the dashboard opens a four-button dialog rather
-  than guessing. Measured 2026-12-02: 816×1056 px with no overflow, QR 4.1 in, content spread down
+  short actions, not an explanation of the machinery — the how lives on `how.html`. **Every tools row
+  carries its own `Print sheet`** (owner, 2026-12-02), which opens that role's sheet in a new tab;
+  the four-button dialog that asked which role was wanted is gone, because the row already says. Measured 2026-12-02: 816×1056 px with no overflow, QR 4.1 in, content spread down
   the page with `justify-content: space-between` so the footer sits at the bottom instead of a dead
   hand-width of white under it.
 - **The short link is a real address, not a caption.** `spuds0588.github.io/ScanBlitz/#7AVJV4`:

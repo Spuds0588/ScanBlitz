@@ -5,6 +5,16 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-eighth round) — print from the row you mean
+
+- **Owner:** put a print button on each role in the dashboard, opening the relevant printable.
+- **Each tools row now reads `Copy link` · `Open` · `Print sheet`** (lending keeps `Embed code…`
+  next to its print). The `Print a sheet…` button and its four-button dialog are gone: the row
+  already names the job, so asking again was one tap too many.
+- Measured headed with a live session and `window.open` stubbed: the four buttons opened
+  `join.html?host=BDZXEV&role=scan|check|upload|lend&print=1&title=Riverside+local+history`, the
+  dialog element is absent, and there were no console errors.
+
 ## 2026-12-02 (thirty-seventh round) — a headed sweep, and the bugs it found
 
 The owner opened the preview window, so this round is what a real look found (not geometry).

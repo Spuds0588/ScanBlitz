@@ -455,23 +455,26 @@
           <span class="tools__name">Scanner</span>
           <button class="btn btn--quiet" id="copy-scan" type="button">Copy link</button>
           <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Open</a>
+          <button class="btn btn--quiet" data-print-sheet="scan" type="button">Print sheet</button>
         </div>
         <div class="tools__row">
           <span class="tools__name">Checking pages</span>
           <button class="btn btn--quiet" id="copy-check" type="button">Copy link</button>
           <a class="btn btn--quiet" id="open-check" href="check.html" target="_blank" rel="noopener">Open</a>
+          <button class="btn btn--quiet" data-print-sheet="check" type="button">Print sheet</button>
         </div>
         <div class="tools__row">
           <span class="tools__name">Uploading files</span>
           <button class="btn btn--quiet" id="copy-upload" type="button">Copy link</button>
           <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Open</a>
+          <button class="btn btn--quiet" data-print-sheet="upload" type="button">Print sheet</button>
         </div>
         <div class="tools__row">
           <span class="tools__name">Lending laptops</span>
           <button class="btn btn--quiet" id="copy-lend" type="button">Copy link</button>
+          <button class="btn btn--quiet" data-print-sheet="lend" type="button">Print sheet</button>
           <button class="btn btn--quiet" id="open-lend" type="button">Embed code…</button>
         </div>
-        <button class="btn" id="print-join" type="button">Print a sheet…</button>
       </div>
     </div>
 
@@ -665,25 +668,6 @@
 </dialog>
 
 <!-- -------------------------------------------------------------- export dialog -->
-<dialog id="print-dialog" style="width:min(600px, 96vw)">
-  <div class="card">
-    <h2>Print a join sheet</h2>
-    <p class="small muted" style="margin-top:6px">
-      One page of letter paper, in colour, with the code and a QR big enough to scan from a couple of
-      feet away. Pick the job the sheet has to explain.
-    </p>
-    <div class="stack-s" id="print-roles" style="margin-top:14px">
-      <button class="btn" data-print-role="scan" type="button">Scanning — a phone and a page</button>
-      <button class="btn" data-print-role="check" type="button">Checking pages — one question at a time</button>
-      <button class="btn" data-print-role="upload" type="button">Uploading files — already scanned</button>
-      <button class="btn" data-print-role="lend" type="button">Lending a computer — never shows a page</button>
-    </div>
-    <div class="row row--end" style="margin-top:16px">
-      <button class="btn btn--quiet" id="print-cancel" type="button">Cancel</button>
-    </div>
-  </div>
-</dialog>
-
 <dialog id="export-dialog">
   <div class="card">
     <div class="card__head">
