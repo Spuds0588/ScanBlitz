@@ -408,6 +408,7 @@ function wireSetup() {
   $('#export-jsonl').addEventListener('click', () => runExport('jsonl'));
   $('#share-btn').addEventListener('click', shareImpact);
   $('#resume-btn').addEventListener('click', resumeFromButton);
+  wireLend();
   wireDestinations();
   wirePeople();
   wireReview();
@@ -1522,11 +1523,23 @@ async function pumpCaptions() {
   }
 }
 
-function liveWorker() {
+/* A lending laptop: `role:'worker'`, mode `ocr`. reviewWorker() is the other half (below). */
+function liveWorkers() {
+  const out = [];
   for (const st of stationsByPeer.values()) {
-    if (st.role === 'worker' && st.mode !== 'review' && st.conn && st.conn.open && st.state === 'live') return st;
+    if (st.role === 'worker' && st.mode !== 'review' && st.conn && st.conn.open && st.state === 'live') out.push(st);
   }
-  return null;
+  return out;
+}
+
+/**
+ * Whose turn it is. Least recently used, so ten lending laptops share a long queue instead of one
+ * doing all of it while the other nine sit warm — which is what a community lend is for.
+ */
+function nextWorker() {
+  const live = liveWorkers();
+  if (!live.length) return null;
+  return live.reduce((a, b) => ((a.lastJob || 0) <= (b.lastJob || 0) ? a : b));
 }
 
 /** A laptop that asked for the manual work: it puts pages in front of a person, not a model. */
@@ -1597,8 +1610,10 @@ function paintOcrLine() {
   if (c.pending) bits.push(`${c.pending} queued`);
   if (c.error) bits.push(`${c.error} failed`);
   const eta = readEta(c.pending);
-  const worker = liveWorker();
-  const tapNote = worker ? ` · 1 extra laptop (${worker.name})` : '';
+  const helpers = liveWorkers().length;
+  const tapNote = helpers
+    ? ` · ${helpers === 1 ? '1 lending laptop' : `${helpers} lending laptops`}`
+    : '';
   $('#ocr-line').textContent = !archive.collection.ocrEnabled
     ? 'Nothing is being read: text recognition is off for this session.'
     : !c.total
@@ -1629,6 +1644,11 @@ function paintOcrLine() {
 
   const engine = $('#read-engine');
   if (engine) engine.textContent = engineSentence();
+
+  /* The dialog that hands out the public link is open on a laptop across the room while a queue
+     runs; keep its count honest without asking anybody to close and reopen it. */
+  const lendDlg = $('#lend-dialog');
+  if (lendDlg && lendDlg.open) paintLendDialog();
 
   const retry = $('#read-retry');
   if (retry) {
@@ -1737,7 +1757,7 @@ async function pumpOcr() {
 
       let res = null;
       try {
-        const worker = liveWorker();
+        const worker = nextWorker();
         if (worker) {
           try {
             res = await runOnWorker(worker, rec);
@@ -1861,6 +1881,7 @@ async function runLocally(rec) {
 }
 
 async function runOnWorker(workerStation, rec) {
+  workerStation.lastJob = Date.now();
   const blob = await pageBlob(archive, rec);
   if (!blob) throw new Error('page file not found on disk');
   const buf = await blobToArrayBuffer(blob);
@@ -2840,6 +2861,82 @@ function paintExportNote() {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * lending laptops — the public link and the iframe snippet
+ * ------------------------------------------------------------------ *
+ * A session can outgrow the laptop that holds it: forty pages land and one reader cannot keep up.
+ * `lend.html` is the page a stranger opens — or the iframe somebody pastes into their own site —
+ * and this dialog is how the organizer gets that link. The URL carries the session code; the page
+ * connects only after the person presses its button, and it shows them their own count and nothing
+ * about the documents. Nothing here starts a session, a peer or a download.
+ */
+function lendUrl() {
+  const u = new URL('lend.html', location.href);
+  if (code) u.searchParams.set('host', code);
+  return u.href;
+}
+
+function lendEmbed() {
+  return `<iframe src="${lendUrl()}" title="Lend your computer to this ScanBlitz session" `
+    + 'width="420" height="620" style="border:0;max-width:100%" loading="lazy"></iframe>';
+}
+
+function paintLendDialog() {
+  const url = $('#lend-url');
+  if (!url) return;
+  const link = lendUrl();
+  url.value = link;
+  $('#lend-embed').value = lendEmbed();
+  const openLink = $('#lend-open');
+  if (openLink) openLink.href = link;
+
+  const helpers = liveWorkers().length;
+  const pill = $('#lend-pill');
+  if (pill) {
+    pill.textContent = helpers === 1 ? '1 lending' : `${helpers} lending`;
+    pill.className = `pill${helpers ? ' pill--ok' : ''}`;
+  }
+  const note = $('#lend-note');
+  if (!note) return;
+  if (!code) {
+    note.textContent = 'Start a session and this link fills itself in.';
+    return;
+  }
+  const queued = ocrCounts().pending;
+  note.textContent = helpers
+    ? `${helpers === 1 ? 'One laptop is lending' : `${helpers} laptops are lending`} right now`
+      + (queued ? `, with ${queued} page${queued === 1 ? '' : 's'} still to read.` : '.')
+    : 'Nobody is lending yet. A laptop that opens the link and presses its button takes pages in '
+      + 'turn with this one — and never sees a page.';
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    toast('Select the text and copy it');
+    return;
+  }
+  toast('Copied');
+  if (btn) {
+    const old = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+}
+
+function wireLend() {
+  const trigger = $('#open-lend');
+  if (!trigger) return;
+  trigger.addEventListener('click', () => {
+    paintLendDialog();
+    $('#lend-dialog').showModal();
+  });
+  $('#lend-close').addEventListener('click', () => $('#lend-dialog').close());
+  $('#lend-copy-url').addEventListener('click', (e) => copyText($('#lend-url').value, e.currentTarget));
+  $('#lend-copy-embed').addEventListener('click', (e) => copyText($('#lend-embed').value, e.currentTarget));
+}
+
 function openExport() {
   if (!archive.pages.length) {
     toast('Nothing to export yet');
@@ -2936,6 +3033,7 @@ window.__SB = {
   postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
   urlCode, setUrlCode, ocrCounts, ensureReader, paintOcrLine,
   openExport, paintResume, finishSummary, resumeFromButton, paintRights, RIGHTS,
+  paintLendDialog, lendUrl, liveWorkers,
   rightsState: () => ({ picked: rightsPicked, open: rightsOpen }),
   resumeState: () => ({ useDisk: resumeUseDisk, hidden: $('#resume-card').hidden,
     why: $('#resume-why').textContent, label: $('#resume-btn').textContent }),

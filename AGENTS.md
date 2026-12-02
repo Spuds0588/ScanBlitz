@@ -985,4 +985,36 @@ third link on the host's join card, opened with `?host=CODE` so it joins itself.
 - **Constants that the boot path reads go above the boot calls.** This page has now been bitten
   twice by the temporal dead zone — `attemptSeq` (the auto-join died silently, chip stuck on *Not
   connected*) and `KEYS_HELP` (`goStep` ran at boot and threw). Anything a function called at the
-  top of the module touches must be declared above it.
+top of the module touches must be declared above it.
+
+## 18. Lending a computer to the party — `lend.html`
+
+The party's own laptop is not the only one with spare cycles. A session with a glut of pages can
+borrow other browsers: `lend.html` is a public page, and it is also designed to sit inside an
+`<iframe>` that somebody pastes into their own website. The host hands out both from **Lend laptops…**
+in the join card — `#lend-dialog` carries the public URL and the iframe snippet, each with a copy
+button, and says how many are lending right now.
+
+- **Consent first, always.** The link carries the code (`?host=ABC123`) and the code does nothing but
+  fill the box. No peer is opened, no model downloaded and no `hello` sent until the person presses
+  *Lend this computer*. An iframe that auto-joined would spend a stranger's battery before they had
+  looked at the page.
+- **The lender never sees a page.** `lend.js` joins as `{t:'hello', role:'worker', mode:'ocr'}` and
+  never anything else; a review job puts a page in front of somebody, and this person agreed to
+  spend cycles, not to read the mail. Any job whose `meta.kind` is not `ocr` is dropped, and the
+  `docId`/`seq` the host sends are dropped on the floor.
+- **Stats, not content.** The only numbers on the page belong to that computer: pages read,
+  characters, reading time, and how long it has been lending. The log drawer gets no page id either
+  — `BufferSink` is handed a logger that swallows its routine `transfer start <pageId>` debug line.
+  Faults still log: an id in a warning costs the lender nothing and saves the organizer a guess.
+- **Stopping keeps the receipt.** Stop closes the peer, brings the consent card back as *Lend this
+  computer again*, and leaves the numbers on screen. Somebody who lent for twenty minutes should
+  still see what they did.
+- **It must work framed.** No `target="_top"`, no fixed positioning, no assumption about width. It
+  was measured inside a 420 px iframe (405 px of usable width) with no horizontal scroll.
+- **Who reads next.** `nextWorker()` in `host.js` picks the live OCR worker that has waited longest
+  (`st.lastJob`), so two lending laptops alternate instead of the first one taking the whole queue.
+  The queue is still read **one page at a time** — `pumpOcr` awaits each job before claiming the
+  next — so a crowd shares the pages but does not multiply throughput. Concurrent fan-out is the
+  next step, and it is written down in `TODO.md` rather than implied here.
+- **Logging is `OCR`**, the module `worker.html` already uses; §6 has no `LEND`.

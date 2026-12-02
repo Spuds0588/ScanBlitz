@@ -373,7 +373,8 @@
                 <a class="btn btn--quiet" id="print-join" href="join.html" target="_blank" rel="noopener">Print join info</a>
                 <a class="btn btn--quiet" id="open-scan" href="scan.html" target="_blank" rel="noopener">Open a scanner on this laptop</a>
                 <a class="btn btn--quiet" id="open-bulk" href="bulk.html" target="_blank" rel="noopener">Upload scanned files…</a>
-                <p class="small dimmer">Both open in a new tab. This screen keeps running.</p>
+                <button class="btn btn--quiet" id="open-lend" type="button">Lend laptops…</button>
+                <p class="small dimmer">The links open in a new tab. This screen keeps running.</p>
               </div>
             </div>
             <div id="qr-box" aria-hidden="true"></div>
@@ -605,6 +606,47 @@
     <p class="small" id="export-note" style="margin-top:10px;color:var(--warn)" hidden></p>
     <div class="row row--end" style="margin-top:16px">
       <button class="btn btn--quiet" id="export-close" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- lend dialog -->
+<dialog id="lend-dialog" style="width:min(620px, 96vw)">
+  <div class="card">
+    <div class="card__head">
+      <h2>Ask the community to read</h2>
+      <span class="pill" id="lend-pill">0 lending</span>
+    </div>
+    <p class="small muted" style="margin-top:6px">
+      A session with more pages than one laptop can read can borrow other people's. Anyone who
+      opens this link — or the same page inside an iframe on a website — presses one button and
+      their browser reads pages for you. They never see a page: only how many they contributed.
+    </p>
+
+    <div class="field" style="margin-top:14px">
+      <label for="lend-url">Public link</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <input id="lend-url" type="text" readonly style="font-size:0.9rem">
+        <button class="btn" id="lend-copy-url" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:14px">
+      <label for="lend-embed">Or paste this into a page</label>
+      <textarea id="lend-embed" readonly rows="4" spellcheck="false" style="font-family:var(--mono);font-size:0.82rem;resize:vertical"></textarea>
+    </div>
+    <div class="row">
+      <button class="btn" id="lend-copy-embed" type="button">Copy the embed code</button>
+      <a class="btn btn--quiet" id="lend-open" href="lend.html" target="_blank" rel="noopener">Open the page</a>
+    </div>
+
+    <p class="small dimmer" id="lend-note" style="margin-top:12px">
+      Nobody is lending yet. A laptop that joins shows up in the Reading card and takes pages in
+      turn with this one.
+    </p>
+
+    <div class="row row--end" style="margin-top:14px">
+      <button class="btn btn--quiet" id="lend-close" type="button">Close</button>
     </div>
   </div>
 </dialog>

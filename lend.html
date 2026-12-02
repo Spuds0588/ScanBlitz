@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — Lend your computer</title>
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="description" content="Lend a browser tab to a ScanBlitz scanning party: your computer reads the text off pages and sends back only the words. You never see the documents.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script type="module" src="assets/lend.js"></script>
+<style>
+  /* The public lending page: it is opened from a link or inside somebody's iframe, by somebody who
+     owes this project nothing. So it is short, it asks before it does anything, and after that it
+     shows one thing — what this computer contributed. No page, no text, no document id. */
+  .lend { width: min(620px, 100%); }
+  .lend h1 { font-size: clamp(1.5rem, 5vw, 2rem); margin: 0; }
+  .lend__list { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+  .lend__list li { line-height: 1.45; }
+  .lend__mark {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; font-size: 0.85rem;
+  }
+  /* Inside an iframe the page is often 380–480 px wide and short: keep the first screen to the
+     promise, the code and the button. */
+  @media (max-width: 520px) {
+    .lend__list { font-size: 0.86rem; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap lend">
+
+  <div class="row row--between" style="margin-bottom:16px">
+    <div class="row" style="gap:10px">
+      <span class="lend__mark" aria-hidden="true">SB</span>
+      <strong>ScanBlitz</strong>
+    </div>
+    <div class="row" style="gap:8px">
+      <span class="pill" id="conn-chip" role="status" aria-live="polite">Not lending</span>
+      <button class="btn btn--icon theme-toggle" id="theme-btn" type="button" aria-label="Colour scheme: automatic">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="btn btn--quiet btn--icon" id="logs-btn" type="button" aria-label="Debug log" aria-expanded="false">⋯</button>
+    </div>
+  </div>
+
+  <h1>Lend your computer</h1>
+  <p class="muted" style="margin-top:8px;max-width:52ch">
+    A scanning party has more pages than one laptop can read. While this tab is open, your browser
+    reads the text off those pages and sends the words back.
+  </p>
+
+  <div class="card" id="consent-card" style="margin-top:18px">
+    <ul class="lend__list">
+      <li><strong>You never see a document.</strong> Each page arrives over a private link, is read in
+        this tab, and is thrown away.</li>
+      <li><strong>Only the text goes back.</strong> No image leaves this browser, and nothing is stored
+        on this computer.</li>
+      <li><strong>It downloads a text reader once</strong> — about 4&nbsp;MB, cached by your browser.</li>
+      <li><strong>Stop whenever you like</strong> — press Stop, or just close the tab.</li>
+    </ul>
+
+    <div class="field" style="margin-top:16px">
+      <label for="code">Session code</label>
+      <input id="code" type="text" maxlength="6" autocomplete="off" spellcheck="false"
+             placeholder="ABC123" style="letter-spacing:.24em;font-family:var(--mono);font-size:1.3rem;text-transform:uppercase">
+    </div>
+    <button class="btn btn--primary btn--xl btn--block" id="lend-btn" type="button" style="margin-top:12px">Lend this computer</button>
+    <p class="small dimmer" id="consent-note" style="margin-top:10px" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="card" id="live-card" style="margin-top:16px" hidden>
+    <div class="card__head">
+      <h2>Your contribution</h2>
+      <span class="pill" id="work-pill">Starting…</span>
+    </div>
+    <div class="statgrid" style="margin-top:14px">
+      <div class="stat"><span class="stat__v num" id="s-pages">0</span><span class="stat__l">Pages read</span></div>
+      <div class="stat"><span class="stat__v num" id="s-chars">0</span><span class="stat__l">Characters</span></div>
+      <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Reading time</span></div>
+    </div>
+    <p class="small dimmer" id="live-note" style="margin-top:12px"></p>
+    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:14px">Stop lending</button>
+  </div>
+
+  <p class="small dimmer" style="margin-top:18px">
+    Nothing is uploaded anywhere: the pages come straight from the host laptop over a peer-to-peer
+    link, and the reader runs inside this tab.
+  </p>
+
+</div>
+
+<div class="drawer" id="drawer" data-open="0" role="region" aria-label="Debug log">
+  <div class="drawer__head">
+    <strong class="small">Debug log</strong>
+    <span class="grow"></span>
+    <button class="btn btn--quiet small" id="copy-logs" type="button">Copy logs</button>
+    <button class="btn btn--quiet btn--icon" id="drawer-close" type="button" aria-label="Close log">✕</button>
+  </div>
+  <div class="drawer__body" id="drawer-body"></div>
+</div>
+
+</body>
+</html>

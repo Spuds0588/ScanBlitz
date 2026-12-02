@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-first round) — the community can lend a browser tab
+
+- **Asked:** "support a public link and iframe option so folks who want to lend their compute to
+  parsing documents can open the tab and accept, and they can't see the documents getting parsed
+  but can see stats on the work their computer contributed… call on the community… by lending their
+  compute power on their laptops and desktops."
+- **Done:** `lend.html` + `assets/lend.js`. A public page that asks before it does anything: the code
+  from `?host=` fills a box, and nothing — no peer, no 4 MB reader, no `hello` — happens until the
+  person presses *Lend this computer*. It then joins as an OCR worker, reads pages and shows one
+  card: pages read, characters, reading time, elapsed, and *Lend this computer again* after Stop.
+  The host's join card grew **Lend laptops…**, which opens a dialog with the public URL and an
+  `<iframe … width="420" height="620">` snippet, both copyable, and a live count.
+- **Privacy is enforced, not promised:** a review job would put a page on a stranger's screen, so
+  `lend.js` accepts `mode:'ocr'` only and drops any job that is not `ocr`; `docId` and `seq` are
+  dropped on arrival; and `BufferSink` — whose routine `transfer start` line prints the page id — is
+  handed a logger that swallows `debug`, so the drawer holds no id. Checked on the lender's DOM and
+  log after three real pages: no `WT-`, no `bulk-`, none of the drawn text.
+- **Measured (headed, real tabs):** the direct page and the same page inside a 420 px iframe both
+  connected and read real pages (lender dashboard read *2 pages, 362 characters, 908 ms*; the host
+  stored `ocrConf 95` and the exact text drawn on the sheets). With two lenders up, two new pages
+  split one each (Volunteer-01 2→3, Volunteer-03 0→1) — `nextWorker()`'s least-recently-used pick.
+  The iframe at 405 px of usable width has no horizontal scroll; the lend page at 390 px is 375 = 375.
+  Stop closed the peer, kept the numbers, and the host dropped to *1 lending*.
+- **Bug found while testing:** the first build connected and was greeted, but never sent `hello`, so
+  the host would not have given it a page. Caught because `live-note` had no name; fixed at the
+  send site with a comment saying why `mode:'ocr'` is not negotiated on this page.
+- **Not done, on purpose:** `pumpOcr` still awaits each job, so many laptops share the queue without
+  multiplying its speed. Fan-out is written down in `TODO.md` with what a pool has to keep intact
+  (serialized writes, engine-missing stop, per-page error stamping) rather than half-built here.
+- **The one thing to tell the next person:** the lender's page must stay boring. Every temptation to
+  add "which document is this?" or a progress bar with a page number crosses the line this page
+  exists to hold, and the log drawer counts as the screen.
+
 ## 2026-12-02 (twentieth round) — the bulk page shows the step, not the brochure
 
 - **Asked:** "the bulk upload page should not show the title and explanation the whole time — we want

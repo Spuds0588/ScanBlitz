@@ -362,6 +362,27 @@ Google Books, postcards, prints.
 - [ ] Any image route needs the join sheet's promise reworded for the sessions that enable it and a
       consent switch that names Google (AGENTS §2.6).
 
+## Community lending — the public link and the iframe  (built 2026-12-02)
+
+- [x] `lend.html` + `assets/lend.js`: public page, `?host=CODE` prefills the box, nothing connects
+      until *Lend this computer* is pressed.
+- [x] Joins as `role:'worker', mode:'ocr'` only; review jobs are dropped, `docId`/`seq` are dropped,
+      and the log drawer carries no page id (`BufferSink` gets a logger that swallows `transfer start`).
+- [x] The lender's dashboard is their own work only: pages read, characters, reading time, elapsed.
+      Stop keeps the numbers and offers *Lend this computer again*.
+- [x] Host: **Lend laptops…** in the join card opens `#lend-dialog` with the public URL and an iframe
+      snippet (copy buttons), and a live count of lending laptops.
+- [x] `#ocr-line` says *2 lending laptops* instead of *1 extra laptop (Name)*.
+- [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
+- [ ] **Concurrent fan-out.** `pumpOcr` still awaits one job before claiming the next, so ten lending
+      laptops read at the speed of one. A pool — claim a page per free worker, apply results through
+      one serialized writer, keep the engine-missing and per-page-error paths intact — is what makes
+      a crowd faster. This is the next real step for the feature, not a polish item.
+- [ ] **The lender cannot see which party it joined** once connected (the code lives in the consent
+      card, which hides). One small line — *Reading for ABC123* — would let a person tell two tabs apart.
+- [ ] The host's top toolbar (log / export / end session) still overflows at 390 px. Pre-existing and
+      out of scope for the host, which is a desk page; recorded so nobody blames the lend button.
+
 ## Product follow-ups (not scheduled)
 - [ ] Real two-phone live session: a page arriving before the phone's `hello` frame used to
       nack a page that was already saved (fixed 2026-12-01) — confirm the ordering on real
