@@ -5,6 +5,37 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (seventh round) — Fix page: straighten, even the light, adjust contrast
+
+- **Asked for:** additional document-correcting tools, e.g. adjusting for photo angle and
+  contrast. Every page in the Pages tab now has a **Fix page** button opening a dialog with a
+  live preview and four controls: straighten (±15°, 0.25° steps), contrast, brightness, *even
+  out the light*, and *black and white*.
+- **`assets/enhance.js`** does the drawing: canvas rotation with the canvas expanded to fit and
+  the corners filled with paper, an illumination-flattening pass, one 256-entry LUT for
+  levels/contrast/brightness on top, and grey from luma. No library.
+- **Everything re-derives from the frame the phone sent.** `archive.keepFrame` copies an
+  uncropped page to `..._orig.jpg` before the first correction; `archive.rewritePage` replaces
+  the page in place under the write mutex and appends to `archive.jsonl`. So a second visit
+  cannot stack the contrast, and Reset re-draws the frame as it arrived.
+- **Measured on a page photographed badly** (5° off, 38%→0% shading, a red heading), through
+  the real dialog with a stub archive folder:
+  - straighten: heading tilt −32 px → 0 px; canvas 900×1200 → 1001×1274 (the rotation's own
+    box); a cropped page at 4° gave 720×960 → 785×1008.
+  - even out the light: paper luminance left/right 189/252 → 209/206, colour kept (spread
+    231). A plain histogram stretch was tried first and left the shadow: 154/227 → 169/241.
+  - black and white: colour spread 231 → 0, tones unchanged otherwise.
+  - Reset: control seeded from the stored correction, zeroed, applied → `correction: null`,
+    page back at tilt −32 px and paper 189/252, i.e. the frame as sent.
+  - record/disk: `correction` + `correctedAt` on the record, `_orig.jpg` present, page bytes
+    changed (92 663 → 96 338 → 83 531 on reset), button reads `Fixed ✓` with the settings in
+    its title, no console errors.
+- **Not tested:** a real photographed page from the bed (all measurements are on a synthetic
+  page built to have a known angle and known shading), and destinations actually copying the
+  rewritten file (the queue is called; no folder target was attached).
+
+---
+
 ## 2026-12-02 (sixth round) — Cast actually looks for a display
 
 - **Reported from production:** pressing Cast opened a window and never looked for a cast

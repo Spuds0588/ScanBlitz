@@ -66,6 +66,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
 - [x] Run SmolVLM in a headed browser on the bench's verified CPU/WASM path (20–33 s per page, stored page — a 768 px copy was rejected)
 - [x] Cast the dashboard to a big screen (code, QR, counts, leaderboard)
+- [x] Fix page: straighten, even out the light, contrast/brightness, black and white, with
+      Reset that re-derives the page from the frame the phone sent
+- [ ] Fixing a page on a real photographed sheet, and a correction landing in a backup folder
 - [x] Cast asks the browser for a display (`PresentationRequest.start()`, `defaultRequest` for
       the Cast menu) with the big-screen window as the fallback
 - [ ] Cast to a real Chromecast or TV; if the receiver must be a registered Cast app, decide

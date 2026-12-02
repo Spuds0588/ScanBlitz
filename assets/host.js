@@ -8,10 +8,11 @@ import {
   isControlFrame,
 } from './core.js';
 import {
-  Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
+  Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
   classifyPage, refineMaterial, photoLike,
 } from './archive.js';
+import { correctPage, renderCorrected, isDefaultCorrection, DEFAULT_CORRECTION } from './enhance.js';
 import {
   MATERIALS, REASONS, auditReason, auditQueue, materialAfterOcr, auditPatch, wordsOf, materialLabel,
   verdictSentence, lookDetail,
@@ -87,6 +88,7 @@ async function boot() {
   fillForm();
   wireSetup();
   wireCast();
+  wireAdjust();
   /* A cast window can be opened before anyone presses Cast: listen from boot so
      its hello finds the host and it gets a snapshot straight away. */
   castChannelRef();
@@ -1878,6 +1880,8 @@ async function onGalleryClick(e) {
   if (faceBtn) { openPersonDialog(faceBtn.dataset.page, faceBtn.dataset.face); return; }
   const revBtn = e.target.closest('[data-review]');
   if (revBtn) { openReview(revBtn.dataset.review); return; }
+  const fixBtn = e.target.closest('[data-adjust]');
+  if (fixBtn) { openAdjust(fixBtn.dataset.adjust); return; }
   const confirmBtn = e.target.closest('[data-dup-confirm]');
   const keepBtn = e.target.closest('[data-dup-keep]');
   if (!confirmBtn && !keepBtn) return;
@@ -1906,6 +1910,151 @@ async function onGalleryClick(e) {
     toast('Could not update that page.');
     btn.disabled = false;
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * fix this page
+ * ------------------------------------------------------------------ *
+ * Corrections are drawn from the frame the phone sent — plus the crop that was kept with the
+ * page — and never from the page as it stands. That is what makes Reset honest (it re-draws
+ * the frame, so the page comes back exactly as it arrived) and what stops a second visit from
+ * doubling the contrast. The stored page is replaced in place, so its id, document, sequence,
+ * exports, repeats and citations all stay put.
+ */
+let adjustPageId = null;
+let adjustSrc = null;
+let adjustTimer = null;
+
+function adjustValues() {
+  return {
+    rotate: Number(($('#adjust-rotate') || {}).value) || 0,
+    contrast: Number(($('#adjust-contrast') || {}).value) || 0,
+    brightness: Number(($('#adjust-brightness') || {}).value) || 0,
+    levels: !!($('#adjust-levels') && $('#adjust-levels').checked),
+    gray: !!($('#adjust-gray') && $('#adjust-gray').checked),
+  };
+}
+
+function refreshAdjustLabels() {
+  const v = adjustValues();
+  const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+  $('#adjust-rotate-val').textContent = `${v.rotate > 0 ? '+' : ''}${v.rotate}°`;
+  $('#adjust-contrast-val').textContent = signed(v.contrast);
+  $('#adjust-brightness-val').textContent = signed(v.brightness);
+}
+
+async function paintAdjustPreview() {
+  if (!adjustSrc) return;
+  const rec = archive.pages.find((p) => p.pageId === adjustPageId);
+  const hint = $('#adjust-hint');
+  const painted = await renderCorrected($('#adjust-canvas'), adjustSrc, adjustValues(), {
+    crop: (rec && rec.crop) || null,
+    maxEdge: 900,
+  });
+  if (hint) hint.textContent = painted ? '' : 'This browser could not redraw that page.';
+}
+
+function scheduleAdjustPreview() {
+  refreshAdjustLabels();
+  clearTimeout(adjustTimer);
+  adjustTimer = setTimeout(paintAdjustPreview, 90);
+}
+
+async function openAdjust(pageId) {
+  const rec = archive.pages.find((p) => p.pageId === pageId);
+  if (!rec) return;
+  adjustPageId = pageId;
+  adjustSrc = null;
+  /* the kept frame first: correcting on top of an already-corrected page would stack */
+  const frame = rec.originalPath ? await fileBlob(archive, rec.originalPath) : null;
+  adjustSrc = frame || await pageBlob(archive, rec);
+  if (!adjustSrc) {
+    adjustPageId = null;
+    toast('That page image is not on disk, so it cannot be fixed from here.', 6000);
+    return;
+  }
+  const c = { ...DEFAULT_CORRECTION, ...(rec.correction || {}) };
+  $('#adjust-rotate').value = c.rotate || 0;
+  $('#adjust-contrast').value = c.contrast || 0;
+  $('#adjust-brightness').value = c.brightness || 0;
+  $('#adjust-levels').checked = !!c.levels;
+  $('#adjust-gray').checked = !!c.gray;
+  $('#adjust-which').textContent = `p${String(rec.seq).padStart(4, '0')} · ${rec.docId}`
+    + (rec.correction ? ' · already fixed once' : '');
+  refreshAdjustLabels();
+  const dlg = $('#adjust-dialog');
+  if (!dlg.open) dlg.showModal();
+  paintAdjustPreview();
+}
+
+async function applyAdjust() {
+  const rec = archive.pages.find((p) => p.pageId === adjustPageId);
+  const src = adjustSrc;
+  if (!rec || !src) { $('#adjust-dialog').close(); return; }
+  const c = adjustValues();
+  const clean = isDefaultCorrection(c);
+  const btn = $('#adjust-apply');
+  btn.disabled = true;
+  btn.textContent = 'Working…';
+  try {
+    /* A page that was never cropped has no kept frame yet; keep one now, before anything is
+       written over, or Reset would have nothing to go back to. */
+    if (!rec.originalPath) {
+      const current = await pageBlob(archive, rec);
+      if (!current) throw new Error('no page image on disk');
+      await archive.keepFrame(rec.pageId, current);
+    }
+    const blob = await correctPage(src, c, { crop: rec.crop, force: true });
+    if (!blob) throw new Error('nothing was drawn');
+    await archive.rewritePage(rec.pageId, blob, {
+      correction: clean ? null : c,
+      correctedAt: new Date().toISOString(),
+    });
+    try {
+      const thumb = await makeThumb(blob);
+      const old = thumbUrls.get(rec.pageId);
+      if (old) URL.revokeObjectURL(old);
+      thumbUrls.set(rec.pageId, URL.createObjectURL(thumb));
+    } catch (e) { log.warn('new thumbnail failed', e && e.message); }
+    log.ok('page corrected', rec.pageId, clean ? 'reset to the frame as sent' : JSON.stringify(c),
+      blob.size, 'bytes');
+    toast(clean ? 'Page put back as it arrived.' : 'Page corrected.');
+    destinations.enqueue(rec);
+    $('#adjust-dialog').close();
+    paintStats();
+    paintGallery();
+  } catch (err) {
+    log.error('page correction failed', err);
+    toast('Could not correct that page. It is unchanged.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Apply';
+  }
+}
+
+function wireAdjust() {
+  const dlg = $('#adjust-dialog');
+  if (!dlg) return;
+  $('#adjust-rotate').addEventListener('input', scheduleAdjustPreview);
+  $('#adjust-contrast').addEventListener('input', scheduleAdjustPreview);
+  $('#adjust-brightness').addEventListener('input', scheduleAdjustPreview);
+  $('#adjust-levels').addEventListener('change', scheduleAdjustPreview);
+  $('#adjust-gray').addEventListener('change', scheduleAdjustPreview);
+  $('#adjust-cancel').addEventListener('click', () => dlg.close());
+  $('#adjust-reset').addEventListener('click', () => {
+    $('#adjust-rotate').value = 0;
+    $('#adjust-contrast').value = 0;
+    $('#adjust-brightness').value = 0;
+    $('#adjust-levels').checked = false;
+    $('#adjust-gray').checked = false;
+    scheduleAdjustPreview();
+  });
+  $('#adjust-apply').addEventListener('click', applyAdjust);
+  dlg.addEventListener('close', () => {
+    clearTimeout(adjustTimer);
+    adjustPageId = null;
+    adjustSrc = null;
+  });
 }
 
 function paintGallery() {
@@ -1965,12 +2114,20 @@ function paintGallery() {
             : candidate
               ? `<span class="thumb__flag" title="${Math.round((p.repeatScore || 0) * 100)}% of the words match ${escapeHtml(p.repeatCandidateOf)}">possible repeat</span>`
               : '';
-      const acts = candidate
-        ? `<div class="thumb__acts">
-             <button type="button" data-dup-confirm="${escapeHtml(p.pageId)}">Same page</button>
-             <button type="button" data-dup-keep="${escapeHtml(p.pageId)}">Keep both</button>
-           </div>`
-        : '';
+      const fixTitle = p.correction
+        ? `Fixed: ${[
+          p.correction.rotate ? `${p.correction.rotate}°` : '',
+          p.correction.contrast ? `contrast ${p.correction.contrast > 0 ? '+' : ''}${p.correction.contrast}` : '',
+          p.correction.brightness ? `brightness ${p.correction.brightness > 0 ? '+' : ''}${p.correction.brightness}` : '',
+          p.correction.levels ? 'even light' : '',
+          p.correction.gray ? 'black and white' : '',
+        ].filter(Boolean).join(' · ')}`
+        : 'Straighten, even out the light, adjust contrast';
+      const acts = `<div class="thumb__acts">
+             <button type="button" data-adjust="${escapeHtml(p.pageId)}" title="${escapeHtml(fixTitle)}">${p.correction ? 'Fixed ✓' : 'Fix page'}</button>
+             ${candidate ? `<button type="button" data-dup-confirm="${escapeHtml(p.pageId)}">Same page</button>
+             <button type="button" data-dup-keep="${escapeHtml(p.pageId)}">Keep both</button>` : ''}
+           </div>`;
       return `<figure class="thumb${flagged ? ' thumb--pii' : ''}" style="margin:0">
         ${badge}
         ${img}

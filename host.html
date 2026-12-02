@@ -107,6 +107,23 @@
   }
   .thumb__acts button:hover { border-color: var(--accent); }
   .thumb__acts button:disabled { opacity: 0.55; cursor: default; }
+
+  /* fix this page: a big preview with the sliders beside it */
+  #adjust-dialog { width: min(1120px, 94vw); }
+  .adjust__body { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 16px; margin-top: 14px; }
+  .adjust__preview {
+    margin: 0; min-height: 280px; max-height: 64vh; overflow: hidden; display: grid;
+    place-items: center; border: 1px solid var(--line); border-radius: 10px;
+    background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 50% / 18px 18px;
+  }
+  #adjust-canvas { display: block; max-width: 100%; max-height: 64vh; }
+  .adjust__controls { display: grid; gap: 12px; align-content: start; }
+  .adjust__controls .ctl { display: grid; gap: 4px; font-size: 0.86rem; }
+  .adjust__controls .ctl > span { display: flex; justify-content: space-between; gap: 8px; }
+  .adjust__controls input[type="range"] { width: 100%; }
+  .adjust__controls .ctl--check { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 0.9rem; }
+  .adjust__which { font-size: 0.78rem; color: var(--ink-3); margin-top: 4px; }
+  @media (max-width: 820px) { .adjust__body { grid-template-columns: minmax(0, 1fr); } }
   .docgroup { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--surface); }
   .docgroup + .docgroup { margin-top: 12px; }
   .docgroup__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -353,6 +370,48 @@
     <div class="row row--end" style="margin-top:20px">
       <button class="btn btn--quiet" id="confirm-no" type="button">Cancel</button>
       <button class="btn btn--primary" id="confirm-yes" type="button">Continue</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------- adjust dialog -->
+<dialog id="adjust-dialog">
+  <div class="card">
+    <h2>Fix this page</h2>
+    <p class="muted" style="margin-top:6px">
+      Straighten a photo taken at an angle, even out a lamp that lit one side brighter, or lift
+      a flat grey scan. The frame the phone sent stays on disk, so <strong>Reset</strong> can
+      always put the page back.
+    </p>
+    <div class="adjust__which mono" id="adjust-which"></div>
+    <div class="adjust__body">
+      <figure class="adjust__preview"><canvas id="adjust-canvas"></canvas></figure>
+      <div class="adjust__controls">
+        <label class="ctl">
+          <span><span>Straighten</span><b class="mono" id="adjust-rotate-val">0°</b></span>
+          <input type="range" id="adjust-rotate" min="-15" max="15" step="0.25" value="0">
+        </label>
+        <label class="ctl">
+          <span><span>Contrast</span><b class="mono" id="adjust-contrast-val">0</b></span>
+          <input type="range" id="adjust-contrast" min="-100" max="100" step="1" value="0">
+        </label>
+        <label class="ctl">
+          <span><span>Brightness</span><b class="mono" id="adjust-brightness-val">0</b></span>
+          <input type="range" id="adjust-brightness" min="-100" max="100" step="1" value="0">
+        </label>
+        <label class="ctl ctl--check">
+          <input type="checkbox" id="adjust-levels"> <span>Even out the light</span>
+        </label>
+        <label class="ctl ctl--check">
+          <input type="checkbox" id="adjust-gray"> <span>Black and white</span>
+        </label>
+        <p class="adjust__which" id="adjust-hint"></p>
+      </div>
+    </div>
+    <div class="row row--end" style="margin-top:18px">
+      <button class="btn btn--quiet" id="adjust-reset" type="button">Reset</button>
+      <button class="btn btn--quiet" id="adjust-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="adjust-apply" type="button">Apply</button>
     </div>
   </div>
 </dialog>

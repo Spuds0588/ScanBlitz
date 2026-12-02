@@ -838,6 +838,65 @@ export class Archive {
   }
 
   /**
+   * Keep the frame a page came from when it was not cropped.
+   *
+   * A correction is always re-derived from the frame, so a page that was never cropped needs
+   * one before it can be corrected — otherwise the only copy of the page would be the one being
+   * written over. Written under the same name a cropped page's frame uses, so a backup folder
+   * copies it with no extra rules.
+   */
+  async keepFrame(pageId, blob) {
+    const rec = this.pages.find((p) => p.pageId === pageId);
+    if (!rec) return null;
+    const name = `p${String(rec.seq).padStart(4, '0')}_${rec.pageId}_orig.jpg`;
+    const originalPath = `images/${rec.docId}/${name}`;
+    await this._serial(async () => {
+      if (!this.dir) throw new Error('No archive folder selected');
+      const images = await this.dir.getDirectoryHandle('images', { create: true });
+      const docDir = await images.getDirectoryHandle(rec.docId, { create: true });
+      const fh = await docDir.getFileHandle(name, { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+    });
+    this.log.info('frame kept beside the page', originalPath, blob.size, 'bytes');
+    return this.updatePage(pageId, { originalPath, originalBytes: blob.size });
+  }
+
+  /**
+   * Put new bytes in place of a stored page — a correction — without changing its identity.
+   *
+   * Same folder, same name, same record: the page keeps its pageId, its document and its place
+   * in the sequence, so exports, repeats, citations and the viewer all still find it. A line is
+   * appended to archive.jsonl exactly as a first write does, so the file on disk is accounted
+   * for by the log either way. Under the write mutex, because a phone can still be sending.
+   */
+  async rewritePage(pageId, blob, patch = {}) {
+    const rec = this.pages.find((p) => p.pageId === pageId);
+    if (!rec) return null;
+    if (!blob || !blob.size) throw new Error('refusing to write an empty page');
+    const next = { ...patch, bytes: blob.size, savedAt: new Date().toISOString() };
+    await this._serial(async () => {
+      if (!this.dir) throw new Error('No archive folder selected');
+      const images = await this.dir.getDirectoryHandle('images', { create: true });
+      const docDir = await images.getDirectoryHandle(rec.docId, { create: true });
+      const fh = await docDir.getFileHandle(rec.relativePath.split('/').pop(), { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      const line = JSON.stringify({ ...rec, ...next }) + '\n';
+      const jh = await this.dir.getFileHandle('archive.jsonl', { create: true });
+      const jw = await jh.createWritable({ keepExistingData: true });
+      await jw.seek(this._jsonlOffset);
+      await jw.write(line);
+      await jw.close();
+      this._jsonlOffset += new Blob([line]).size;
+    });
+    this.log.ok('page rewritten in place', rec.relativePath, blob.size, 'bytes');
+    return this.updatePage(pageId, next);
+  }
+
+  /**
    * Rewrites archive.jsonl + archive-data.js + viewer.html from memory.
    * Debounced; called after page writes and OCR updates.
    */
@@ -1130,6 +1189,21 @@ export async function pageBlob(archive, rec) {
     const images = await archive.dir.getDirectoryHandle('images');
     const docDir = await images.getDirectoryHandle(rec.docId);
     const fh = await docDir.getFileHandle(rec.relativePath.split('/').pop());
+    return await fh.getFile();
+  } catch {
+    return null;
+  }
+}
+
+/** Reads any stored file by its archive-relative path (used for a page's kept frame). */
+export async function fileBlob(archive, relativePath) {
+  if (!archive.dir || !relativePath) return null;
+  try {
+    const parts = relativePath.split('/');
+    const name = parts.pop();
+    let dir = archive.dir;
+    for (const seg of parts) dir = await dir.getDirectoryHandle(seg);
+    const fh = await dir.getFileHandle(name);
     return await fh.getFile();
   } catch {
     return null;

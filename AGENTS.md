@@ -554,6 +554,34 @@ white page with lines of type — so the failures to avoid are all downstream.
     triptych where the cut kept one panel (70% removed). Both are ordinary cuts by every
     guard. If you tighten this, measure ink *outside* the cut — a page's own seals and cords
     live there and a tabletop does not.
+- **A person can fix a page after it is on disk, and the fix is drawn from the frame.** The
+  Pages tab gives every page a **Fix page** button (`assets/enhance.js` + the `#adjust-dialog`
+  in `host.html`): straighten ±15°, contrast and brightness ±100, *even out the light*, and
+  *black and white*, previewed live on a canvas at most 900 px on the long edge.
+  - **Drawn from the frame, never from the page as it stands.** The source is
+    `originalPath` — or, for a page that was never cropped, the page itself, which is copied
+    to `..._orig.jpg` *before* anything is written (`archive.keepFrame`). Applying a correction
+    twice therefore cannot double the contrast, and **Reset** means what it says: re-draw the
+    frame with no correction at all and the page comes back byte-for-byte as it arrived
+    (measured: tilt −32 px, paper 189/252 before, back to −32 px and 189/252 after Reset).
+  - **The page is replaced in place.** `archive.rewritePage` writes the new JPEG under the same
+    name, in the same folder, under the write mutex, and appends a line to `archive.jsonl`;
+    `pageId`, document, sequence, repeats, citations, faces and the `sha` of the received bytes
+    all stay put, so exports, the viewer and the destinations pick the page up unchanged, and
+    the record carries `correction` plus `correctedAt`. A thumb is regenerated and
+    `destinations.enqueue` re-copies it.
+  - **"Even out the light" divides, it does not stretch.** The page is shrunk to ~1/48 to blur
+    the writing away and leave only the lamp, then every pixel is multiplied by
+    `mean / local` (bilinear, clamped 0.4–2.5×) before the tonal stretch. A histogram stretch
+    alone was measured first and left the shadow exactly where it was: paper 154/227 before and
+    169/241 after. With the divide it comes back 209/206 — measured on a page shaded 38%→0%
+    left to right — and the red heading keeps its colour (channel spread 231).
+  - **Straightening expands the canvas and fills the corners with paper**, not black: a page
+    made 5° off returns to a 0 px heading tilt, and a cropped page at 4° gives exactly the
+    expanded box (720×960 crop → 785×1008, the arithmetic of a 4° rotation).
+  - **`window.__SB` does not expose it**; the headed check drives the real dialog through its
+    own buttons and sliders, with a stub archive folder, and measures the stored bytes rather
+    than trusting the preview.
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of
