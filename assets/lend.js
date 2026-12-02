@@ -47,6 +47,9 @@ const L = {
   state: 'idle',        // idle | connecting | lending
   pages: 0,
   ms: 0,
+  /* off | loading | ready | failed — the picture model, announced to the host as `capable`. */
+  caption: 'off',
+  captions: 0,
   engine: 'not loaded',
   sink: new BufferSink(sinkLog),
 };
@@ -78,6 +81,10 @@ $('#lend-btn').addEventListener('click', () => {
 });
 
 $('#stop-btn').addEventListener('click', () => stop('Stopped. Thanks — close the tab whenever you like.'));
+
+/* Reading text is the default because it is cheap. Describing pictures is offered separately
+   because it costs 265 MB and half a minute a page, and a stranger's browser must choose that. */
+$('#pic-btn').addEventListener('click', () => { startPictures(); });
 
 function setWork(text, tone = '') {
   const pill = $('#work-pill');
@@ -122,6 +129,7 @@ async function start(code) {
     conn.on('data', (data) => {
       L.sink.push(data, (meta, buffer) => {
         if (meta.kind === 'ocr') runJob(meta, buffer).catch((e) => log.error('job crash', e && e.message));
+        else if (meta.kind === 'caption') runCaption(meta, buffer).catch((e) => log.error('caption crash', e && e.message));
         /* A review job would put a page in front of this person. It is never sent here, and if it
            ever is, it is dropped: a lender agreed to spend cycles, not to read somebody's mail. */
       });
@@ -135,6 +143,8 @@ async function start(code) {
        and this is the same frame a keyboard laptop sends. `mode:'ocr'` is not negotiable here. */
     conn.send({ t: 'hello', role: 'worker', mode: 'ocr' });
     log.info('said hello as a lending laptop');
+    /* A second lend from the same tab already has the picture model in the browser cache. */
+    if (L.caption === 'ready') announceCaption('ready');
 
     L.state = 'lending';
     $('#consent-card').hidden = true;
@@ -236,6 +246,7 @@ function stop(note) {
 /** "0.4s", "38s", "4m 12s" — a number a person can read, not milliseconds. Under ten seconds it
     keeps one decimal, because a first page that reads "0s" looks like nothing happened. */
 function clockText(ms) {
+  if (ms <= 0) return '0s';
   if (ms < 10000) return `${(ms / 1000).toFixed(1)}s`;
   const secs = Math.round(ms / 1000);
   if (secs < 60) return `${secs}s`;
@@ -243,8 +254,97 @@ function clockText(ms) {
 }
 
 function paintStats() {
-  $('#s-pages').textContent = L.pages;
+  $('#s-pages').textContent = L.pages + L.captions;
+  const label = $('#s-pages-l');
+  if (label) label.textContent = L.captions ? 'Pages handled' : 'Pages read';
   $('#s-time').textContent = clockText(L.ms);
+}
+
+/* ------------------------------------------------------------------ *
+ * describing pictures — the job that costs a computer minutes a page
+ *
+ * The host asks only after this tab says the model is loaded, so the download never parks its
+ * queue. The page arrives as stored, one sentence goes back, and the image is dropped here.
+ * ------------------------------------------------------------------ */
+let vlmMod = null;
+let captionLoad = null;
+
+function announceCaption(state) {
+  if (!L.conn || !L.conn.open) return;
+  try { L.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
+}
+
+function paintPic() {
+  const btn = $('#pic-btn');
+  const note = $('#pic-note');
+  if (!btn || !note) return;
+  if (L.caption === 'loading') {
+    btn.hidden = true;
+    note.textContent = 'Pictures: downloading the model…';
+  } else if (L.caption === 'ready') {
+    btn.hidden = true;
+    note.textContent = 'Pictures: describing them, about 20–30 seconds each.';
+  } else if (L.caption === 'failed') {
+    btn.hidden = true;
+    note.textContent = 'Pictures: the model could not load. Reading pages still works.';
+  } else {
+    btn.hidden = false;
+    note.textContent = 'A picture model, downloaded once, then about 20–30 seconds a picture. It uses '
+      + 'much more of this computer than reading text does.';
+  }
+}
+
+function startPictures() {
+  if (L.caption === 'ready') return Promise.resolve();
+  if (captionLoad) return captionLoad;
+  L.caption = 'loading';
+  announceCaption('loading');
+  paintPic();
+  setWork('Getting the picture model…', 'warn');
+  captionLoad = (async () => {
+    try {
+      if (!vlmMod) vlmMod = await import('./vlm.js');
+      await vlmMod.loadModel((p) => {
+        setWork(`Getting the picture model… ${p && p.pct != null ? `${p.pct}%` : ''}`.trim(), 'warn');
+      });
+      L.caption = 'ready';
+      announceCaption('ready');
+      paintPic();
+      if (L.state === 'lending') setWork('Lending', 'ok');
+      log.ok('picture model ready');
+    } catch (e) {
+      L.caption = 'failed';
+      announceCaption('failed');
+      paintPic();
+      if (L.state === 'lending') setWork('Lending', 'ok');
+      log.error('picture model failed', e && e.message ? e.message : e);
+      toast('The picture model could not load. Reading pages still works.');
+    }
+  })();
+  return captionLoad;
+}
+
+async function runCaption(meta, buffer) {
+  const t0 = performance.now();
+  setWork('Describing a picture…', 'warn');
+  try {
+    if (L.caption !== 'ready') await startPictures();
+    if (L.caption !== 'ready') throw new Error('picture model unavailable');
+    const blob = new Blob([buffer], { type: 'image/jpeg' });
+    const text = await vlmMod.captionBlob(blob);
+    L.captions += 1;
+    L.ms += Math.round(performance.now() - t0);
+    paintStats();
+    setWork('Lending', 'ok');
+    L.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: text || '' });
+    log.ok('described a picture');
+  } catch (e) {
+    log.error('describe failed', e && e.message ? e.message : e);
+    try {
+      L.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: '' });
+    } catch { /* host gone */ }
+    if (L.state === 'lending') setWork('Lending', 'ok');
+  }
 }
 
 /* Handles for the headed harness. Nothing here can show a page. */

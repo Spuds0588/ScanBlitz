@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-third round) — lending computers take the pictures too
+
+- **Asked:** the lending computers, "whether a slave computer or a public link computer, should also
+  be able to help with tagging and categorization and cropping as well, if possible… We don't want
+  to make the host a bottleneck more then it already is."
+- **Measured first, because the answer turned out not to be "all of it".** On a 464 KB 2400×3200
+  page: `classifyPage` 27 ms, `findPageBox` 47 ms, and the cut itself a decode plus a re-encode. Both
+  run at ingest, before the `ack` — so delegating them would insert a peer round-trip between a
+  capture and the only thing that proves it is safe (§2.5), to save a fraction of the time the file
+  takes to write. **Describing a picture is 20–33 s a page.** That is the bottleneck, and that is
+  what moved.
+- **Done:** `{ t:'capable', caption }` in the protocol, `kind:'caption'` jobs over the same link, and
+  `pumpCaptions` now asks a laptop that has the model loaded before it loads its own. The host never
+  loads 265 MB when a lender can describe — proven by a stubbed lender answering a real page while
+  the host's model stayed off. `captionBy: 'SmolVLM-256M on Volunteer-02'`, and `#caption-line`
+  names the laptop. Off by default on both pages: a tick box on `worker.html`, one button under the
+  numbers on `lend.html`.
+- **A real bug the test found.** With round-robin dispatch a closed tab stayed in the pool, took the
+  next page, and the sweep sat out the full 60 s lease (`Reading p0001 · WT-0025 · 16s`) with two
+  pages queued behind it. A lease expiry now retires the station: `lending laptop stopped answering;
+  out of the pool Volunteer-01`, then both pages read locally in 0.3 s and 0.2 s, and
+  `liveWorkers()` empty. Without round-robin the same dead laptop would have been picked every
+  single time.
+- **Verified headed:** stub lender → `capable: ready` → host dispatched over P2P → caption applied,
+  no host model loaded. `worker.html` joined, text engine ready, the tick box renders and hides in
+  Check-pages mode. `lend.html` still two screens and two numbers, the picture button under them, no
+  horizontal scroll at 390 px. **Not exercised:** the real SmolVLM weights on a lending laptop —
+  265 MB and 20–33 s a page is exactly the download §8 says not to pull in a routine check, so that
+  path is wired but unrun.
+- **The one thing to tell the next person:** the two passes that look most "delegatable" are the two
+  that cost the least. Measure the pass before you move it, and never move anything that sits
+  between the capture and the ack.
+
 ## 2026-12-02 (twenty-second round) — the lend page is a warning and two numbers
 
 - **Asked:** "simplify the public lending link experience to the bar minimum. Approval, and then your

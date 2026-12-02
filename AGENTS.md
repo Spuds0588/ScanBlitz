@@ -1027,3 +1027,41 @@ button, and says how many are lending right now.
   next — so a crowd shares the pages but does not multiply throughput. Concurrent fan-out is the
   next step, and it is written down in `TODO.md` rather than implied here.
 - **Logging is `OCR`**, the module `worker.html` already uses; §6 has no `LEND`.
+
+### 18.1 What a lending computer can actually be asked for
+
+Reading text is the default job. **Describing pictures** is the second one, and it is the only pass
+that genuinely costs the host minutes a page, so it is the one worth handing out.
+
+| Pass | Per page on the host | Where it runs |
+| --- | --- | --- |
+| the sheet cut (`findPageBox` + `cropToBox`) | 47 ms + a decode/re-encode | host, at ingest, before the ack |
+| `classifyPage` (`material`, ink, spread, gap) | 27 ms | host, at ingest, before the ack |
+| OCR | 0.4–6 s | host, or any lending laptop |
+| **describing a picture (SmolVLM)** | **20–33 s** | host, **or a lending laptop that has the model** |
+| faces | ~57 ms | host |
+
+Measured 2026-12-02 on a 464 KB 2400×3200 page: `classifyPage` 27 ms, `findPageBox` 47 ms. So the
+two passes somebody would most like to move are **ingest-time and in the millisecond range**, and
+moving them would put a peer round-trip between the capture and the `ack` — the one ordering §2.5
+exists to protect — to save a fraction of the time it takes to write the file. They stay on the host.
+The pump that *is* worth spreading is the model: 20–33 s a page, hundreds of pages, on the laptop
+that also has to keep writing and acking.
+
+- **A laptop announces what it can do; the host never assumes.** `{ t:'capable', caption:'loading' |
+  'ready' | 'failed' }` after `hello`. Dispatched to only when `ready`: a laptop still downloading
+  265 MB would park the whole caption queue behind one connection, and the host would have loaded
+  its own model in the meantime.
+- **The lender is asked for a job it opted into.** `worker.html` has a tick box (*Also describe
+  pictures*, 265 MB, 20–30 s a picture) and `lend.html` has one button under its numbers. Neither
+downloads anything unasked, and the public page keeps its two-number dashboard either way.
+- **A lost job retires the laptop, it does not stall the queue.** A lease expiry (`worker lease
+  expired` / `description lease expired`) sets `station.state = 'left'` before the host falls back
+  to reading the page itself. Measured without it: a closed tab stayed in the pool, the host
+  dispatched a page to it, and the sweep sat for the full 60 s lease before anything was read. With
+  it: `lending laptop stopped answering; out of the pool Volunteer-01`, the page read locally 0.3 s
+  later, the next page 0.2 s after that, and `liveWorkers()` empty. A page that never arrives is
+  still a page lost, so this guard is not optional.
+- **A page a lender describes keeps that lender's name:** `captionBy: 'SmolVLM-256M on
+  Volunteer-03'`, and `#caption-line` says *SmolVLM-256M on Volunteer-03* instead of naming this
+  laptop. Who did the work is part of the record.

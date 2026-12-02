@@ -979,6 +979,8 @@ function handleData(conn, data) {
       if (st.role === 'worker') {
         /* What that laptop asked to do: read pages, or put them in front of a person. */
         st.mode = data.mode === 'review' ? 'review' : 'ocr';
+        /* Describing is announced separately (`capable`) once the 265 MB model is actually loaded. */
+        st.captionState = 'off';
         log.ok('worker laptop joined', st.name, 'for', st.mode);
         conn.send({ t: 'welcome', stationId: st.id, name: st.name, role: 'worker', mode: st.mode });
         paintLeaderboard();
@@ -1003,6 +1005,21 @@ function handleData(conn, data) {
       });
       log.ok('phone joined', st.name, 'as', st.id, '->', st.docId);
       paintLeaderboard();
+      break;
+    }
+
+    case 'capable': {
+      /* A lending laptop telling us what it can do beyond reading: today, describing pictures.
+         Only `ready` is dispatched to, because a laptop still downloading the model would put the
+         queue behind somebody's connection. */
+      if (st.role === 'worker') {
+        st.captionState = data.caption === 'ready' || data.caption === 'loading' || data.caption === 'failed'
+          ? data.caption : 'off';
+        log.info('laptop capability', st.name, 'describing:', st.captionState);
+        paintCaptionLine();
+        paintOcrLine();
+        if (st.captionState === 'ready') pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
+      }
       break;
     }
 
@@ -1033,6 +1050,10 @@ function handleData(conn, data) {
       if (!job) { log.warn('result for unknown job', data.jobId); break; }
       clearTimeout(job.timer);
       pendingJobs.delete(data.jobId);
+      if (job.kind === 'caption') {
+        job.resolve({ caption: String(data.caption || '') });
+        break;
+      }
       job.resolve({
         text: String(data.text || ''),
         confidence: Number(data.confidence) || 0,
@@ -1388,7 +1409,8 @@ function wirePeople() {
  * describing the pictures — a local vision model writes the text OCR cannot
  *
  * Same shape as the OCR and face pumps: work derived from `captionStatus` on the archive,
- * after the ack, one page at a time, on the host only. Only `material === 'graphic'`
+ * after the ack, one page at a time — on a lending laptop when one has the model loaded, on the
+ * host otherwise. Only `material === 'graphic'`
  * pages are sent, because a text page already has its words. Off until the organizer
  * switches it on and names a model; a CORS refusal from a local endpoint is reported as
  * what it is rather than retried into a wall.
@@ -1444,11 +1466,14 @@ function paintCaptionLine() {
   if (!vlm.enabled) { el.textContent = 'Describing pictures is off for this job.'; return; }
   const queued = pendingCaptions().length;
   const failed = archive.pages.filter((p) => p.captionStatus === 'error').length;
-  const where = captionModelState === 'loading'
-    ? `loading ${MODEL_LABEL}${captionProgress ? ` · ${captionProgress}` : ''}`
-    : captionModelState === 'error'
-      ? `${MODEL_LABEL} failed to start`
-      : MODEL_LABEL;
+  const helper = nextCaptionWorker();
+  const where = helper
+    ? `${MODEL_LABEL} on ${helper.name}`
+    : captionModelState === 'loading'
+      ? `loading ${MODEL_LABEL}${captionProgress ? ` · ${captionProgress}` : ''}`
+      : captionModelState === 'error'
+        ? `${MODEL_LABEL} failed to start`
+        : MODEL_LABEL;
   const next = captionCurrent || pendingCaptions()[0];
   const at = next ? ` · on ${next.docId} p${next.seq}` : '';
   el.textContent = `Describing pictures: ${captionCount()} done${queued ? ` · ${queued} queued` : ''}`
@@ -1476,8 +1501,11 @@ async function pumpCaptions() {
   if (!pendingCaptions().length) { paintCaptionLine(); return; }
   captionsRunning = true;
   try {
+    /* A lending laptop that has the model loaded describes the pages instead of this one. This is
+       the single most expensive thing the Host does, and the organizer's laptop is the one that has
+       to stay responsive enough to keep writing pages and acking phones. */
     try {
-      await ensureCaptionModel();
+      if (!nextCaptionWorker()) await ensureCaptionModel();
     } catch (e) {
       /* No model, no description — say so on each page instead of retrying forever. */
       log.warn('caption model unavailable', e && e.message);
@@ -1500,14 +1528,21 @@ async function pumpCaptions() {
       await archive.updatePage(rec.pageId, { captionStatus: 'running' });
       captionCurrent = rec;
       paintCaptionLine();
+      const helper = nextCaptionWorker();
+      const by = helper ? `${MODEL_LABEL} on ${helper.name}` : MODEL_LABEL;
       try {
-        const text = await captionBlob(blob);
+        const text = helper ? await runCaptionOnWorker(helper, rec) : await captionBlob(blob);
+        if (!text || !text.trim()) throw new Error('no description came back');
         await archive.updatePage(rec.pageId, {
-          caption: text, captionStatus: 'done', captionBy: MODEL_LABEL,
+          caption: text, captionStatus: 'done', captionBy: by,
         });
-        log.info('described', rec.pageId, text.slice(0, 80));
+        log.info('described', rec.pageId, helper ? `on ${helper.name}` : 'here', text.slice(0, 60));
       } catch (e) {
-        await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: MODEL_LABEL });
+        if (helper && /lease expired/.test(String(e && e.message))) {
+          helper.state = 'left';
+          log.warn('lending laptop stopped answering; out of the pool', helper.name);
+        }
+        await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: by });
         log.warn('could not describe', rec.pageId, e && e.message);
       }
       captionCurrent = null;
@@ -1762,6 +1797,14 @@ async function pumpOcr() {
           try {
             res = await runOnWorker(worker, rec);
           } catch (e) {
+            /* A laptop that took the job and never answered — lid closed, Wi-Fi gone, tab killed —
+               must stop being a candidate, or every page behind it waits out the lease and the
+               sweep crawls. A real error on one page (a damaged file) is not the laptop's fault,
+               so only a lost lease retires it. */
+            if (/lease expired/.test(String(e && e.message))) {
+              worker.state = 'left';
+              log.warn('lending laptop stopped answering; out of the pool', worker.name);
+            }
             log.warn('worker job failed, falling back to host', e && e.message);
             res = await runLocally(rec);
           }
@@ -1901,6 +1944,44 @@ async function runOnWorker(workerStation, rec) {
   });
   log.debug('ocr job dispatched', jobId, '->', workerStation.name);
   return job;
+}
+
+/**
+ * The picture model is the one job that really does cost the host minutes (20–33 s a page), so it is
+ * the one worth handing to a lending laptop. Only a laptop that has told us its model is loaded is
+ * asked — dispatching to one still downloading 265 MB would park the queue behind a stranger's
+ * connection. Least-recently-used, so a room of them shares the pictures.
+ */
+function nextCaptionWorker() {
+  const ready = liveWorkers().filter((st) => st.captionState === 'ready');
+  if (!ready.length) return null;
+  return ready.reduce((a, b) => ((a.lastCaption || 0) <= (b.lastCaption || 0) ? a : b));
+}
+
+async function runCaptionOnWorker(workerStation, rec) {
+  workerStation.lastCaption = Date.now();
+  const blob = await pageBlob(archive, rec);
+  if (!blob) throw new Error('page file not found on disk');
+  const buf = await blobToArrayBuffer(blob);
+  const jobId = `${rec.pageId}-cap-${uid(4)}`;
+  const job = new Promise((resolve, reject) => {
+    /* Generous, because a description is real work, but not open-ended: four minutes and the page
+       is marked failed with this laptop's name on it. */
+    const timer = setTimeout(() => {
+      pendingJobs.delete(jobId);
+      reject(new Error('description lease expired'));
+    }, 240000);
+    pendingJobs.set(jobId, {
+      resolve, reject, timer, kind: 'caption', workerPeer: workerStation.peerId,
+    });
+  });
+  const { sendBuffer } = await import('./core.js');
+  await sendBuffer(workerStation.conn, buf, {
+    id: jobId, kind: 'caption', jobId, pageId: rec.pageId, docId: rec.docId, seq: rec.seq,
+  });
+  log.debug('caption job dispatched', jobId, '->', workerStation.name);
+  const res = await job;
+  return res && res.caption ? res.caption : '';
 }
 
 /* ------------------------------------------------------------------ *

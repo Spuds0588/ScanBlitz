@@ -16,6 +16,11 @@ import {
 import * as ocr from './ocr.js';
 import { MATERIALS, REASONS, materialLabel, verdictSentence, lookDetail } from './audit.js';
 
+/* The picture model is ~265 MB and only loaded if the person ticks "Also describe pictures": it is
+   the heaviest thing this laptop can be asked to do, so it is never a surprise download. */
+let vlmMod = null;
+let captionLoad = null;
+
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
 
@@ -28,6 +33,9 @@ const W = {
   ms: 0,
   busy: false,
   engine: 'not loaded',
+  /* off | loading | ready | failed — the picture model, announced to the Host as `capable`. */
+  caption: 'off',
+  captions: 0,
   /* 'ocr' reads pages; 'review' puts them in front of the person at this laptop. */
   mode: 'ocr',
   job: null,
@@ -107,11 +115,13 @@ async function join(code) {
     paintDash();
     setConn('ok', 'Connected');
     if (W.mode === 'ocr') loadEngine();
+    if ($('#cap-opt') && $('#cap-opt').checked) startCaptions();
   });
 
   conn.on('data', (data) => {
     W.sink.push(data, (meta, buffer) => {
       if (meta.kind === 'ocr') runJob(meta, buffer).catch((e) => log.error('job crash', e));
+      else if (meta.kind === 'caption') runCaption(meta, buffer).catch((e) => log.error('caption crash', e));
       else if (meta.kind === 'review') showReview(meta, buffer);
     });
     if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') onControl(data);
@@ -199,6 +209,84 @@ async function runJob(meta, buffer) {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * describing pictures — the one job that costs the Host minutes a page
+ *
+ * The Host asks only after this laptop says the model is loaded, so a download never parks its
+ * queue. The page arrives as stored, the sentence goes back, and the image is dropped here.
+ * ------------------------------------------------------------------ */
+function announceCaption(state) {
+  if (!W.conn || !W.conn.open) return;
+  try { W.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
+}
+
+function startCaptions() {
+  if (W.caption === 'ready') return Promise.resolve();
+  if (captionLoad) return captionLoad;
+  W.caption = 'loading';
+  announceCaption('loading');
+  paintPicLine('downloading', 0);
+  captionLoad = (async () => {
+    try {
+      if (!vlmMod) vlmMod = await import('./vlm.js');
+      await vlmMod.loadModel((p) => paintPicLine('downloading', p && p.pct));
+      W.caption = 'ready';
+      announceCaption('ready');
+      paintPicLine('ready');
+      log.ok('picture model ready on this laptop');
+    } catch (e) {
+      W.caption = 'failed';
+      announceCaption('failed');
+      paintPicLine('failed');
+      log.error('picture model failed', e && e.message ? e.message : e);
+      toast('The picture model could not load. Reading pages still works.');
+    }
+  })();
+  return captionLoad;
+}
+
+function paintPicLine(state, pct) {
+  const el = $('#pic-line');
+  if (!el) return;
+  el.textContent = state === 'downloading'
+    ? `Pictures: downloading the model${pct != null ? ` · ${pct}%` : ''}`
+    : state === 'ready'
+      ? 'Pictures: describing them, about 20–30 s each'
+      : state === 'failed'
+        ? 'Pictures: the model could not load'
+        : '';
+}
+
+async function runCaption(meta, buffer) {
+  const t0 = performance.now();
+  setConn('busy', 'Describing a picture…');
+  try {
+    if (W.caption !== 'ready') await startCaptions();
+    if (W.caption !== 'ready') throw new Error('picture model unavailable');
+    const blob = new Blob([buffer], { type: 'image/jpeg' });
+    const text = await vlmMod.captionBlob(blob);
+    const ms = Math.round(performance.now() - t0);
+    W.captions += 1;
+    W.ms += ms;
+    pushHistory({
+      page: `${meta.docId || ''} p${meta.seq || ''}`.trim(),
+      what: 'Described a picture',
+      took: ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`,
+      kind: 'describe',
+    });
+    W.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: text || '' });
+    log.ok('described a picture', meta.pageId, text ? text.slice(0, 50) : '(nothing)');
+    $('#last-line').textContent = `${meta.docId || ''} page ${meta.seq || ''} · described · ${Math.round(ms / 1000)} s`;
+    setConn('ok', 'Connected');
+  } catch (e) {
+    log.error('describe failed', meta.jobId, e && e.message ? e.message : e);
+    try {
+      W.conn.send({ t: 'result', jobId: meta.jobId, pageId: meta.pageId, caption: '' });
+    } catch { /* host gone */ }
+    setConn('err', 'Error on last picture');
+  }
+}
+
 /* ------------------------------------------------------------------ */
 function setConn(kind, text) {
   const pill = $('#conn-pill');
@@ -209,11 +297,15 @@ function setConn(kind, text) {
 function paintStats() {
   /* The first card counts whatever this laptop is doing now: reads in Read text mode, verdicts in
      Check pages mode. One tally, two labels — never a number that claims work nobody did. */
-  const checked = W.history.filter((h) => h.kind !== 'read').length;
+  const checked = W.history.filter((h) => h.kind === 'check' || h.kind === 'skip').length;
   const review = W.mode === 'review';
-  $('#stat-jobs').textContent = review ? checked : W.jobs;
+  $('#stat-jobs').textContent = review ? checked : W.jobs + W.captions;
   const jobsLabel = $('#stat-jobs-label');
-  if (jobsLabel) jobsLabel.textContent = review ? 'Pages checked' : 'Pages read';
+  if (jobsLabel) {
+    jobsLabel.textContent = review
+      ? 'Pages checked'
+      : W.captions ? 'Pages handled' : 'Pages read';
+  }
   $('#stat-chars').textContent = W.chars >= 1000 ? `${(W.chars / 1000).toFixed(1)}k` : W.chars;
   $('#stat-time').textContent = `${(W.ms / 1000).toFixed(0)}s`;
   const count = $('#dash-count');
@@ -269,6 +361,8 @@ function setMode(mode) {
   if (W.conn && W.conn.open) {
     try { W.conn.send({ t: 'worker', mode: W.mode }); } catch { /* link gone */ }
   }
+  const capRow = $('#cap-row');
+  if (capRow) capRow.hidden = W.mode === 'review';
   if (W.mode === 'ocr' && W.engine !== 'ready') loadEngine();
   if (W.mode === 'review') clearReview();
   paintEngine();
@@ -398,6 +492,16 @@ function wireReview() {
   });
 }
 wireReview();
+
+$('#cap-opt').addEventListener('change', (e) => {
+  if (e.currentTarget.checked) {
+    startCaptions();
+  } else {
+    /* The model stays loaded (it is already cached); we just stop offering the work. */
+    if (W.caption === 'ready') { W.caption = 'off'; announceCaption('off'); }
+    paintPicLine('');
+  }
+});
 
 paintEngine();
 paintStats();

@@ -84,10 +84,19 @@
       <span class="pill" id="work-pill">Lending</span>
     </div>
     <div class="statgrid" style="margin-top:14px">
-      <div class="stat"><span class="stat__v num" id="s-pages">0</span><span class="stat__l">Pages read</span></div>
+      <div class="stat"><span class="stat__v num" id="s-pages">0</span><span class="stat__l" id="s-pages-l">Pages read</span></div>
       <div class="stat"><span class="stat__v num" id="s-time">0s</span><span class="stat__l">Processing time</span></div>
     </div>
-    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:16px">Stop lending</button>
+
+    <div id="pic-wrap" style="margin-top:16px">
+      <button class="btn btn--quiet btn--block" id="pic-btn" type="button">Describe pictures too (265 MB)</button>
+      <p class="small dimmer" id="pic-note" style="margin-top:8px">
+        A picture model, downloaded once, then about 20–30 seconds a picture. It uses much more of
+        this computer than reading text does.
+      </p>
+    </div>
+
+    <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:12px">Stop lending</button>
   </div>
 
 </div>

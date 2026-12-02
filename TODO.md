@@ -378,6 +378,15 @@ Google Books, postcards, prints.
       snippet (copy buttons), and a live count of lending laptops.
 - [x] `#ocr-line` says *2 lending laptops* instead of *1 extra laptop (Name)*.
 - [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
+- [x] **Describing pictures is delegated** (2026-12-02): a laptop announces `capable: ready` and the
+      host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model. Off by
+      default; `worker.html` has a tick box and `lend.html` a button under its numbers.
+- [x] **A laptop that stops answering is retired from the pool** on lease expiry, measured on a
+      closed tab: the page was read locally 0.3 s later instead of the sweep stalling 60 s a page.
+- [!] **Crop and classification stay on the host, deliberately.** Measured on a 464 KB page:
+      `classifyPage` 27 ms, `findPageBox` 47 ms — and both run before the `ack`. Moving them would
+      trade a fraction of a megabyte's work for a peer round-trip in the one place that must not
+      have one (§2.5). The 20–33 s pass is the model, and that one now moves.
 - [ ] **Concurrent fan-out.** `pumpOcr` still awaits one job before claiming the next, so ten lending
       laptops read at the speed of one. A pool — claim a page per free worker, apply results through
       one serialized writer, keep the engine-missing and per-page-error paths intact — is what makes
