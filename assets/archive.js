@@ -124,20 +124,30 @@ export async function classifyPage(blob) {
 /**
  * The OCR pass gets the last word, because text is what it can actually see.
  *
- * A colour-heavy or ink-heavy sheet stays `graphic` however many labels OCR found on it —
- * that is exactly the map case, where 40 street names must not turn a map into a document.
- * Sparse black ink with no words is a line drawing rather than a typed page.
+ * Ink and colour used to short-circuit to `graphic`, which is right on a flat scan and wrong
+ * on every photograph of a page: the 2026-12-02 bed run measured 193 of 194 camera
+ * photographs as `graphic`, because a photo's paper is dimmer than the fixed threshold and
+ * the sheet fills the frame (testbed/report.md). So the decision now weighs how much the
+ * reader actually read — `words × confidence/100`. Measured on that same bed: a Federal
+ * Register page is 961 words at 82 (score 788), dense newsprint 860 at 41 (353), a badly
+ * lit page 1,095 at 25 (274); a map's 40 street names at 80 score 32. A saturated sheet
+ * with only a handful of words stays a picture (the poster/map case), and sparse black ink
+ * with no words is a line drawing rather than a typed page.
  */
 export function refineMaterial(base, {
   words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0,
 } = {}) {
+  const score = words * Math.max(0, Math.min(1, conf / 100));
   if (base === 'blank') {
     /* A faint pencil page or a carbon copy can measure as an empty sheet at 128 px. If
        the reader found real words at real confidence, it is a document, not a blank. */
     return words >= 5 && conf >= 60 ? 'text' : base;
   }
-  if (colourfulness >= 0.18 || inkCoverage >= 0.34) return 'graphic';
   if (words < 5) return 'graphic';
+  /* A vivid sheet with a caption is a poster, not a letter — colour wins until the page
+     carries enough words to be a document in its own right. */
+  if (colourfulness >= 0.5 && words < 200) return 'graphic';
+  if (score >= 60) return 'text';
   /* No pixel spread to go on (a record from before the measurement, or a failed
      classification) must not be forced by a default — the default would file a map with
      40 street names as text. The row gaps are the next best measurement, and no opinion

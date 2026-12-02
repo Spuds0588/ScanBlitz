@@ -15,6 +15,12 @@
    text, and the record keeps who said so (`auditBy`); the detector never decides it.
 */
 
+/** The words a person sees for a material id. */
+export function materialLabel(id) {
+  const m = MATERIALS.find((x) => x.id === id);
+  return m ? m.label : 'Not decided yet';
+}
+
 export const MATERIALS = [
   { id: 'text', label: 'Page of text', hint: 'Handwriting or type' },
   { id: 'graphic', label: 'Picture or map', hint: 'Art, photo, diagram, plan' },

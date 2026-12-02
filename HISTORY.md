@@ -5,6 +5,35 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (late, tuning rounds) — smaller random mixes, and what they changed
+
+Kept to seeded 9–12 page draws from the bed instead of the full 194, so a tweak can be
+measured in minutes.
+
+- **The pixel verdict was the blocker, not the OCR.** The 194-page run read 193 pages as
+  `graphic`; the fix is in `refineMaterial`, which no longer lets ink ≥ 0.34 or colour ≥ 0.18
+  short-circuit to `graphic`. A page the reader actually read is `text`, where "read" is
+  `words × conf/100 ≥ 60`; a saturated sheet under 200 words stays `graphic` (the map/poster
+  case). On a seeded 12-page mix, 8 of 10 `graphic` pages refine to `text` — all of them
+  photographed newsprint, contracts and a testament. A second fresh draw (9 pages, seed 5)
+  refined 7 of 9; the two that stayed `graphic` had 1 and 2 readable words, which is the rule
+  working. Controls: typed `text`, map `graphic` (94 words at 27), line drawing `graphic`
+  (3 words), blank `blank`.
+- **A page read as text leaves the caption queue** (`captionStatus: 'off'`), which is what
+  would have spent ~70 minutes describing pages whose words we already have.
+- **The caption prompt was tested and reverted.** Same six pages, stricter wording: no page
+  more accurate, one invented "Bibliothek", one wrote a long Chinese transcription with dates
+  and a headcount. Kept the original; the model invents regardless, so gate it and let a
+  person audit the result.
+- **Review UI:** the dialog and the laptop card now say what the machine decided and why
+  ("The pixels said Picture or map — 74% ink, colour 0.01, row gap 0.00."), and the session
+  stat that counts flags is labelled "With private text" instead of "To review", which had
+  been counting only the privacy flags.
+
+Checked, headed Chrome 158: controls 4/4, random mix (seed 2, 12 pages) 10 rows with 8
+refinements, review dialog + laptop card 10/10 after the UI edits. Not re-run: the whole 194
+bed (the report's numbers stand for the old rule), and the live peer-to-peer handoff.
+
 ## 2026-12-02 (late) — manual classification and the audit queue
 
 The pipeline assumed the machine was right, and "To review" could not be cleared from the app:

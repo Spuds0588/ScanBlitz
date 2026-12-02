@@ -13,7 +13,7 @@ import {
   classifyPage, refineMaterial, photoLike,
 } from './archive.js';
 import {
-  MATERIALS, REASONS, auditReason, auditQueue, materialAfterOcr, auditPatch, wordsOf,
+  MATERIALS, REASONS, auditReason, auditQueue, materialAfterOcr, auditPatch, wordsOf, materialLabel,
 } from './audit.js';
 import { detectFaces } from './faces.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
@@ -1272,6 +1272,10 @@ async function pumpOcr() {
           && !rec.caption && rec.captionStatus !== 'done'
           ? { captionStatus: 'pending' }
           : {}),
+        /* …and the reverse: a page the reader read is not queued for a paragraph about itself. */
+        ...(material === 'text' && !rec.caption && rec.captionStatus === 'pending'
+          ? { captionStatus: 'off' }
+          : {}),
       });
 
       /* Now the text can answer the question the pixels could not: is this the same page
@@ -1423,6 +1427,13 @@ async function runReviewOnWorker(workerStation, rec) {
     conf: rec.ocrConf || 0,
     reason: auditReason(rec),
     flags: (rec.piiFlags || []).map((f) => ({ id: f.id, label: f.label, excerpt: f.excerpt })),
+    look: {
+      material: rec.material,
+      inkCoverage: rec.inkCoverage || 0,
+      colourfulness: rec.colourfulness || 0,
+      rowGap: rec.rowGap || 0,
+      manual: rec.materialSource === 'manual',
+    },
   });
   log.debug('review job dispatched', jobId, '->', workerStation.name);
   return job;
@@ -1495,6 +1506,7 @@ async function renderReview() {
     const img = $('#review-img');
     if (img) { img.removeAttribute('src'); img.alt = ''; }
     $('#review-meta').textContent = '';
+    $('#review-auto').textContent = '';
     $('#review-flags').innerHTML = '';
     $('#review-mats').innerHTML = '';
     $('#review-why').textContent = queue.length
@@ -1513,7 +1525,11 @@ async function renderReview() {
   $('#review-why').textContent = REASONS[reason] || 'A person should look at this page.';
   $('#review-meta').textContent = `${rec.docId} · p${String(rec.seq).padStart(4, '0')}`
     + ` · ${wordsOf(rec)} words · confidence ${rec.ocrConf || 0}`
-    + (rec.materialSource === 'manual' ? ' · set by hand' : '');
+    + (rec.materialSource === 'manual' ? ` · set by hand as ${materialLabel(rec.material)}` : '');
+  /* What the machine decided, in numbers, so overriding it is an informed choice. */
+  $('#review-auto').textContent = `The pixels said ${materialLabel(rec.material)}`
+    + ` — ${Math.round((rec.inkCoverage || 0) * 100)}% ink, colour ${(rec.colourfulness || 0).toFixed(2)}`
+    + `, row gap ${(rec.rowGap || 0).toFixed(2)}.`;
 
   const img = $('#review-img');
   if (reviewUrl) { URL.revokeObjectURL(reviewUrl); reviewUrl = null; }
@@ -1979,7 +1995,7 @@ async function runExport(kind) {
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
   paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, pumpCaptions,
-  auditQueue, applyAudit, paintAuditLine, openReview, renderReview, pumpReview,
+  auditQueue, applyAudit, paintAuditLine, openReview, renderReview, pumpReview, materialLabel,
   reviewState: () => ({
     pageId: reviewPageId, skipped: [...reviewSkipped], busy: reviewBusy,
     queue: auditQueue(archive.pages).map((p) => p.pageId),

@@ -448,20 +448,31 @@ white page with lines of type — so the failures to avoid are all downstream.
   `text`, `graphic`, `blank`, `mixed`, and those four numbers are stored beside it so a later
   decision can be re-checked instead of re-guessed.
 - **OCR refines the verdict, it does not get to ignore it.** `refineMaterial` rules, in
-  order: colour-heavy or ink-heavy is `graphic` however many labels OCR found (this is the
-  map case — 40 street names must not turn a map into a letter); fewer than 5 words is
-  `graphic` (a line drawing); ink confined to a block (`spread < 0.8`) or a ladder of lines
-  (`rowGap ≥ 0.3`) is `text`. A `blank` sheet with 5+ real words at 60+ confidence is
-  `text` — that is a faint pencil page or a carbon copy: measured, 61 words at confidence 95
-  on a sheet that measured 0% ink. A record with no pixel spread (an older archive, or a
-  failed classification) keeps the verdict it recorded instead of being forced by a default —
-  a default would file a map with 40 street names as `text`; the row gap still answers when
-  it can. Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445,
-  thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922. **Measured on 194 camera
-  photographs (2026-12-02, `testbed/report.md`): 193 read `graphic`, spread 1.00 and rowGap
-  0.00 on every page, median ink 0.55–1.00** — the fixture numbers are flat scans, and the
-  ink test's fixed luminance counts a photo's dimmer paper as ink. `graphic` short-circuits
-  before the word test, so `refineMaterial` changed nothing on any photographed page.
+  order: fewer than 5 words is `graphic` (a line drawing); a saturated sheet (colour ≥ 0.5)
+  with fewer than 200 words is `graphic` — the poster and map case, where 40 street names
+  must not turn a map into a letter; **otherwise a page the reader actually read is `text`,
+  where "read" is `words × confidence/100 ≥ 60`**; then ink confined to a block
+  (`spread < 0.8`) or a ladder of lines (`rowGap ≥ 0.3`) is `text`; a clean `rowGap ≥ 0.2` at
+  80+ confidence is `text`; anything else keeps the pixel verdict. A `blank` sheet with 5+
+  real words at 60+ confidence is `text` — a faint pencil page or a carbon copy: measured, 61
+  words at confidence 95 on a sheet that measured 0% ink. A record with no pixel spread (an
+  older archive, or a failed classification) keeps the verdict it recorded instead of being
+  forced by a default; the row gap still answers when it can.
+  - **Ink and colour no longer short-circuit to `graphic`.** That rule was right on a flat
+    scan and wrong on every photograph of a page: the 2026-12-02 bed run measured **193 of
+    194 camera photographs as `graphic`** (median ink 0.55–1.00, spread 1.00, rowGap 0.00 —
+    a photo's paper is dimmer than the fixed threshold and the sheet fills the frame).
+    `testbed/report.md` has the run. Measured after the change on a seeded random mix of 12
+    bed pages: 8 of 10 pages the machine had called `graphic` refines to `text` (a second,
+    independent draw of 9: 7 of 9, the two that stayed `graphic` having 1 and 2 readable
+    words), and the synthetic controls hold — typed page `text`, map `graphic` (94 words at 27), line
+    drawing `graphic` (3 words), blank `blank`.
+  - **A page refined to `text` is taken out of the caption queue** (`captionStatus: 'off'` at
+    the OCR update), because describing a page whose text we already have was 70 wasted
+    minutes on this bed. A person who marks it `graphic` by hand queues it again.
+  - Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445, thin-line map
+    0.875 / 0.008, line drawing 0.56 / 0.922. Those are flat scans; the photograph numbers
+    above are the ones that matter for a phone capture.
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of
@@ -486,6 +497,12 @@ white page with lines of type — so the failures to avoid are all downstream.
   on the **CPU/WASM** path — the same path Local-AI-Test-Bench verified for this checkpoint,
   and measured here at 1–14 s to load and 20–33 s per page. The worker keeps the dashboard
   that acks phones responsive.
+  - **Prompt wording was tried and reverted.** A stricter one-liner ("…from what is clearly
+    visible. Do not guess names, places, dates or languages…") was measured on the same six
+    bed pages against the original: no page got more accurate, one invented a title
+    ("Bibliothek") the old wording had not, and one produced a long invented Chinese
+    transcription with dates and a headcount. A 256M model invents regardless of wording, so
+    the fix is gating (above) and the manual audit, not the sentence.
   - **Send the page as stored.** A 768 px copy was tried and rejected on measurements: the
     processor resizes whatever it is given (a photo took the same ~20 s), and the smaller
     copy made small type *more* legible — the model then transcribed and invented dates
