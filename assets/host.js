@@ -13,7 +13,7 @@ import {
   classifyPage, refineMaterial,
 } from './archive.js';
 import { detectFaces } from './faces.js';
-import { captionBlob } from './vlm.js';
+import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
@@ -136,8 +136,6 @@ function fillForm() {
   const vlm = c.vlm || {};
   if ($('#opt-vlm')) {
     $('#opt-vlm').checked = !!vlm.enabled;
-    $('#vlm-url').value = vlm.baseUrl || '';
-    $('#vlm-model').value = vlm.model || '';
     if ($('#vlm-brief-input')) $('#vlm-brief-input').value = vlm.brief || '';
     paintVlmFields();
   }
@@ -155,9 +153,6 @@ function readForm() {
     facesEnabled: $('#opt-faces') ? $('#opt-faces').checked : false,
     vlm: {
       enabled: $('#opt-vlm') ? $('#opt-vlm').checked : false,
-      baseUrl: (($('#vlm-url') && $('#vlm-url').value || '').trim()
-        || DEFAULT_COLLECTION.vlm.baseUrl).replace(/\/+$/, ''),
-      model: (($('#vlm-model') && $('#vlm-model').value) || '').trim(),
       brief: (($('#vlm-brief-input') && $('#vlm-brief-input').value) || '').trim(),
     },
     nextEventUrl: ($('#col-next').value || '').trim(),
@@ -166,11 +161,9 @@ function readForm() {
 
 function paintVlmFields() {
   const on = $('#opt-vlm') ? $('#opt-vlm').checked : false;
-  const box = $('#vlm-settings');
   const brief = $('#vlm-brief');
-  if (box) box.hidden = !on;
   if (brief) brief.hidden = !on;
-  paintCaptionLine();
+  captionModelState = on ? captionModelState : 'off';
   paintCaptionLine();
 }
 
@@ -206,7 +199,7 @@ function paintFolder(restore) {
 function wireSetup() {
   $('#col-title').addEventListener('input', updateStartState);
   ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces',
-    '#opt-vlm', '#vlm-url', '#vlm-model', '#vlm-brief', '#col-next']
+    '#opt-vlm', '#vlm-brief-input', '#col-next']
     .forEach((sel) => {
       const el = $(sel);
       if (!el) return;
@@ -217,7 +210,7 @@ function wireSetup() {
           paintFaceLine();
           pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
         }
-        if (sel === '#opt-vlm' || sel === '#vlm-model' || sel === '#vlm-url') {
+        if (sel === '#opt-vlm' || sel === '#vlm-brief-input') {
           paintVlmFields();
           queueCaptions()
             .then((n) => {
@@ -932,11 +925,41 @@ function wirePeople() {
  * what it is rather than retried into a wall.
  * ------------------------------------------------------------------ */
 let captionsRunning = false;
+/* off | loading | ready | error — the model lives in this page, so its state does too */
+let captionModelState = 'off';
+let captionProgress = '';
+let captionLoading = null;
 
 function pendingCaptions() {
   const vlm = archive.collection.vlm || {};
-  if (!vlm.enabled || !vlm.model) return [];
+  if (!vlm.enabled) return [];
   return archive.pages.filter((p) => !p.repeatOf && p.captionStatus === 'pending');
+}
+
+/** Load SmolVLM into this page once; the weights come down once and stay cached. */
+function ensureCaptionModel() {
+  if (captionModelState === 'ready') return Promise.resolve();
+  if (captionLoading) return captionLoading;
+  captionModelState = 'loading';
+  captionProgress = '';
+  paintCaptionLine();
+  captionLoading = loadModel((p) => {
+    captionProgress = p && p.pct != null
+      ? `${p.pct}% of ${Math.max(1, Math.round(p.mb))} MB`
+      : '';
+    paintCaptionLine();
+  }).then(() => {
+    captionModelState = 'ready';
+    captionProgress = '';
+    paintCaptionLine();
+  }).catch((e) => {
+    captionModelState = 'error';
+    captionProgress = '';
+    captionLoading = null;
+    paintCaptionLine();
+    throw e;
+  });
+  return captionLoading;
 }
 
 function captionCount() {
@@ -948,11 +971,15 @@ function paintCaptionLine() {
   if (!el) return;
   const vlm = archive.collection.vlm || {};
   if (!vlm.enabled) { el.textContent = 'Describing pictures is off for this job.'; return; }
-  if (!vlm.model) { el.textContent = 'Describing pictures: no model named yet — add one in setup.'; return; }
   const queued = pendingCaptions().length;
   const failed = archive.pages.filter((p) => p.captionStatus === 'error').length;
+  const where = captionModelState === 'loading'
+    ? `loading ${MODEL_LABEL}${captionProgress ? ` · ${captionProgress}` : ''}`
+    : captionModelState === 'error'
+      ? `${MODEL_LABEL} failed to start`
+      : MODEL_LABEL;
   el.textContent = `Describing pictures: ${captionCount()} done${queued ? ` · ${queued} queued` : ''}`
-    + `${failed ? ` · ${failed} failed` : ''} · via ${vlm.model}`;
+    + `${failed ? ` · ${failed} failed` : ''} · ${where}`;
 }
 
 /** Mark every graphic sheet without a description, e.g. when the switch is turned on late. */
@@ -971,11 +998,23 @@ async function queueCaptions() {
 
 async function pumpCaptions() {
   const vlm = archive.collection.vlm || {};
-  if (captionsRunning || !vlm.enabled || !vlm.model) return;
+  if (captionsRunning || !vlm.enabled) return;
   if (!archive.dir) return;
   if (!pendingCaptions().length) { paintCaptionLine(); return; }
   captionsRunning = true;
   try {
+    try {
+      await ensureCaptionModel();
+    } catch (e) {
+      /* No model, no description — say so on each page instead of retrying forever. */
+      log.warn('caption model unavailable', e && e.message);
+      for (const p of pendingCaptions()) {
+        await archive.updatePage(p.pageId, { captionStatus: 'error' });
+      }
+      paintCaptionLine();
+      paintGallery();
+      return;
+    }
     for (;;) {
       const rec = pendingCaptions()[0];
       if (!rec) break;
@@ -988,19 +1027,18 @@ async function pumpCaptions() {
       await archive.updatePage(rec.pageId, { captionStatus: 'running' });
       paintCaptionLine();
       try {
-        const text = await captionBlob(blob, {
-          baseUrl: vlm.baseUrl, model: vlm.model, brief: vlm.brief,
-        });
+        const text = await captionBlob(blob, { brief: vlm.brief });
         await archive.updatePage(rec.pageId, {
-          caption: text, captionStatus: 'done', captionBy: vlm.model,
+          caption: text, captionStatus: 'done', captionBy: MODEL_LABEL,
         });
         log.info('described', rec.pageId, text.slice(0, 80));
       } catch (e) {
-        await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: vlm.model });
+        await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: MODEL_LABEL });
         log.warn('could not describe', rec.pageId, e && e.message);
       }
       paintCaptionLine();
       paintGallery();
+      /* Pages are big and the model is already warm: give the GPU back between pages. */
       await sleep(20);
     }
   } finally {

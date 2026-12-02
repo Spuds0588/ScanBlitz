@@ -1,25 +1,19 @@
 /* ScanBlitz — vlm.js
-   A local vision model writes one sentence about the sheets a text reader cannot read:
-   art prints, maps, diagrams, blueprints. `classifyPage` says *graphic*; this says what the
-   graphic shows, and transcribes any caption or legend it can actually see.
+   A vision model that runs *on this laptop, inside the page*: transformers.js and the
+   SmolVLM-256M-Instruct ONNX weights (q4), fetched once into the browser's cache and
+   then executed with WebGPU, or WASM where there is no adapter. No server, no account,
+   no key, and no request that carries a page anywhere.
 
-   It is an adapter over any OpenAI-compatible server on this machine — Ollama, LM Studio,
-   llama.cpp-server — exactly like the filing classifier would be. Nothing leaves the laptop,
-   no account and no key. Off by default, and only ever used for `material === 'graphic'`
-   (§4: never load a model for a feature that is off).
+   The model itself runs in `vlm-worker.js`, a module worker, so the host page keeps
+   writing pages and acking phones while a picture is being described.
 
-   The prompt is deliberately strict: a caption that invents a name or a date is worse than no
-   caption. It describes and transcribes; it does not interpret. The model name is stored with
-   the text so a re-run with another model is explainable.
-
-   Local endpoint gotcha: Ollama only accepts a browser origin that `OLLAMA_ORIGINS` allows,
-   so a CORS refusal here is not a bug in the archive — the error says so.
+   Off by default (§4). Only `material === 'graphic'` pages are described, one at a
+   time, after the ack. The prompt is strict: a caption that invents a name or a date is
+   worse than no caption at all.
 */
 
-const MAX_EDGE = 1024;
-const QUALITY = 0.8;
-const TIMEOUT_MS = 90000;
-const MAX_TEXT = 600;
+export const MODEL_ID = 'HuggingFaceTB/SmolVLM-256M-Instruct';
+export const MODEL_LABEL = 'SmolVLM-256M';
 
 const SYSTEM = [
   'You describe a photograph of a document for an archive catalogue.',
@@ -30,91 +24,79 @@ const SYSTEM = [
   'No preamble, no bullet points, no markdown.',
 ].join(' ');
 
-async function toArrayBuffer(blob) {
-  if (blob instanceof ArrayBuffer) return blob;
-  if (blob.arrayBuffer) return blob.arrayBuffer();
-  return await new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => res(fr.result);
-    fr.onerror = () => rej(fr.error);
-    fr.readAsArrayBuffer(blob);
+let worker = null;
+let seq = 0;
+const jobs = new Map();
+/* A model that never answers must cost one page, not the whole session: one job at a
+   time, and a hard ceiling so the queue cannot sit on a page forever. */
+const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const CAPTION_TIMEOUT_MS = 3 * 60 * 1000;
+
+function launch() {
+  if (worker) return worker;
+  if (typeof Worker === 'undefined') {
+    throw new Error('this browser cannot run a worker, so the local model cannot start');
+  }
+  worker = new Worker(new URL('vlm-worker.js', import.meta.url), { type: 'module' });
+  worker.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.type === 'progress') {
+      const job = jobs.get(d.id);
+      if (job && job.onProgress) job.onProgress({ pct: d.pct, mb: d.mb, file: d.file });
+      return;
+    }
+    const job = jobs.get(d.id);
+    if (!job) return;
+    jobs.delete(d.id);
+    if (d.ok) job.resolve(d.text);
+    else job.reject(new Error(d.error || 'the local model failed'));
+  });
+  worker.addEventListener('messageerror', () => {
+    const err = new Error('the model worker could not pass the page back');
+    for (const job of jobs.values()) job.reject(err);
+    jobs.clear();
+  });
+  worker.addEventListener('error', (e) => {
+    const err = new Error(`the model worker failed to start (${e && e.message ? e.message : 'no detail'})`);
+    for (const job of jobs.values()) job.reject(err);
+    jobs.clear();
+    worker = null;
+  });
+  return worker;
+}
+
+function request(msg, transfer, onProgress, timeoutMs) {
+  const w = launch();
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      jobs.delete(id);
+      /* The worker may still be inside the call; this only frees the queue. */
+      reject(new Error(msg.type === 'load'
+        ? 'the local model did not finish loading in time'
+        : 'the local model did not answer in time'));
+    }, timeoutMs);
+    const settle = (fn) => (value) => { clearTimeout(timer); fn(value); };
+    jobs.set(id, { resolve: settle(resolve), reject: settle(reject), onProgress });
+    w.postMessage({ id, ...msg }, transfer);
   });
 }
 
-/** A page downscaled and base64-encoded as a data URL, sized for a vision model. */
-export async function imageDataUrl(blob, { maxEdge = MAX_EDGE, quality = QUALITY } = {}) {
-  const bmp = await createImageBitmap(blob);
-  const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bmp.width * scale));
-  c.height = Math.max(1, Math.round(bmp.height * scale));
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  if (bmp.close) bmp.close();
-  const jpeg = await new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
-  const bytes = new Uint8Array(await toArrayBuffer(jpeg));
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  }
-  return `data:image/jpeg;base64,${btoa(bin)}`;
+/** Load the model into the worker once. Progress is reported in bytes, not a guess. */
+export function loadModel(onProgress) {
+  return request({ type: 'load' }, [], onProgress, LOAD_TIMEOUT_MS);
 }
 
 /**
- * One description for one page image.
+ * One description for one page image, on this machine.
  * @param {Blob} blob the page JPEG, as stored on disk
- * @param {{baseUrl:string, model:string, brief?:string, signal?:AbortSignal}} opts
+ * @param {{brief?:string, onProgress?:Function}} opts
  * @returns {Promise<string>} one or two sentences, plain text
  */
-export async function captionBlob(blob, { baseUrl, model, brief = '', signal } = {}) {
-  if (!baseUrl || !model) throw new Error('No local vision model is configured.');
-  const base = String(baseUrl).trim().replace(/\/+$/, '');
-  const system = brief ? `${SYSTEM} This collection is: ${String(brief).slice(0, 200)}.` : SYSTEM;
-
-  const dataUrl = await imageDataUrl(blob);
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-
-  let res;
-  try {
-    res = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      signal: signal || ctrl.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        temperature: 0.1,
-        max_tokens: 220,
-        messages: [
-          { role: 'system', content: system },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'Describe this sheet.' },
-              { type: 'image_url', image_url: { url: dataUrl } },
-            ],
-          },
-        ],
-      }),
-    });
-  } catch (e) {
-    clearTimeout(timer);
-    if (e && e.name === 'AbortError') {
-      throw new Error(`The local model did not answer within ${Math.round(TIMEOUT_MS / 1000)} s.`);
-    }
-    throw new Error(`No local model answered at ${base} — is it running, and does it allow this origin (OLLAMA_ORIGINS)? (${e && e.message})`);
-  }
-  clearTimeout(timer);
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`The local model refused: ${res.status} ${String(body).slice(0, 160)}`);
-  }
-
-  const data = await res.json().catch(() => null);
-  const raw = data && data.choices && data.choices[0]
-    && data.choices[0].message && data.choices[0].message.content;
-  const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
-  if (!text) throw new Error('The local model returned no description.');
-  return text;
+export async function captionBlob(blob, { brief = '', onProgress } = {}) {
+  const system = brief
+    ? `${SYSTEM} This collection is: ${String(brief).slice(0, 200)}.`
+    : SYSTEM;
+  const buffer = await blob.arrayBuffer();
+  return request({ type: 'caption', buffer, mime: 'image/jpeg', system }, [buffer], onProgress, CAPTION_TIMEOUT_MS);
 }

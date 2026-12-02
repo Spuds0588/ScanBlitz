@@ -171,22 +171,13 @@
           <label class="switch">
             <span class="switch__text">
               <span><strong>Describe pictures with a local model</strong></span>
-              <span class="small muted">Off by default. Asks a vision model running on this laptop (Ollama, LM Studio, llama.cpp) for one sentence about prints, maps and other pages with no readable text. Nothing is uploaded, no account is needed, and a description is never a name.</span>
+              <span class="small muted">Off by default. Runs a small vision model (SmolVLM-256M) inside this page with transformers.js, for prints, maps and other pages with no readable text. It downloads about 250&nbsp;MB once into this browser's cache and then works offline. Nothing is uploaded, no account is needed, no server is involved, and a description is never a name.</span>
             </span>
             <input type="checkbox" id="opt-vlm">
             <span class="switch__track" aria-hidden="true"></span>
           </label>
 
-          <div class="grid-2" id="vlm-settings" style="margin-top:10px" hidden>
-            <div class="field grow">
-              <label for="vlm-url">Local model address</label>
-              <input id="vlm-url" type="url" autocomplete="off" placeholder="http://127.0.0.1:11434/v1">
-            </div>
-            <div class="field grow">
-              <label for="vlm-model">Model name</label>
-              <input id="vlm-model" type="text" autocomplete="off" placeholder="qwen3-vl:4b">
-            </div>
-          </div>
+
           <div class="field" id="vlm-brief" hidden>
             <label for="vlm-brief-input">What to look for <span class="dimmer">(optional)</span></label>
             <input id="vlm-brief-input" type="text" autocomplete="off" placeholder="Travis County deeds and plat maps">

@@ -22,12 +22,10 @@ export const DEFAULT_COLLECTION = {
   piiEnabled: true,
   ocrEnabled: true,
   facesEnabled: false,   // detection only, off by default (§4: no model for a disabled feature)
-  /* A local vision model describes the sheets OCR cannot read. Off by default; the
-     endpoint is any OpenAI-compatible server on this laptop. */
+  /* A vision model runs inside this page (transformers.js + SmolVLM ONNX). Off by
+     default; the weights come down once and are cached by the browser. */
   vlm: {
     enabled: false,
-    baseUrl: 'http://127.0.0.1:11434/v1',
-    model: '',
     brief: '',
   },
   nextEventUrl: '',

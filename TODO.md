@@ -62,7 +62,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] A citation/caption field per page so the flag can be satisfied inside the app
 - [ ] Clear `needsCitation` from the gallery once a citation is written elsewhere
 - [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
-- [ ] Try a real model behind Ollama (e.g. qwen3-vl) on a crate of prints and tune the prompt
+- [ ] Run SmolVLM in a browser that has WebGPU and tune the prompt on a crate of prints
+- [ ] Decide what to do on a host without WebGPU: the WASM fallback did not progress here
+- [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install
+- [ ] Confirm the 3-minute timeout fires when generation hangs (seen in code, not in a browser)
 - [ ] Clear a `caption` from the gallery, and re-run one page after a model or address change
 - [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
 - [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings

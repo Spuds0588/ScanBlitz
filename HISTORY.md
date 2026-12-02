@@ -5,6 +5,35 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-01 (and again) — the model moves inside the page
+
+**No server, not even a local one.** The first cut of the description feature called a
+vision model over HTTP at `127.0.0.1` (Ollama and friends). The owner's call is stricter:
+the model must run in the page, on this laptop, with no service of any kind. So
+`assets/vlm.js` is now a thin facade over `assets/vlm-worker.js`, which imports
+`@huggingface/transformers@3.7.1` from a CDN and loads `HuggingFaceTB/SmolVLM-256M-Instruct`
+ONNX weights (q4) into the browser's cache once. Inference is WebGPU, with WASM as fallback.
+It runs in a module worker, so a description never freezes the dashboard that acks phones,
+and there is one job at a time.
+
+A caption that never comes is bounded: 10 minutes to load, 3 minutes per page, then
+`captionStatus: 'error'` on that page and the line counts one failure — never a retry loop,
+never a page stuck in `running` forever. The setting is one switch and a brief; the address
+and model name fields are gone.
+
+**Verified here:** the worker starts on demand, the model downloads into the cache (the line
+showed `loading SmolVLM-256M · 55% of 64 MB`), the weights load, a graphic page is queued
+and set to `running`, and the dashboard stays responsive while it runs (the whole point of
+the worker).
+
+**Not verified here, and it matters:** generation never produced a caption on this Linux box.
+WebGPU is unavailable (the runtime logged "Failed to create WebGPU Context Provider"), the
+WASM fallback loaded but sat at 0% CPU for minutes, so the 3-minute timeout was never seen
+fire in a browser. A laptop with a working WebGPU adapter (Chrome on Windows or macOS) is the
+only place this is known to be plausible; it must be run there before anyone trusts it.
+
+---
+
 ## 2026-12-01 (one more again) — the model that describes the picture
 
 **A vision model for the sheets OCR cannot read.** Art prints, maps and blueprints were
