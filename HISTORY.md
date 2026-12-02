@@ -5,6 +5,45 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 — every local model run in a headed browser, and a cast screen
+
+**All three local models now have a measured run**, in headed Chrome against the
+Local-AI-Test-Bench guidance (its vision adapter shape and its verified CPU class):
+
+- **OCR** (Tesseract, ~4 MB): a rendered typed page read **260 words at confidence 95**
+  ("Deed book 1: the south half of lot 14, block 3, being the"); line art gave 1 word at 6.
+- **Faces** (MediaPipe BlazeFace, ~2 MB): 1 face at **0.919** on a real portrait.
+- **Material** (`classifyPage` + `refineMaterial`): the typed sheet measured spread 0.61 and
+  became `text` → `Text`, and the line-art sheet spread 0.67 → `graphic` → `Still Image`.
+- **Description** (SmolVLM-256M): loads in 1–14 s (cached), ~18.5 s per page. Two real
+  bugs found and fixed against the bench's proven shape:
+  - the processor needs a **RawImage**, not a Blob — a Blob's `.size` is a byte count and the
+    image processor destructures it as `[width, height]` ("number 213166 is not iterable");
+  - the model class is `AutoModelForImageTextToText`, and the verified path for 256M is
+    **WASM/CPU**, not the software WebGPU adapter (which ran past 3 minutes).
+  Two output bugs also fixed: a collection brief came back as a title that was nowhere on the
+  sheet, and greedy decoding looped "a deed, a deed…" — the brief is gone from the prompt and
+  `repetition_penalty: 1.1` / `no_repeat_ngram_size: 4` are in. A timed-out page sends
+  `cancel`, the worker interrupts, and the queue waits for it ("Session already started" is
+  now impossible). Honest limit: it **describes** ("The text is written in a standard, clean,
+  easy-to-read format"), it does not transcribe a page of small type.
+
+**Cast.** A **Cast** button in the dashboard opens `cast.html` for a second screen: the join
+code in very large type, the QR, pages/documents/volunteers/to-review counts, the leaderboard
+and the last six pages as document tiles (no images). The host sends a small snapshot over a
+same-origin `BroadcastChannel` once a second while the window is open; it never reads the folder,
+so a cast screen can never hold a page or a write. A cast window opened first asks the host for
+a snapshot (`hello`), and the host listens from boot — verified live: a second tab showed
+`Setup`, `10 pages`, `5 documents` while the dashboard was idle, and the overlay says
+"Waiting for the host…" until the first snapshot.
+
+**Gap found:** the preview Chromium served a cached `assets/host.js` after a plain reload, so
+a page can run stale code; the test needed `?v=` on the script tag. That is a deployment
+reminder, not a product bug (Pages revalidates on deploy), but do not trust a plain reload in
+testing.
+
+---
+
 ## 2026-12-01 (and again) — the model moves inside the page
 
 **No server, not even a local one.** The first cut of the description feature called a

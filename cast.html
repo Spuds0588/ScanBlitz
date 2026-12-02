@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanBlitz — Cast</title>
+<meta name="description" content="The ScanBlitz session on a big screen: join code, QR and what has been saved.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0f11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6650'/%3E%3Cpath d='M9 10h11l3 3v9H9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 16h8M12 19h5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/theme.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+<script type="module" src="assets/cast.js"></script>
+<style>
+  html, body { min-height: 100%; }
+  body { margin: 0; background: #0c0f11; color: #eef7f3; }
+
+  .cast-top {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; border-bottom: 1px solid var(--line);
+  }
+  .cast-mark {
+    width: 38px; height: 38px; border-radius: 10px; background: #0e6650;
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1rem;
+  }
+  .cast-name { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
+  .cast-chip {
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
+    color: #9fc3b6; font-size: 0.85rem;
+  }
+  .cast-status { color: #9fc3b6; font-size: 0.95rem; }
+  .cast-top .grow { flex: 1; }
+
+  .cast-main {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 28px; padding: 24px 28px 36px;
+  }
+  .cast-code {
+    font-family: var(--mono); font-size: clamp(3rem, 9vw, 9rem);
+    letter-spacing: 0.12em; line-height: 1; margin: 6px 0 2px; color: #fff;
+  }
+  .cast-hint { color: #9fc3b6; font-size: 1.05rem; margin: 0 0 16px; }
+  .cast-qr {
+    width: min(34vh, 360px); background: #fff; padding: 10px;
+    border-radius: 12px; display: grid; place-items: center;
+  }
+  .cast-qr svg { width: 100%; height: auto; display: block; }
+  .cast-link {
+    font-family: var(--mono); font-size: 0.85rem; color: #9fc3b6;
+    overflow-wrap: anywhere; margin-top: 12px; max-width: 46ch;
+  }
+
+  .cast-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .cast-stat { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .cast-stat b {
+    display: block; font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1;
+    font-variant-numeric: tabular-nums; color: #fff;
+  }
+  .cast-stat span { color: #9fc3b6; font-size: 0.95rem; }
+
+  .cast-h { margin: 18px 0 8px; font-size: 1rem; color: #9fc3b6; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .cast-board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .cast-board li {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px;
+    border-bottom: 1px solid var(--line); padding: 8px 2px;
+    font-size: clamp(1.05rem, 1.8vw, 1.5rem);
+  }
+  .cast-board .n { font-variant-numeric: tabular-nums; color: #f2b53c; font-weight: 700; }
+  .cast-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cast-tile {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    font-family: var(--mono); font-size: 0.95rem;
+  }
+  .cast-tile b { display: block; color: #fff; }
+  .cast-tile span { color: #9fc3b6; }
+  .cast-empty { color: #9fc3b6; font-size: 1.05rem; margin: 0; }
+
+  .cast-gone {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #0c0f11; text-align: center; padding: 24px;
+    color: #9fc3b6; font-size: clamp(1.15rem, 2.2vw, 1.7rem);
+  }
+  .cast-gone[hidden] { display: none; }
+
+  @media (max-width: 900px) {
+    .cast-main { grid-template-columns: 1fr; gap: 20px; padding: 16px; }
+    .cast-qr { width: min(52vw, 320px); }
+  }
+</style>
+</head>
+<body>
+
+<header class="cast-top">
+  <span class="cast-mark" aria-hidden="true">SB</span>
+  <span class="cast-name">ScanBlitz</span>
+  <span class="cast-chip">Scan party</span>
+  <span class="grow"></span>
+  <span class="cast-status" id="cast-status" role="status" aria-live="polite">Waiting for the host…</span>
+  <button class="btn btn--quiet" id="cast-full" type="button">Full screen</button>
+</header>
+
+<main class="cast-main">
+  <section aria-labelledby="cast-code-h">
+    <p class="cast-h" id="cast-code-h">Join this session</p>
+    <h1 class="cast-code" id="cast-code">———</h1>
+    <p class="cast-hint">Scan the code, or open the link and type it.</p>
+    <div class="cast-qr" id="cast-qr" aria-hidden="true"></div>
+    <p class="cast-link" id="cast-link"></p>
+  </section>
+
+  <section aria-labelledby="cast-saved-h">
+    <p class="cast-h" id="cast-saved-h">Saved on this laptop</p>
+    <div class="cast-stats">
+      <div class="cast-stat"><b class="num" id="cast-pages">0</b><span>pages</span></div>
+      <div class="cast-stat"><b class="num" id="cast-docs">0</b><span>documents</span></div>
+      <div class="cast-stat"><b class="num" id="cast-vols">0</b><span>volunteers</span></div>
+      <div class="cast-stat"><b class="num" id="cast-to-review">0</b><span>to review</span></div>
+    </div>
+
+    <p class="cast-h" id="cast-board-h">Leaderboard</p>
+    <ul class="cast-board" id="cast-board" aria-labelledby="cast-board-h"></ul>
+    <p class="cast-empty" id="cast-board-empty">No volunteers yet — show the code.</p>
+
+    <p class="cast-h">Latest pages</p>
+    <div class="cast-tiles" id="cast-tiles"></div>
+    <p class="cast-empty" id="cast-tiles-empty">Accepted pages appear here as they reach disk.</p>
+  </section>
+</main>
+
+<div class="cast-gone" id="cast-gone">
+  Open the Host dashboard on this laptop and press <strong>Cast</strong>.<br>
+  This window shows the code, the counts and the leaderboard — nothing leaves the machine.
+</div>
+
+</body>
+</html>

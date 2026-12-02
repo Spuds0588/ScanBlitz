@@ -288,6 +288,12 @@ cost a page, a reading job, or a phone's place in the session.
   that is genuinely resuming is a session start and may.
 - **The phone is always the dialler; the host only listens.** That is what makes a host
   restart recoverable, and nothing on the host may ever dial a phone.
+- **A big screen is a snapshot, not a second connection.** Cast opens `cast.html`; the host
+  posts a small snapshot (`castSnapshot`: code, counts, leaderboard, last six pages as ids,
+  never images) over a same-origin `BroadcastChannel` once a second while that window is open.
+  It never reads the folder, so a cast screen can never hold a page or a write. The channel
+  is created at boot, so a cast window opened first is answered (`hello`), and the interval
+  stops on `window.closed`.
 - **Reconnect is loud, bounded and honest.** The phone watches `conn.close`, `peer.error`,
   `peer-unavailable`, a 5 s ping/pong heartbeat (14 s of silence = dead link), `online` /
   `offline` and `visibilitychange`; retries back off 1/2/4/8/15 s with 0–400 ms of jitter so
@@ -454,11 +460,26 @@ white page with lines of type — so the failures to avoid are all downstream.
   OCR was off, because then nobody knows.
 - **A local model describes what OCR cannot.** With describing switched on, the host sends only
   `graphic` pages, one at a time after the ack, to **SmolVLM-256M running inside the page**:
-  `transformers.js` from a CDN and the ONNX weights (q4) cached by the browser. There is no
-  server of any kind, no account and no key, and inference is on this laptop (WebGPU; WASM only
-  as a fallback). The model runs in `vlm-worker.js`, a module worker, so a description never
-  freezes the dashboard that acks phones. The prompt asks for one or two plain sentences,
-  transcribes a legible caption or legend exactly, and never guesses a name, a place or a date.
+  `transformers.js` from a CDN and the ONNX weights (q4, ~265 MB) cached by the browser. There
+  is no server of any kind, no account and no key. It runs in `vlm-worker.js`, a module worker,
+  on the **CPU/WASM** path — the same path Local-AI-Test-Bench verified for this checkpoint,
+  and measured here at 1–14 s to load and ~18–30 s per page. The worker keeps the dashboard
+  that acks phones responsive.
+  - **Shape matters.** `AutoModelForImageTextToText`, and the processor takes a **RawImage**
+    (`RawImage.fromBlob`), not a Blob: a Blob's `.size` is its byte count and the image
+    processor destructures it as `[width, height]`. Pass `{ add_special_tokens: false }` and
+    the declared `text-image` argument order (with the reverse as a fallback).
+  - **No brief in the prompt.** Measured: a collection brief came straight back as a title
+    ("titled Travis County deeds and plat maps") that was nowhere on the sheet. The caption
+    comes from the image alone.
+  - **Greedy decoding loops.** Measured: "a deed, a deed, a deed…" on a typed page. Keep
+    `repetition_penalty: 1.1` and `no_repeat_ngram_size: 4`.
+  - **It describes, it does not transcribe.** Measured on a rendered page: "The text is written
+    in a standard, clean, and easy-to-read format" — no deed text. Do not promise OCR-quality
+    transcription from this checkpoint; only the staging text it can actually read.
+  - **Stop is real.** The model state lives in the worker: a page that times out sends
+    `cancel`, the worker interrupts at the next token (`InterruptableStoppingCriteria`), and the
+    queue waits for that answer — otherwise the next page hits `Session already started`.
   The model is stored with the text (`captionBy`), the description shows under the sheet in the
   gallery and viewer, is included in search, and is exported in a `caption` column. A refusal,
   a load failure or a timeout (10 min to load, 3 min per page) is an error on that page, never a

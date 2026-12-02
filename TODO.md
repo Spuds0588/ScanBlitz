@@ -62,10 +62,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] A citation/caption field per page so the flag can be satisfied inside the app
 - [ ] Clear `needsCitation` from the gallery once a citation is written elsewhere
 - [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
-- [ ] Run SmolVLM in a browser that has WebGPU and tune the prompt on a crate of prints
-- [ ] Decide what to do on a host without WebGPU: the WASM fallback did not progress here
+- [x] Run SmolVLM in a headed browser on the bench's verified CPU/WASM path (18.5 s per page)
+- [x] Cast the dashboard to a big screen (code, QR, counts, leaderboard)
 - [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install
-- [ ] Confirm the 3-minute timeout fires when generation hangs (seen in code, not in a browser)
+- [ ] Test on real handwritten pages: the 256M checkpoint describes, it does not transcribe
+- [ ] A "re-describe" / edit action for a caption that is wrong (not just re-run the pipeline)
+- [ ] Try LFM2.5-VL-450M (~385 MB, q4f16) on the same pages, as the bench's next step up
 - [ ] Clear a `caption` from the gallery, and re-run one page after a model or address change
 - [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
 - [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings

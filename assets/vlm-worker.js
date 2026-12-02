@@ -1,7 +1,12 @@
 /* ScanBlitz — vlm-worker.js
-   SmolVLM runs here, in a module worker, so the host page keeps writing pages and
-   acking phones while a picture is described. transformers.js is imported from a CDN
-   (no build step) and the ONNX weights land in the browser's cache once.
+   SmolVLM runs here, in a module worker, so the host page keeps writing pages
+   and acking phones while a picture is described.
+
+   The call shape is the one proven in Local-AI-Test-Bench's vision adapter
+   (`adapterVision`): `AutoProcessor` + `AutoModelForImageTextToText`, the declared
+   `text-image` processor argument order with a fallback, a `TextStreamer`, and
+   `add_special_tokens: false`. SmolVLM-256M is in that bench's CPU class, so it
+   runs on WASM here (§4: this is the host laptop's work, not the phones').
 
    Messages in:  {id, type: 'load'} | {id, type: 'caption', buffer, mime, system}
    Messages out: {type: 'progress', id, pct, mb, file}
@@ -12,15 +17,22 @@ const CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1';
 const MAX_NEW_TOKENS = 140;
 const MAX_TEXT = 600;
 
-let lib = null;
+/* A 256M model repeats a long instruction back at you (measured: it echoed
+   "Reply with one or two plain sentences…" into the caption). The bench's own
+   vision prompts are one line, so keep this one line and imperative. */
+const SYSTEM = 'Describe this document sheet in one sentence, transcribing any legible'
+  + ' caption or title exactly. Do not guess names, places or dates.';
+
+let tf = null;
 let processor = null;
-let model = null;
+let lm = null;
 let loading = null;
 let activeId = null;
+let stopping = null;
 
-async function library() {
-  if (!lib) lib = await import(/* @vite-ignore */ CDN);
-  return lib;
+async function getTf() {
+  if (!tf) tf = await import(/* @vite-ignore */ CDN);
+  return tf;
 }
 
 function report(x) {
@@ -39,29 +51,19 @@ function report(x) {
 }
 
 function loadOnce() {
-  if (model) return Promise.resolve();
+  if (lm) return Promise.resolve();
   if (loading) return loading;
   loading = (async () => {
-    const tf = await library();
-    processor = await tf.AutoProcessor.from_pretrained(MODEL_ID, { progress_callback: report });
+    const t = await getTf();
+    processor = await t.AutoProcessor.from_pretrained(MODEL_ID, { progress_callback: report });
     const opts = { dtype: 'q4', progress_callback: report };
-    let device = 'wasm';
-    if (self.navigator && self.navigator.gpu) {
-      try {
-        const adapter = await self.navigator.gpu.requestAdapter();
-        if (adapter) device = 'webgpu';
-      } catch { /* stay on wasm */ }
-    }
-    try {
-      model = await tf.AutoModelForVision2Seq.from_pretrained(MODEL_ID, { ...opts, device });
-    } catch (e) {
-      if (device === 'wasm') throw e;
-      /* Cached files, so this is not a second download. */
-      model = await tf.AutoModelForVision2Seq.from_pretrained(MODEL_ID, { ...opts, device: 'wasm' });
-    }
+    /* Local-AI-Test-Bench verified SmolVLM-256M on CPU/WASM ("✅ runs on CPU"),
+       and a software WebGPU adapter is slower than WASM for this size. Stay on the
+       verified path; WASM runs in this worker, so the dashboard still acks pages. */
+    lm = await t.AutoModelForImageTextToText.from_pretrained(MODEL_ID, { ...opts, device: 'wasm' });
   })().catch((e) => {
     processor = null;
-    model = null;
+    lm = null;
     loading = null;
     throw e;
   });
@@ -77,38 +79,93 @@ function tidy(raw) {
   return text.slice(0, MAX_TEXT);
 }
 
-async function caption({ buffer, mime, system }) {
-  const tf = await library();
+async function caption({ buffer, mime }) {
+  const t = await getTf();
   await loadOnce();
 
-  const image = await tf.RawImage.fromBlob(new Blob([buffer], { type: mime || 'image/jpeg' }));
-  const prompt = `${system}\n\nDescribe this sheet.`;
-  const messages = [{
-    role: 'user',
-    content: [{ type: 'image' }, { type: 'text', text: prompt }],
-  }];
+  /* The image processor reads `image.size` as [width, height]: that is a RawImage,
+     not a Blob (a Blob's size is its byte count). */
+  const blob = new Blob([buffer], { type: mime || 'image/jpeg' });
+  const image = await t.RawImage.fromBlob(blob);
+  /* No collection brief here: measured on this checkpoint, a brief in the prompt
+     came back as a title ("titled Travis County deeds and plat maps") that was
+     nowhere on the sheet. The description must come from the image alone. */
+  const messages = [
+    { role: 'system', content: SYSTEM },
+    { role: 'user', content: [{ type: 'image' }, { type: 'text', text: 'Describe this sheet.' }] },
+  ];
 
-  const text = processor.apply_chat_template(messages, { add_generation_prompt: true });
-  const inputs = await processor(text, [image]);
-  const out = await model.generate({
-    ...inputs,
-    max_new_tokens: MAX_NEW_TOKENS,
-    do_sample: false,
-    repetition_penalty: 1.1,
-    return_dict_in_generate: true,
+  const stage = async (name, fn) => {
+    try { return await fn(); }
+    catch (e) {
+      const where = String((e && e.stack) || '').split('\n').slice(1, 4)
+        .map((s) => s.trim()).join(' | ');
+      throw new Error(`${name}: ${e && e.message ? e.message : e} — ${where}`);
+    }
+  };
+
+  const prompt = await stage('chat template', () => {
+    try {
+      return processor.apply_chat_template(messages, { add_generation_prompt: true });
+    } catch {
+      /* No chat template (older repos): build the SmolVLM prompt by hand. */
+      return `${system}\nuser\n<image>Describe this sheet.\nassistant\n`;
+    }
   });
 
-  /* Decode only the new tokens: the prompt is not a caption. */
-  const promptLen = inputs.input_ids.dims[1];
-  const fresh = out.sequences.slice(null, [promptLen, null]);
-  const decoded = processor.batch_decode(fresh, { skip_special_tokens: true });
-  const textOut = tidy(decoded && decoded[0]);
-  if (!textOut) throw new Error('the model returned no description');
-  return textOut;
+  /* One sheet at a time: splitting a single page into patches costs minutes
+     for no benefit here (the bench's own note says it is for memory, not text). */
+  const opts = { add_special_tokens: false, do_image_splitting: false };
+  const inputs = await stage('processor', async () => {
+    try {
+      return await processor(prompt, image, opts);
+    } catch (first) {
+      try { return await processor(image, prompt, opts); }
+      catch { throw first; }
+    }
+  });
+
+  let streamed = '';
+  stopping = new t.InterruptableStoppingCriteria();
+  const out = await stage('generate', () => {
+    const streamer = new t.TextStreamer(processor.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (text) => { streamed += text; },
+    });
+    return lm.generate({
+      ...inputs,
+      max_new_tokens: MAX_NEW_TOKENS,
+      do_sample: false,
+      /* Measured: greedy decoding looped "a deed, a deed…" on a typed page, and
+         the bench's own runs carry a mild repetition penalty. */
+      repetition_penalty: 1.1,
+      no_repeat_ngram_size: 4,
+      streamer,
+      stopping_criteria: stopping,
+    });
+  }).finally(() => { stopping = null; });
+
+  let text = streamed;
+  if (!text) {
+    text = await stage('decode', () => {
+      try { return (processor.batch_decode(out, { skip_special_tokens: true })[0]) || ''; }
+      catch { return ''; }
+    });
+  }
+  const clean = tidy(text);
+  if (!clean) throw new Error('the model returned no description');
+  return clean;
 }
 
 self.addEventListener('message', async (e) => {
-  const { id, type, buffer, mime, system } = e.data || {};
+  const { id, type, buffer, mime } = e.data || {};
+  if (type === 'cancel') {
+    /* A page asked the host to stop waiting. Interrupt at the next token so the
+       session is free for the next page instead of being stuck "already started". */
+    if (stopping) stopping.interrupt();
+    return;
+  }
   if (!id) return;
   activeId = id;
   try {
@@ -118,7 +175,7 @@ self.addEventListener('message', async (e) => {
       return;
     }
     if (type === 'caption') {
-      const text = await caption({ buffer, mime, system });
+      const text = await caption({ buffer, mime });
       self.postMessage({ id, ok: true, text });
       return;
     }

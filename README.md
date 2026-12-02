@@ -89,13 +89,20 @@ sheet stays `graphic` however many words the reader found on it.
 
 A bigger picture is handled by a local vision model instead: switch on *Describe pictures
 with a local model* in setup, and the host runs SmolVLM-256M **inside this page** —
-transformers.js from a CDN, ONNX weights (q4) fetched once into the browser's cache, then
-inference on this laptop with WebGPU (WASM as a fallback). It runs in a worker, so the
-dashboard keeps acking phones while a sheet is described. No server, no account, no key,
-nothing uploaded. It writes one or two sentences, transcribes any caption it can read, and
-never invents a name; the text shows under the sheet in the gallery and viewer, is
-searchable, and travels in a `caption` column. A model that cannot load or does not answer
-in time is an error on that page, not a retry loop, and the dashboard never waits on it.
+transformers.js from a CDN, ONNX weights (q4, ~265 MB) fetched once into the browser's
+cache, then inference on this laptop's CPU/WASM (the path the bench verified for this
+checkpoint; about 20–30 s per page). It runs in a worker, so the dashboard keeps acking
+phones while a sheet is described. No server, no account, no key, nothing uploaded. It
+writes one sentence about what it can see and never invents a name — measured, it describes
+and does not reliably transcribe a page of small type, so do not count on it for a caption.
+The text shows under the sheet in the gallery and viewer, is searchable, and travels in a
+`caption` column. A model that cannot load or does not answer in time is an error on that
+page, not a retry loop, and the dashboard never waits on it.
+
+On a big screen, press **Cast** in the dashboard: `cast.html` shows the join code in very
+large type, the QR, the pages/documents/volunteers counts, the leaderboard and the last few
+pages. It is a same-origin broadcast from the host once a second, never a second connection
+to the phones, and it never touches the folder.
 
 A sheet with no readable text at all is rare, and it is flagged rather than guessed at:
 `needsCitation` is set for it, the gallery says `no text · cite`, the header counts how many

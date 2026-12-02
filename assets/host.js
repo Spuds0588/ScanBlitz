@@ -81,6 +81,10 @@ async function boot() {
   paintFolder(restore);
   fillForm();
   wireSetup();
+  wireCast();
+  /* A cast window can be opened before anyone presses Cast: listen from boot so
+     its hello finds the host and it gets a snapshot straight away. */
+  castChannelRef();
 
   destinations.onChange = paintDestinations;
   archive.onManifestWritten = () => destinations.mirrorManifest();
@@ -136,7 +140,6 @@ function fillForm() {
   const vlm = c.vlm || {};
   if ($('#opt-vlm')) {
     $('#opt-vlm').checked = !!vlm.enabled;
-    if ($('#vlm-brief-input')) $('#vlm-brief-input').value = vlm.brief || '';
     paintVlmFields();
   }
   $('#col-next').value = c.nextEventUrl || '';
@@ -153,7 +156,6 @@ function readForm() {
     facesEnabled: $('#opt-faces') ? $('#opt-faces').checked : false,
     vlm: {
       enabled: $('#opt-vlm') ? $('#opt-vlm').checked : false,
-      brief: (($('#vlm-brief-input') && $('#vlm-brief-input').value) || '').trim(),
     },
     nextEventUrl: ($('#col-next').value || '').trim(),
   };
@@ -161,8 +163,6 @@ function readForm() {
 
 function paintVlmFields() {
   const on = $('#opt-vlm') ? $('#opt-vlm').checked : false;
-  const brief = $('#vlm-brief');
-  if (brief) brief.hidden = !on;
   captionModelState = on ? captionModelState : 'off';
   paintCaptionLine();
 }
@@ -199,7 +199,7 @@ function paintFolder(restore) {
 function wireSetup() {
   $('#col-title').addEventListener('input', updateStartState);
   ['#col-title', '#col-source', '#col-rights', '#col-prefix', '#opt-pii', '#opt-ocr', '#opt-faces',
-    '#opt-vlm', '#vlm-brief-input', '#col-next']
+    '#opt-vlm', '#col-next']
     .forEach((sel) => {
       const el = $(sel);
       if (!el) return;
@@ -210,7 +210,7 @@ function wireSetup() {
           paintFaceLine();
           pumpFaces().catch((e) => log.warn('face pump failed', e && e.message));
         }
-        if (sel === '#opt-vlm' || sel === '#vlm-brief-input') {
+        if (sel === '#opt-vlm') {
           paintVlmFields();
           queueCaptions()
             .then((n) => {
@@ -346,6 +346,94 @@ function scanUrl() {
   const u = new URL('scan.html', location.href);
   if (code) u.searchParams.set('host', code);
   return u.toString();
+}
+
+/* ------------------------------------------------------------------ *
+ * cast — the same session on a big screen
+ *
+ * A second window (cast.html) shows the code, the counts and the leaderboard.
+ * It gets a small snapshot over a same-origin BroadcastChannel once a second
+ * while it is open; it never reads the folder, so it can never hold a page or a
+ * write back. Docs are counted from the archive, so the cast screen is derived
+ * and cannot drift from the dashboard.
+ * ------------------------------------------------------------------ */
+let castWindow = null;
+let castChannel = null;
+let castTimer = null;
+
+function castSnapshot() {
+  const docs = new Set(archive.pages.map((p) => p.docId));
+  return {
+    t: 'snapshot',
+    code: code || '',
+    active: !!sessionActive,
+    startedAt: startedAt || null,
+    url: code ? scanUrl() : '',
+    saved: archive.pages.length,
+    docs: docs.size,
+    repeats: dupCount(),
+    candidates: candidateCount(),
+    citations: citationCount(),
+    volunteers: [...stationsByPeer.values()]
+      .filter((s) => s.role === 'phone' && s.name)
+      .sort((a, b) => (b.pages || 0) - (a.pages || 0))
+      .slice(0, 8)
+      .map((s) => ({ name: s.name, pages: s.pages || 0, state: s.state || 'live' })),
+    recent: archive.pages.slice(-6).reverse()
+      .map((p) => ({ docId: p.docId, seq: p.seq })),
+  };
+}
+
+function castChannelRef() {
+  if (castChannel) return castChannel;
+  if (typeof BroadcastChannel !== 'function') return null;
+  castChannel = new BroadcastChannel('scanblitz-cast');
+  castChannel.addEventListener('message', (e) => {
+    if ((e.data || {}).t === 'hello') postCast();
+  });
+  return castChannel;
+}
+
+function postCast() {
+  const ch = castChannelRef();
+  if (!ch) return;
+  try { ch.postMessage(castSnapshot()); } catch (e) { log.warn('cast post failed', e && e.message); }
+}
+
+function wireCast() {
+  const btn = $('#cast-open');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (!castChannelRef()) { toast('This browser cannot cast.', 5000); return; }
+    if (!castWindow || castWindow.closed) {
+      castWindow = window.open(new URL('cast.html', location.href).href, 'scanblitz-cast',
+        'popup,width=1280,height=860');
+      if (!castWindow) {
+        toast('The cast window was blocked. Allow pop-ups for this page, then press Cast again.', 7000);
+        return;
+      }
+      log.ok('cast window opened');
+      postCast();
+      if (!castTimer) {
+        castTimer = setInterval(() => {
+          if (!castWindow || castWindow.closed) {
+            clearInterval(castTimer);
+            castTimer = null;
+            castWindow = null;
+            log.info('cast window closed');
+            return;
+          }
+          postCast();
+        }, 1000);
+      }
+    } else {
+      castWindow.focus();
+      postCast();
+    }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (castChannel) { try { castChannel.close(); } catch { /* going away */ } }
+  });
 }
 
 async function copyJoinLink() {
@@ -1027,7 +1115,7 @@ async function pumpCaptions() {
       await archive.updatePage(rec.pageId, { captionStatus: 'running' });
       paintCaptionLine();
       try {
-        const text = await captionBlob(blob, { brief: vlm.brief });
+        const text = await captionBlob(blob);
         await archive.updatePage(rec.pageId, {
           caption: text, captionStatus: 'done', captionBy: MODEL_LABEL,
         });
@@ -1576,5 +1664,6 @@ async function runExport(kind) {
 /* expose a couple of handles for the headed test harness */
 window.__SB = {
   archive, log, stationsByPeer, destinations, commitPage, enqueueOcr,
-  paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, pumpCaptions, logs: allLogs,
+  paintGallery, paintStats, paintLeaderboard, pumpFaces, paintFaceLine, pumpCaptions,
+  postCast, castSnapshot, castReady: () => !!castChannel, logs: allLogs,
 };

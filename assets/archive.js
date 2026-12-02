@@ -26,7 +26,6 @@ export const DEFAULT_COLLECTION = {
      default; the weights come down once and are cached by the browser. */
   vlm: {
     enabled: false,
-    brief: '',
   },
   nextEventUrl: '',
 };

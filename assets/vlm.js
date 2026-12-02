@@ -15,14 +15,11 @@
 export const MODEL_ID = 'HuggingFaceTB/SmolVLM-256M-Instruct';
 export const MODEL_LABEL = 'SmolVLM-256M';
 
-const SYSTEM = [
-  'You describe a photograph of a document for an archive catalogue.',
-  'Reply with one or two plain sentences: what the sheet is and what it shows.',
-  'Transcribe any legible caption, title, legend, plate number or scale bar exactly as printed.',
-  'Never guess a name of a person or a place, a date, or a number that is not legible.',
-  'If there is no legible text, describe what the image shows and say that no text is legible.',
-  'No preamble, no bullet points, no markdown.',
-].join(' ');
+/* A 256M model repeats a long instruction back at you (measured: it echoed
+   "Reply with one or two plain sentences…" into the caption). The bench's own
+   vision prompts are one line, so keep this one line and imperative. */
+const SYSTEM = 'Describe this document sheet in one sentence, transcribing any legible'
+  + ' caption or title exactly. Do not guess names, places or dates.';
 
 let worker = null;
 let seq = 0;
@@ -47,6 +44,13 @@ function launch() {
     }
     const job = jobs.get(d.id);
     if (!job) return;
+    if (job.settled) {
+      /* The waiter gave up already: free the queue, but do not report a caption
+         nobody asked for any more. */
+      jobs.delete(d.id);
+      if (job.drain) job.drain();
+      return;
+    }
     jobs.delete(d.id);
     if (d.ok) job.resolve(d.text);
     else job.reject(new Error(d.error || 'the local model failed'));
@@ -69,15 +73,26 @@ function request(msg, transfer, onProgress, timeoutMs) {
   const w = launch();
   const id = ++seq;
   return new Promise((resolve, reject) => {
+    const job = { onProgress, settled: false, drain: null };
+    job.resolve = (value) => { if (job.settled) return; job.settled = true; resolve(value); };
+    job.reject = (err) => { if (job.settled) return; job.settled = true; reject(err); };
+    jobs.set(id, job);
     const timer = setTimeout(() => {
-      jobs.delete(id);
-      /* The worker may still be inside the call; this only frees the queue. */
-      reject(new Error(msg.type === 'load'
+      job.reject(new Error(msg.type === 'load'
         ? 'the local model did not finish loading in time'
         : 'the local model did not answer in time'));
+      /* A generation keeps running in the worker after we give up on it. Ask it to
+         stop and hold the queue until it answers, or the next page hits "session
+         already started" while the old one still owns the model. */
+      if (msg.type === 'caption') {
+        try { w.postMessage({ type: 'cancel' }); } catch { /* worker gone */ }
+        const settled = new Promise((r) => { job.drain = r; });
+        Promise.race([settled, new Promise((r) => setTimeout(r, 30000))])
+          .finally(() => { jobs.delete(id); });
+        return;
+      }
+      jobs.delete(id);
     }, timeoutMs);
-    const settle = (fn) => (value) => { clearTimeout(timer); fn(value); };
-    jobs.set(id, { resolve: settle(resolve), reject: settle(reject), onProgress });
     w.postMessage({ id, ...msg }, transfer);
   });
 }
@@ -90,13 +105,10 @@ export function loadModel(onProgress) {
 /**
  * One description for one page image, on this machine.
  * @param {Blob} blob the page JPEG, as stored on disk
- * @param {{brief?:string, onProgress?:Function}} opts
+ * @param {{onProgress?:Function}} opts
  * @returns {Promise<string>} one or two sentences, plain text
  */
-export async function captionBlob(blob, { brief = '', onProgress } = {}) {
-  const system = brief
-    ? `${SYSTEM} This collection is: ${String(brief).slice(0, 200)}.`
-    : SYSTEM;
+export async function captionBlob(blob, { onProgress } = {}) {
   const buffer = await blob.arrayBuffer();
-  return request({ type: 'caption', buffer, mime: 'image/jpeg', system }, [buffer], onProgress, CAPTION_TIMEOUT_MS);
+  return request({ type: 'caption', buffer, mime: 'image/jpeg' }, [buffer], onProgress, CAPTION_TIMEOUT_MS);
 }
