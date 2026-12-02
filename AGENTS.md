@@ -1100,25 +1100,48 @@ the crash the owner asked to prevent, so it is guarded.
   host open → `lend.html?host=…` refused with the host wording and nothing downloaded; closing the
   host tab, then opening `host.html` again → boots normally with the archive's 27 pages intact.
 
-### 18.3 Keeping the screen on — `assets/wake.js`
+### 18.3 Keeping the machine awake — `assets/wake.js`
 
-A party runs for hours on machines nobody is touching, and a display that dims is the first thing
-that stops one. `holdAwake(log)` asks for a **screen wake lock** and is held for exactly as long as
-the page has work: from the accept on `lend.html`, from the join on `worker.html`, from the start of a
-session on `host.html`, released on Stop / Host left / End session. `scan.js` keeps its own copy of
-the same idea for the camera.
+A party runs for hours on machines nobody is touching, and the first thing that stops one is the
+machine deciding it is idle. `holdAwake(log)` is held for exactly as long as the page has work: from
+the accept on `lend.html`, from the join on `worker.html`, from the start of a session on `host.html`;
+released on Stop / Host left / End session. `scan.js` keeps its own copy for the camera.
 
-- **The specification is narrower than people assume, and the code says so.** A screen lock holds
-  only while the document is **visible** — the platform releases it on hide, minimise or tab switch,
-  so the module re-acquires on `visibilitychange`. There is **no wake lock type that keeps the
-  machine awake with the screen off**: the `system` type was removed from the spec and nobody
-  implements it. Closing a lid ends the work; that is why every page writes before it acks.
-- **No silent video, no silent audio, no “keep the tab alive” tricks.** A muted `<video>` cannot
-  touch the OS idle timer, costs GPU and battery every second, and §4 bans decoration that exists
-  only to influence the browser. Where the platform refuses a lock, the page degrades to normal
-  service; the work does not depend on the display.
-- **Measured in this Chromium on Linux:** `navigator.wakeLock` exists, the request path runs, and the
-  browser refuses it — `NotAllowedError: Wake Lock permission request denied` — repeatedly, on a
-  charging battery at 94 %, in a focused and visible tab, and from a trusted click. The module logs
-  one line (`wake lock refused …`) and carries on. So the lock is correct code that this desktop
-  cannot grant: on such a machine the answer is an OS setting (disable screen blanking), not a page.
+**Mechanism 1 — a screen wake lock.** `navigator.wakeLock.request('screen')`, re-acquired on
+`visibilitychange` because the platform drops it the moment the tab hides. It holds only while the
+document is visible, and there is **no wake lock type that keeps the machine awake with the screen
+off** (`system` was removed from the spec, implemented nowhere). `scan.js` and the wake module both
+carry that note; do not add a `system` request that quietly resolves to nothing.
+
+**Mechanism 2 — an inaudible tone, because the owner asked for “just works”.** Where the lock is
+refused, the module plays a continuous **21 kHz sine at −26 dBFS** through WebAudio. 21 kHz is above
+adult hearing and past the top of most laptop speakers; the amplitude is chosen for the browser's
+audibility monitor, not for the room.
+
+- **Why a tone and not silence.** Chromium only exempts a hidden tab from throttling — and only takes
+  a power-save blocker — **when the tab is audible**. The Chrome team's own note: “silent audio
+  streams do not grant exemptions.” A silently playing `<audio>` (or a muted `<video>`) therefore
+  does nothing at all, which is why this is an oscillator and not a media file.
+- **This is an owner-approved exception to §4.** §4's “no audio files, no `<audio>` tags, no
+  looping” is about sound effects; this is a synthetic oscillator, inaudible by design, running only
+  while the page has work. Nothing else may use sound this way, and it must never be audible: keep
+  the frequency at the top of the range and the gain at `TONE_GAIN`.
+- **A gesture is needed once.** An `AudioContext` created before any interaction starts suspended, so
+  the module installs a one-shot `pointerdown`/`keydown` gate that resumes it. The lending pages have
+  that gesture in the accept tap; a host that auto-resumed a session on boot resumes on the first
+  click anywhere. There is no way around it, and no page may pretend otherwise.
+- **Measured 2026-12-02 (headed, incognito, this Chromium on Linux).** The lock is refused —
+  `NotAllowedError: Wake Lock permission request denied`, on a charging battery at 94 %, in a focused
+  and visible tab, and again from a trusted click — so the fallback is the live path.
+  On `lend.html`, tapping **Lend this computer** logs `wake lock refused, tone on` then
+  `keep-awake tone running at 21000 Hz` 5 ms later, and the text reader comes up on the same tap.
+  The tab was then hidden for **7 minutes 20 seconds**: its 500 ms counter read **902 ticks**, i.e.
+  nothing was clamped and intensive throttling never bit. **Caveat, stated plainly:** that page also
+  holds an open RTC data channel, which is another exemption signal, and no no-tone control was run,
+  so the ticks show the tab kept working, not that the tone is the reason.
+- **The OS is still the only real answer on some machines**, so both lending pages end with a quiet
+  `details.foot-note` — “Screen still going to sleep?” — carrying the two-tap setting for Windows,
+  macOS, GNOME and KDE. It is collapsed, 56 px to tap, and says that a browser cannot override it.
+  The owner's assessment: 99 % of people will never open it, which is why it is the last line on the
+  page and not a warning above the button.
+

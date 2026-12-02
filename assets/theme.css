@@ -541,3 +541,24 @@ dialog .card { border: 0; background: transparent; }
   .btn, .drawer, .toast { display: none !important; }
   body { font-size: 11pt; }
 }
+
+/* ------------------------------------------------------------------ *
+ * A quiet note at the foot of a page that has to stay open for hours.
+ * A <details> because it is a disclosure, not a menu: collapsed to one
+ * line, 56 px to tap, and it never hides the page it sits under.
+ * ------------------------------------------------------------------ */
+.foot-note { margin-top: 30px; }
+.foot-note summary {
+  min-height: 56px; display: flex; align-items: center; gap: 8px;
+  cursor: pointer; list-style: none;
+}
+.foot-note summary::-webkit-details-marker { display: none; }
+.foot-note summary::before {
+  content: "+"; font-family: var(--mono); font-size: 0.9rem; color: var(--ink-3);
+  border: 1px solid var(--line); border-radius: 6px; width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.foot-note[open] summary::before { content: "–"; }
+.foot-note ul { margin: 4px 0 0; padding-left: 1.15em; }
+.foot-note li { margin-bottom: 8px; }
+.foot-note li:last-child { margin-bottom: 0; }

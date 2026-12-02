@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-eighth round) — an inaudible tone, because “just works” was the ask
+
+- **Asked:** a silent audio loop it is — the goal is that it just works, not that somebody
+  reconfigures their computer; a subtle link to the OS instructions can sit at the bottom, knowing
+  almost nobody will open it.
+- **The research changed the design.** Chromium does **not** exempt a silent audio stream: “audio is
+  considered audible when and only when Chrome shows the audio icon; silent audio streams do not
+  grant exemptions”, and the 2014 power-save commit says a blocker is created “only when non-silent
+  audio is present”. So a looping `<audio>` of silence — the usual trick — would have done nothing.
+  `assets/wake.js` now runs a **21 kHz sine at −26 dBFS** through WebAudio instead: above adult
+  hearing and past most laptop speakers, loud enough for the audibility monitor that decides whether
+  a hidden tab is throttled. It starts only where the wake lock was refused, stops on Stop / Host
+  left / End session, and resumes from the first tap if the page had no gesture yet.
+- **Measured (headed, incognito, this Chromium on Linux).** Tapping *Lend this computer* logged
+  `wake lock refused, tone on` and then `keep-awake tone running at 21000 Hz` 5 ms later, with the
+  reader loading on the same tap. The lending tab was then hidden for **7 min 20 s**: its 500 ms
+  counter read **902 ticks**, so nothing was clamped and intensive throttling never bit. A no-tone
+  control was not run and the page also holds an open data channel, so the ticks prove the tab kept
+  working but not that the tone is why — written down that way in AGENTS §18.3.
+- **A quiet footer, both lending pages.** `details.foot-note` — *Screen still going to sleep?* —
+  collapsed, 56 px summary, with the two-tap setting for Windows, macOS, GNOME and KDE. It is the
+  last line of the page, not a warning over the button: the owner's words were that 99 % will never
+  open it.
+- **Nothing on the lender's screen changed.** Still the totals and Stop; the tone shows up only in
+  the debug log, and the tab carries a media indicator while it runs.
+
 ## 2026-12-02 (twenty-seventh round) — keeping the screen on, without theatre
 
 - **Asked:** could a looping video with no audio, or something like it, keep lent laptops awake and

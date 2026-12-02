@@ -89,6 +89,23 @@
     <button class="btn btn--quiet btn--block" id="stop-btn" type="button" style="margin-top:16px">Stop lending</button>
   </div>
 
+  <details class="foot-note small dimmer">
+    <summary>Screen still going to sleep?</summary>
+    <p>
+      This page asks the browser to keep the screen on, and keeps the machine awake with a tone
+      nobody can hear. Some systems sleep anyway — turning screen blanking off is the one thing a
+      browser cannot override.
+    </p>
+    <ul>
+      <li><strong>Windows:</strong> Settings → System → Power &amp; battery → Screen and sleep →
+        set both timers to <em>Never</em>.</li>
+      <li><strong>macOS:</strong> System Settings → Lock Screen → <em>Turn display off when
+        inactive</em> → <em>Never</em>.</li>
+      <li><strong>Linux:</strong> Settings → Power → <em>Screen Blank</em> → <em>Never</em> in GNOME;
+        <em>Power Management → Display Power Management</em> in KDE.</li>
+    </ul>
+  </details>
+
 </div>
 
 <div class="drawer" id="drawer" data-open="0" role="region" aria-label="Debug log">

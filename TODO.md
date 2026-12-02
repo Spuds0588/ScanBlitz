@@ -380,9 +380,14 @@ Google Books, postcards, prints.
 - [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
 - [x] **Describing pictures is delegated** (2026-12-02): a laptop announces `capable: ready` and the
       host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model.
-- [x] **Screen wake lock on every page that works** (2026-12-02): `assets/wake.js`, held while
-      lending or hosting, re-taken on `visibilitychange`. This Chromium on Linux refuses it, so it
-      degrades to a single log line; nothing decorative (silent video/audio) was added.
+- [x] **Keep-awake that just works** (2026-12-02): `assets/wake.js` holds a screen wake lock and,
+      where the browser refuses it (measured: this Chromium on Linux), runs a 21 kHz −26 dBFS tone —
+      silent audio earns nothing from Chromium's exemptions, an audible-but-inaudible tone does.
+      Verified on the accept path and over a hidden 7-minute tab; the OS-instruction footer is
+      collapsed at the bottom of both lending pages.
+- [ ] **No-tone control for the keep-awake measurement**: hide the same lending page with the tone
+      suppressed and compare ticks past the five-minute mark, so the exemption can be attributed to
+      the tone rather than to the open data channel.
 - [x] **After the tap, only the receipt** (2026-12-02): the public page shows *This computer* — pages
       read, processing time, Stop — and hides its pitch; the laptop page keeps three stat cards and
       the stop button, and lost its per-page table, engine line and status line. No document id is
