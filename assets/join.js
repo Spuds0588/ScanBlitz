@@ -75,8 +75,9 @@ function pageUrl(page) {
   return u.toString();
 }
 
-/** What a person types if they have no camera: the short link (with the role in its hash), or the
-    plain page when the short link is production-only. */
+/** What a person types if they have no camera: the short link, with the job in its hash and
+    **without** the code — the code is on its own line above, big enough to read across a table.
+    Landing on the short link, they enter the code there. */
 function typedUrl() {
   return code ? roleLink(role in ROLES ? role : 'scan', code) : pageUrl(cfg.page);
 }
@@ -117,6 +118,7 @@ function paint() {
     .join('');
   $('#bar-title').textContent = `Join sheet — ${cfg.label.toLowerCase()}`;
   $('#sheet-url').textContent = typedUrl();
+  $('#sheet-code-inline').textContent = code || '— — — — — —';
 
   if (!code) {
     $('#sheet-code').textContent = 'no code';

@@ -43,6 +43,9 @@
      the host screen from a pace away and typed by somebody who would rather not point a camera at
      the QR. Anchors on this page (`#faq`) do not match the shape. */
   (function () {
+    /* A job with no code (`#check`, what the copy buttons hand out) stays on this page: the join
+       box below takes the code and knows which page to go to. */
+    if (/^#(scan|check|upload|lend)\/?$/.test(location.hash || '')) return;
     var m = /^#(?:(scan|check|upload|lend)\/)?([A-Za-z0-9]{6})$/.exec(location.hash || '');
     if (!m) return;
     var pages = { scan: 'scan.html', check: 'check.html', upload: 'bulk.html', lend: 'lend.html' };
@@ -245,6 +248,34 @@
       }
     });
   }
+
+  /* The other half of the sign. The QR carries the code; a person who cannot scan types the short
+     link, lands here, and types the six characters. A job in the hash (`#check`, `#upload`,
+     `#lend`) tells this box which page to open, so the checking sheet still lands on checking. */
+  const JOIN_PAGES = { scan: 'scan.html', check: 'check.html', upload: 'bulk.html', lend: 'lend.html' };
+  const joinRole = (/^#(scan|check|upload|lend)\/?$/.exec(location.hash || '') || [])[1] || 'scan';
+  const joinLabel = document.getElementById('joinbox-label');
+  if (joinLabel && joinRole !== 'scan') {
+    joinLabel.textContent = joinRole === 'check' ? 'Have a code to check pages?'
+      : joinRole === 'upload' ? 'Have a code to send files?'
+        : 'Have a code to lend a computer?';
+  }
+  const joinbox = document.getElementById('joinbox');
+  if (joinbox) {
+    joinbox.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const field = document.getElementById('joinbox-code');
+      const typed = (field.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      if (typed.length !== 6) {
+        toast('A code is six letters and numbers.');
+        field.focus();
+        return;
+      }
+      const u = new URL(JOIN_PAGES[joinRole] || JOIN_PAGES.scan, location.href);
+      u.searchParams.set('host', typed);
+      location.href = u.toString();
+    });
+  }
 </script>
 <style>
   .mark { width: 34px; height: 34px; flex: 0 0 auto; object-fit: contain; }
@@ -338,6 +369,20 @@
   .lede { margin: 22px auto 0; max-width: 54ch; font-size: 1.06rem; color: var(--ink-2); }
   .hero__cta { margin-top: 28px; display: grid; gap: 12px; justify-items: center; }
   .hero__cta .btn--xl { width: 100%; max-width: 420px; }
+
+  .joinbox { display: grid; gap: 8px; max-width: 460px; margin: 26px auto 0; padding: 0 20px; text-align: left; }
+  .joinbox__label { font-weight: 600; }
+  .joinbox__row { display: flex; gap: 8px; }
+  .joinbox__input {
+    flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.2rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  .joinbox__input::placeholder { letter-spacing: 0.18em; color: var(--ink-3); }
+  .joinbox__row .btn { white-space: nowrap; }
+  .joinbox__hint { margin: 0; }
   /* The badge is the same deep green as the button fill, so only the hat shows. */
   .btn__mark { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px; }
 
@@ -467,6 +512,20 @@
         <span id="hero-cta-label">Start a Scanning Party</span>
       </a>
     </div>
+
+    <!-- The other way in. The short link is on every sign and sheet, and the code is the second
+         half of it: a person with no camera types the address, arrives here, and types the six
+         characters. Nothing is appended to the link, so this has to exist. -->
+    <form class="joinbox" id="joinbox" autocomplete="off" novalidate>
+      <label class="joinbox__label" id="joinbox-label" for="joinbox-code">Have a code from your organizer?</label>
+      <div class="joinbox__row">
+        <input class="joinbox__input" id="joinbox-code" name="code" type="text" inputmode="latin"
+               autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="6"
+               placeholder="ABC123" aria-describedby="joinbox-hint">
+        <button class="btn btn--primary" type="submit">Join the party</button>
+      </div>
+      <p class="small muted joinbox__hint" id="joinbox-hint">Six characters, letters and numbers. Not case sensitive.</p>
+    </form>
   </section>
 
   <section class="section" aria-labelledby="how-h">

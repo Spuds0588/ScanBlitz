@@ -5,6 +5,30 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (thirty-fourth round) — the link and the code are two things
+
+- **Owner:** stop appending the code to the short link. Show the link and the code, and let a person
+  who cannot scan type the link and then type the code.
+- **The join card now reads `bit.ly/scanningparty` on one line and `KFVAKG` above it**, measured
+  headed with a live session: `#join-link` is plain text, no `<b>#CODE</b>`. The printed sheet's
+  footer follows: "No camera? Go to bit.ly/scanningparty and type the code KFVAKG." (role hash kept
+  for the other jobs, `bit.ly/scanningparty/#check`).
+- **That made the landing page the missing half.** Typing the short link landed on a marketing page
+  with no way to enter anything, so `index.html` grew a join box under the hero CTA: code field,
+  *Join the party*, and a role-aware label. Measured: `kfva kg` → `scan.html?host=KFVAKG`;
+  `?short=1#check` → label "Have a code to check pages?" → `check.html?host=KFVAKG`; 56 px field and
+  button, no horizontal overflow at 390 px.
+- **The role hash no longer carries the code**: `roleLink(role)` returns `#check` and friends, and
+  the head script deliberately does not redirect a role-only hash — the landing page needs it.
+- **The stat cards have trend lines instead of bars.** One inline SVG polyline per card, same 15 s
+  samples, `preserveAspectRatio="none"` with `non-scaling-stroke` so the stroke stays 2 px, area at
+  12% `currentColor`. Measured: 378×30 in the card, path
+  `M0.0 26.0 L33.3 26.0 L66.7 26.0 L100.0 26.0` after four samples, stroke `#4ddba5` in dark mode,
+  no overflow. The line was flat because no pages were arriving — the shape of a real sweep is still
+  unphotographed.
+- Not seen: the dashboard screenshot. The preview window was minimized/covered, so `preview_screenshot`
+  refused ("has not been drawn yet"); every check above is DOM geometry and computed style.
+
 ## 2026-12-02 (thirty-third round) — one link per job, and a sheet that looks like a sign
 
 - **Asked for:** a copy button for every job's link at the bottom of the dashboard, a print button

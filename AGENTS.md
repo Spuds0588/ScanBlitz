@@ -381,16 +381,31 @@ cost a page, a reading job, or a phone's place in the session.
   show the short form **only on the deployed origin**, because a typed short link always resolves to
   the live site — on localhost it would send a tester to production carrying a local code.
   **`?short=1` forces it**, which is how the production sign is checked without a deploy.
-- **Every job has its own join link, and the hash carries the job.** `roleLink(role, code)` in
-  `core.js` is the only place these are built: `#CODE` scans (the original shape, kept), and
-  `#check/CODE`, `#upload/CODE`, `#lend/CODE` reach the other three, which `index.html`'s head script
-  maps to `check.html?host=…` and so on before anything paints. The four copy buttons in the tools
-  strip, the printed sheets and the join card all read from it, so a code and a job can never drift
-  apart. Locally the same function returns the plain page with `?host=`, because the short link is
-  production-only (above). **A copied link must never be able to do the wrong job** — that is
-  role confinement (§15) seen from the organizer's side.
+- **The sign carries two things, not one: the link and the code.** The join card shows
+  `bit.ly/scanningparty` and the six characters on separate lines, and **the code is never appended
+  to the link** (owner, 2026-12-02: “Just show the short link and the code, and users should be
+  expecting if they don't scan the qr code to enter the short link and then enter the join code”).
+  A link with `#CODE` says the code twice on one sign and is not something anyone reads aloud.
+  - `#CODE` in the hash still works — sheets and links already printed depend on it — and the
+    head script in `index.html` still turns it into `scan.html?host=…` before anything paints.
+- **Every job has its own join link, and the hash carries the job — not the code.** `roleLink(role)`
+  in `core.js` is the one place these are built: `bit.ly/scanningparty` scans, and
+  `bit.ly/scanningparty/#check`, `/#upload`, `/#lend` reach the other three. A role-only hash is
+  deliberately **not** redirected by the head script; it stays on the landing page, whose join box
+  knows which page to open (below). Locally the same function returns the plain page with `?host=`,
+  because the short link is production-only, and a copied link in development has to land somewhere
+  useful. **A copied link must never be able to do the wrong job** — role confinement (§15) seen
+  from the organizer's side.
+- **The landing page has a join box, because typing the short link has to go somewhere.** Under the
+  hero CTA: "Have a code from your organizer?", a 56 px monospaced field and *Join the party*. It
+  strips anything that is not a letter or number, upper-cases, requires six characters (a toast
+  otherwise), and goes to `scan.html?host=CODE` — or to the page the hash named, with the label
+  changed to "Have a code to check pages?" / "…to send files?" / "…to lend a computer?". Without
+  this box the sheet's own instruction ("go to … and type the code") was a dead end.
 - **The printed sheet is printed for one job.** `join.html?host=CODE&role=scan|check|upload|lend`:
-  the chip, the headline, the three steps and the QR all change, and the sheet is letter size in
+  the chip, the headline, the three steps and the QR all change; the footer says "Go to *link* and
+  type the code *CODE*", with the link and the code as two separate things like the sign. The sheet
+  is letter size in
   full colour (deep green band and QR frame, amber step numbers and role chip, mint footer) with
   `print-color-adjust: exact`. `Print a sheet…` on the dashboard opens a four-button dialog rather
   than guessing. Measured 2026-12-02: 816×1056 px with no overflow, QR 4.1 in, content spread down
@@ -401,8 +416,12 @@ cost a page, a reading job, or a phone's place in the session.
   `scan.html?host=…` before anything paints (anchors such as `#faq` do not match the shape), so the
   line under the code is something a person can type. It is built from `location.host` plus the
   folder, never hard-coded, and follows §2.9.
-- **The trend strips are a shape, not a chart.** Under Pages, Documents and Volunteers: one bar per
-  15-second sample, 26 of them (about six minutes), in memory only, no axis, no hover, no canvas.
+- **The trend strips are a line, not a chart** (the owner asked for trend lines, 2026-12-02). Under
+  Pages, Documents and Volunteers: one inline SVG polyline, one point per 15-second sample, 26 of
+  them (about six minutes), in memory only, no axis, no hover, no canvas. It is a 100×28 viewBox
+  stretched to the card with `preserveAspectRatio="none"` and `vector-effect: non-scaling-stroke`,
+  so the ink stays 2 px at any width; the area under it is `currentColor` at 12%, and a one-sample
+  window draws a flat line instead of nothing.
   Each bar is the count at that sample scaled to the window's maximum with a 6% floor, so a party
   that stops is a flat line at the top of the card and freshly arriving pages step it up. The number
   above is the truth; the strip only answers "is it moving?". Reset when a session starts or ends.
@@ -530,8 +549,8 @@ That phrase is deliberate — it tells a volunteer this is social and quick, not
   named in the paragraph underneath, so the headline stays short. The headline fills the
   column (sized in container units, capped in rem) and is centred, with the lede and the
   single CTA centred under it — no eyebrow above it and no caption under the button.
-- **One front door, two labels.** The home page has exactly one call to action, *Start a
-  Scanning Party*, pointing at `host.html`; on a phone that cannot host it becomes *Ask a
+- **One front door, two labels — plus the join box.** The home page has exactly one call to
+  action, *Start a Scanning Party*, pointing at `host.html`; on a phone that cannot host it becomes *Ask a
   friend to host* (see the phone rule below) and no second button appears. Worker and
   scanner pages are reachable from the host flow and from the FAQ, never as equal choices
   on the landing page. A visitor should never have to decide what role they are before they

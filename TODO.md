@@ -388,6 +388,10 @@ Google Books, postcards, prints.
 - [x] **The link is the job** (2026-12-02): no role switch anywhere — the scanner cannot become a
       checker and the checking page cannot become a scanner. Organizers hand out `check.html?host=`
       (link, copy button, QR) from the Review dialog.
+- [ ] **See the trend line with a real sweep.** It was measured as geometry and a flat path with no
+      pages arriving; nobody has watched it climb while a phone sends pages.
+- [x] **Link without the code, code on its own line** (2026-12-02): join card, printed sheet footer,
+      role hashes without codes, and a join box on the landing page to receive the typed code.
 - [x] **A join link and a printed sheet for each job** (2026-12-02): four copy buttons in the tools
       strip, `roleLink()` so the hash names the job, and a four-role print dialog. AGENTS §11.
 - [ ] **Check one sheet on paper.** The browser geometry is measured; nobody has printed one yet, so

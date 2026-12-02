@@ -20,10 +20,10 @@ export const STUN_ONLY = [{ urls: 'stun:stun.l.google.com:19302' }];
    `#CODE` works because a redirect without its own fragment inherits the original one (AGENTS §11). */
 export const SHORT_LINK = 'bit.ly/scanningparty';
 
-/** `bit.ly/scanningparty/` when a typed link makes sense here, otherwise null. */
+/** `bit.ly/scanningparty` when a typed link makes sense here, otherwise null. */
 export function shortLinkBase() {
   const forced = new URL(location.href).searchParams.get('short') === '1';
-  if (forced || /(^|\.)github\.io$/.test(location.hostname)) return `${SHORT_LINK}/`;
+  if (forced || /(^|\.)github\.io$/.test(location.hostname)) return SHORT_LINK;
   return null;
 }
 
@@ -34,15 +34,21 @@ export const ROLE_PAGES = {
 };
 
 /**
- * A job's join link. On the deployed site it is the short form the organizer can type or text:
- * `bit.ly/scanningparty/#7AVJV4` scans, `…#check/7AVJV4` checks, `…#upload/…`, `…#lend/…`, and
- * `index.html` sends each to its page. Everywhere else it is the plain page with `?host=CODE`.
+ * A job's join link, as the organizer types or texts it: `bit.ly/scanningparty` scans, and
+ * `bit.ly/scanningparty/#check` (or `#upload`, `#lend`) reaches the other jobs.
+ *
+ * **The code is not in the link** (owner, 2026-12-02): the short link and the six characters are
+ * two separate things on the sign, and a person who cannot scan the QR types the link, lands on
+ * `index.html`, and enters the code there. Appending `#CODE` put the code twice on one sign and
+ * made the link something nobody can read aloud.
+ *
+ * Locally there is no short link (it always resolves to production), so this returns the plain
+ * page with the code already in it — a copied link in development has to land somewhere useful.
  */
 export function roleLink(role, code) {
-  const page = ROLE_PAGES[role] || ROLE_PAGES.scan;
   const short = shortLinkBase();
-  if (short && code) return `${short}#${role === 'scan' ? '' : `${role}/`}${code}`;
-  const u = new URL(page, location.href);
+  if (short) return role === 'scan' ? short : `${short}/#${role}`;
+  const u = new URL(ROLE_PAGES[role] || ROLE_PAGES.scan, location.href);
   if (code) u.searchParams.set('host', code);
   return u.toString();
 }

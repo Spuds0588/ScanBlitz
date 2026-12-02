@@ -563,11 +563,14 @@ function shortJoinLink() {
   return { base, code: code || '' };
 }
 
+/* The link on the sign is the link and nothing else. The code is its own line above it, because
+   the two are two things a person does: open the address, then type six characters into it
+   (owner, 2026-12-02). Never append `#CODE` here again — the card would say the code twice, and
+   a code in the link is not what an organizer reads out across a table. */
 function paintJoinLink() {
   const el = $('#join-link');
   if (!el) return;
-  const { base, code: c } = shortJoinLink();
-  el.innerHTML = c ? `${escapeHtml(base)}<b>#${escapeHtml(c)}</b>` : escapeHtml(base);
+  el.textContent = shortJoinLink().base;
 }
 
 /** Keep the join card's two links pointing at this session, whichever way it was resumed. */
@@ -2463,11 +2466,24 @@ function paintTrend() {
     const box = document.getElementById(`spark-${k}`);
     if (!box) continue;
     const vals = TREND.series[k];
+    if (!vals.length) { box.innerHTML = ''; continue; }
+    /* A line, not bars: the owner asked for a trend line, and a line is what a count that keeps
+       climbing looks like. A 100×28 box stretched to the card, so the geometry is the same at any
+       width; `non-scaling-stroke` keeps the ink 2 px however far it stretches. The floor at the
+       top is the series maximum, so a flat party is a flat line near the top, not a dead strip. */
+    const W = 100;
+    const H = 28;
     const max = Math.max(1, ...vals);
-    /* 6% floor: one page in a window that ends at forty still has to be visible. */
-    box.innerHTML = vals
-      .map((n) => `<i style="height:${Math.max(6, Math.round((n / max) * 100))}%"></i>`)
-      .join('');
+    const n = vals.length;
+    const x = (i) => (n === 1 ? 0 : (i / (n - 1)) * W);
+    const y = (v) => (H - 2 - (v / max) * (H - 4)).toFixed(1);
+    const line = n === 1
+      ? `M0 ${y(vals[0])} L${W} ${y(vals[0])}`
+      : vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v)}`).join(' ');
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
+      + `<path class="spark__area" d="${line} L${W} ${H} L0 ${H} Z"/>`
+      + `<path class="spark__line" d="${line}"/>`
+      + '</svg>';
   }
 }
 
@@ -3146,10 +3162,7 @@ function wireShare() {
   for (const [role, sel] of Object.entries(roles)) {
     const btn = $(sel);
     if (!btn) continue;
-    btn.addEventListener('click', (e) => {
-      if (!code) { toast('Start a session first — the link needs its code.'); return; }
-      copyText(roleLink(role, code), e.currentTarget);
-    });
+    btn.addEventListener('click', (e) => copyText(roleLink(role, code), e.currentTarget));
   }
 
   const printBtn = $('#print-join');
