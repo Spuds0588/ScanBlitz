@@ -28,6 +28,11 @@ const jobs = new Map();
    time, and a hard ceiling so the queue cannot sit on a page forever. */
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const CAPTION_TIMEOUT_MS = 3 * 60 * 1000;
+/* The page is sent as stored (up to 2400 px on its long edge). A 768 px copy was tried and
+   rejected on measurements: the processor resizes whatever it gets, so a photo took the
+   same ~20 s, and the smaller copy made small type *more* legible — the model then
+   transcribed and invented dates (1894, 1871) that are not on the sheet. The stored page
+   keeps the sentence vague ("the text is written in a standard, cursive font") but true. */
 
 function launch() {
   if (worker) return worker;

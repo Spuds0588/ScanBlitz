@@ -65,10 +65,12 @@ shots of the same photograph are not deduplicated.
 ### People in photographs
 
 When the job is photographs, setup can switch on **Find faces in photographs** — off by
-default, a ~2 MB detector that runs on the host laptop. Faces are detected, not identified:
-each one is stored as a box on its page with no name. In the Host gallery, tap a face and say
-who it is (or add a new name), and that link is saved. `persons.json` keeps the people,
-`archive.jsonl` keeps the links, and the Dublin Core CSV puts the names in `subject`.
+default, a ~2 MB detector that runs on the host laptop. Only sheets measured as pictures go
+to it: a typed deed and a blank sheet are skipped before the model runs, and so is anything
+whose text was read and runs to 25+ words. Faces are detected, not identified: each one is
+stored as a box on its page with no name. In the Host gallery, tap a face and say who it is
+(or add a new name), and that link is saved. `persons.json` keeps the people, `archive.jsonl`
+keeps the links, and the Dublin Core CSV puts the names in `subject`.
 
 Open `viewer.html` from the folder and click a face: it lists every photo of that person, and
 who else is pictured with them. The search box takes a name or any recognised text.
@@ -91,10 +93,12 @@ A bigger picture is handled by a local vision model instead: switch on *Describe
 with a local model* in setup, and the host runs SmolVLM-256M **inside this page** —
 transformers.js from a CDN, ONNX weights (q4, ~265 MB) fetched once into the browser's
 cache, then inference on this laptop's CPU/WASM (the path the bench verified for this
-checkpoint; about 20–30 s per page). It runs in a worker, so the dashboard keeps acking
-phones while a sheet is described. No server, no account, no key, nothing uploaded. It
-writes one sentence about what it can see and never invents a name — measured, it describes
-and does not reliably transcribe a page of small type, so do not count on it for a caption.
+checkpoint; 20–33 s per page, on the page as stored — a downscaled copy was tried and is
+not used, because it made small type legible enough that the model invented dates that are
+not on the sheet). It runs in a worker, so the dashboard keeps acking phones while a sheet
+is described. No server, no account, no key, nothing uploaded. It writes one sentence about
+what it can see and never invents a name — measured, it describes and does not reliably
+transcribe a page of small type, so do not count on it for a caption.
 The text shows under the sheet in the gallery and viewer, is searchable, and travels in a
 `caption` column. A model that cannot load or does not answer in time is an error on that
 page, not a retry loop, and the dashboard never waits on it.

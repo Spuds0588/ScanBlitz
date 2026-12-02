@@ -10,7 +10,7 @@ import {
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
-  classifyPage, refineMaterial,
+  classifyPage, refineMaterial, photoLike,
 } from './archive.js';
 import { detectFaces } from './faces.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
@@ -885,11 +885,6 @@ function scheduleOcrWatchdog() {
 let facesRunning = false;
 let faceEngineState = 'off';
 
-function photoLike(p) {
-  if (p.ocrStatus !== 'done') return p.ocrStatus === 'off';  // no text read: try it
-  return (p.ocrText || '').split(/\s+/).filter(Boolean).length < 25;
-}
-
 function pendingFaces() {
   if (!archive.collection.facesEnabled) return [];
   return archive.pages.filter((p) => {
@@ -1015,6 +1010,8 @@ function wirePeople() {
 let captionsRunning = false;
 /* off | loading | ready | error — the model lives in this page, so its state does too */
 let captionModelState = 'off';
+/* The page the worker is on now, so the line names it instead of sitting still for 20 s. */
+let captionCurrent = null;
 let captionProgress = '';
 let captionLoading = null;
 
@@ -1066,8 +1063,10 @@ function paintCaptionLine() {
     : captionModelState === 'error'
       ? `${MODEL_LABEL} failed to start`
       : MODEL_LABEL;
+  const next = captionCurrent || pendingCaptions()[0];
+  const at = next ? ` · on ${next.docId} p${next.seq}` : '';
   el.textContent = `Describing pictures: ${captionCount()} done${queued ? ` · ${queued} queued` : ''}`
-    + `${failed ? ` · ${failed} failed` : ''} · ${where}`;
+    + `${failed ? ` · ${failed} failed` : ''}${at} · ${where}`;
 }
 
 /** Mark every graphic sheet without a description, e.g. when the switch is turned on late. */
@@ -1113,6 +1112,7 @@ async function pumpCaptions() {
         continue;
       }
       await archive.updatePage(rec.pageId, { captionStatus: 'running' });
+      captionCurrent = rec;
       paintCaptionLine();
       try {
         const text = await captionBlob(blob);
@@ -1124,6 +1124,7 @@ async function pumpCaptions() {
         await archive.updatePage(rec.pageId, { captionStatus: 'error', captionBy: MODEL_LABEL });
         log.warn('could not describe', rec.pageId, e && e.message);
       }
+      captionCurrent = null;
       paintCaptionLine();
       paintGallery();
       /* Pages are big and the model is already warm: give the GPU back between pages. */
@@ -1131,6 +1132,7 @@ async function pumpCaptions() {
     }
   } finally {
     captionsRunning = false;
+    captionCurrent = null;
     paintCaptionLine();
   }
 }

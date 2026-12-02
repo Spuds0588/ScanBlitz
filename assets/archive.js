@@ -131,9 +131,21 @@ export async function classifyPage(blob) {
 export function refineMaterial(base, {
   words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0,
 } = {}) {
-  if (base === 'blank') return base;
+  if (base === 'blank') {
+    /* A faint pencil page or a carbon copy can measure as an empty sheet at 128 px. If
+       the reader found real words at real confidence, it is a document, not a blank. */
+    return words >= 5 && conf >= 60 ? 'text' : base;
+  }
   if (colourfulness >= 0.18 || inkCoverage >= 0.34) return 'graphic';
   if (words < 5) return 'graphic';
+  /* No pixel spread to go on (a record from before the measurement, or a failed
+     classification) must not be forced by a default — the default would file a map with
+     40 street names as text. The row gaps are the next best measurement, and no opinion
+     beats a default: keep the verdict the commit recorded. */
+  if (!(spread > 0.02)) {
+    if (rowGap >= 0.3 && words >= 5) return 'text';
+    return base;
+  }
   /* Ink confined to a block with white around it is a letter, however dense.
      Measured on fixtures: typed 0.64 spread / 0.68 row gap, dense typed 1.0 / 0.445,
      thin-line map 0.84 / 0.008, line drawing 0.56 / 0.922. */
@@ -149,6 +161,24 @@ export function dcmiType(material) {
   if (material === 'graphic') return 'Still Image';
   if (material === 'blank') return 'Still Image';
   return 'Text';
+}
+
+/**
+ * Is this sheet worth a detector run?
+ *
+ * The shape of the sheet is already known before the ack (`material`, measured at
+ * commit), so a typed letter and a blank sheet are ruled out without loading a model:
+ * a deed is not a portrait, and there is nothing to find on an empty page. `mixed`
+ * (the pixel pass failed) stays eligible — not knowing is not evidence of text.
+ *
+ * Once OCR has read the sheet, its words are the better test: a deed is hundreds of
+ * words, a photo is a handful of signs and captions.
+ */
+export function photoLike(p) {
+  if (!p || p.repeatOf) return false;
+  if (p.material === 'text' || p.material === 'blank') return false;
+  if (p.ocrStatus !== 'done') return true;      // OCR off or still reading: the pixels decide
+  return (p.ocrText || '').split(/\s+/).filter(Boolean).length < 25;
 }
 
 /* ------------------------------------------------------------------ *

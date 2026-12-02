@@ -55,14 +55,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Automatic same-person linking (face embeddings + clustering) — needs a licence and consent decision first (§13)
 - [ ] Rename a person, merge two people, undo a wrong link
 - [ ] Face crops in the "Who is this?" dialog instead of a list of names
-- [ ] Face detection accuracy on real historical photographs — only a generated portrait has been tested
+- [ ] Face detection accuracy on real historical photographs — two generated portraits measured 0.919 and 0.961, and the gate now skips deeds and blanks before the model runs
+- [ ] A very sparse sketch (measured 0.4% ink) still measures `blank` and never gets described — needs a real sketch fixture before the threshold is tuned
 - [x] Classify what a sheet is (text / graphic / blank) from ink, colour, spread and row gaps; CSV `type` follows
 - [x] Maps and blueprints keep their labels without being turned into documents (colour/ink wins over word count)
 - [x] Flag a graphic sheet with no readable text: `needsCitation`, gallery badge, header count, CSV column
 - [ ] A citation/caption field per page so the flag can be satisfied inside the app
 - [ ] Clear `needsCitation` from the gallery once a citation is written elsewhere
 - [x] Describe a graphic page with a local vision model (off by default, host only, `caption` column)
-- [x] Run SmolVLM in a headed browser on the bench's verified CPU/WASM path (18.5 s per page)
+- [x] Run SmolVLM in a headed browser on the bench's verified CPU/WASM path (20–33 s per page, stored page — a 768 px copy was rejected)
 - [x] Cast the dashboard to a big screen (code, QR, counts, leaderboard)
 - [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install
 - [ ] Test on real handwritten pages: the 256M checkpoint describes, it does not transcribe

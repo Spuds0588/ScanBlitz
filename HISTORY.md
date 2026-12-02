@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (later) — the local models double-checked: the gate, the faint page, no downscale
+
+Second headed-Chrome pass over all four local pipelines, on fresh fixtures (a rendered
+1800×2400 deed, a line sketch, a blank sheet, a generated portrait).
+
+- **The faces gate was wrong.** With OCR off, `photoLike()` called *every* page a photo, so a
+  typed deed and a blank sheet went to the detector — 57 ms and no box, on every page of a deed
+  stack. `photoLike()` now lives in `archive.js` and decides from `material` first: `text` and
+  `blank` never reach a detector, `mixed` and `graphic` do. Measured: the old rule said `true`
+  on the deed, the new one says `false`; the portrait's gate is `true` and detection found
+  1 face at **0.961**.
+- **A faint page measured `blank`.** A light-grey carbon copy measured 0% ink at 128 px — the
+  pixel pass cannot see it — while OCR read **61 words at confidence 95**. `refineMaterial`
+  now rescues `blank` when 5+ real words were read at 60+ confidence; before the fix that
+  page was filed blank, with no citation and no description.
+- **A default could turn a map into a letter.** `refineMaterial` took `spread = 0` for a record
+  that never stored one (an older archive, or a failed classification), and `spread < 0.8` then
+  said `text` — the map-with-40-street-names case. With no spread the row gap still answers
+  (`rowGap ≥ 0.3` and 5+ words is `text`); otherwise the verdict recorded at commit stands.
+  Verified: map/no stats → `graphic`, faint typed/no stats → `text`.
+- **Downscaling was tried and rejected.** Handing the model a 768 px page was meant to be
+  faster: a photo took the same ~20 s (the processor resizes anyway), and the smaller copy
+  made small type *more* legible — the model transcribed and invented dates (**1894**,
+  **1871**) that are not on the sheet. The stored page is sent, and the caption stays vague
+  but true ("the text is written in a standard, cursive font").
+- Re-measured: OCR typed **62 words, confidence 95, 1.8 s**; line art 1 word at 36; portrait
+  material `graphic` (94% ink, 19% colour); caption load 13.5 s; the portrait description
+  ("a woman looking at the camera… wearing black shirt") took **20–33 s**.
+
+**Honest limits:** a very sparse sketch (measured 0.4% ink) still measures `blank`; the detector
+has only seen generated portraits (0.919 and 0.961); and a typed page's description is vague,
+not a transcription.
+
 ## 2026-12-02 — every local model run in a headed browser, and a cast screen
 
 **All three local models now have a measured run**, in headed Chrome against the

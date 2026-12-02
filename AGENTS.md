@@ -411,9 +411,12 @@ below are not caution for its own sake; they are what makes the feature shippabl
   detector (~2 MB, MediaPipe over CDN) downloads only when the organizer switches it on
   (§4). Detection runs on the host laptop against the page already on disk. Nothing about
   photography touches `scan.html`.
-- **Photographs only.** `photoLike()` skips pages with 25+ recognised words: running a face
-  detector over a typed deed is wasted heat and produces nothing. The pump is archive-driven
-  on `faceStatus`, exactly like OCR (§2.7), so a reload mid-sweep costs nothing.
+- **Photographs only.** `photoLike()` (in `archive.js`) decides from the sheet's own shape
+  first: `text` and `blank` never reach a detector, `mixed` (classification failed) and
+  `graphic` do, and once OCR has read the page 25+ words still rule it out. Measured before
+  this rule: with OCR off a typed deed was "photo-like" and got a detector run on every page
+  (57 ms and no box), and so did a blank sheet. The pump is archive-driven on `faceStatus`,
+  exactly like OCR (§2.7), so a reload mid-sweep costs nothing.
 - **The legal note, in one paragraph.** A photograph becomes *biometric data* only when it is
   processed to uniquely identify someone — which is precisely what clustering would do. That
   puts it under GDPR Art. 9 (explicit consent or another special-category condition; the
@@ -439,8 +442,13 @@ white page with lines of type — so the failures to avoid are all downstream.
   order: colour-heavy or ink-heavy is `graphic` however many labels OCR found (this is the
   map case — 40 street names must not turn a map into a letter); fewer than 5 words is
   `graphic` (a line drawing); ink confined to a block (`spread < 0.8`) or a ladder of lines
-  (`rowGap ≥ 0.3`) is `text`. Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed
-  1.0 / 0.445, thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922.
+  (`rowGap ≥ 0.3`) is `text`. A `blank` sheet with 5+ real words at 60+ confidence is
+  `text` — that is a faint pencil page or a carbon copy: measured, 61 words at confidence 95
+  on a sheet that measured 0% ink. A record with no pixel spread (an older archive, or a
+  failed classification) keeps the verdict it recorded instead of being forced by a default —
+  a default would file a map with 40 street names as `text`; the row gap still answers when
+  it can. Measured on fixtures: typed 0.64 spread / 0.68 gap, dense typed 1.0 / 0.445,
+  thin-line map 0.875 / 0.008, line drawing 0.56 / 0.922.
 - **`type` comes from the sheet, not from hope.** `dcmiType()` maps `graphic` and `blank` to
   `Still Image` and everything else to `Text`. Never hard-code `Text` in the CSV again.
 - **Grab the text that is there, with its confidence.** OCR runs on every page regardless of
@@ -463,8 +471,13 @@ white page with lines of type — so the failures to avoid are all downstream.
   `transformers.js` from a CDN and the ONNX weights (q4, ~265 MB) cached by the browser. There
   is no server of any kind, no account and no key. It runs in `vlm-worker.js`, a module worker,
   on the **CPU/WASM** path — the same path Local-AI-Test-Bench verified for this checkpoint,
-  and measured here at 1–14 s to load and ~18–30 s per page. The worker keeps the dashboard
+  and measured here at 1–14 s to load and 20–33 s per page. The worker keeps the dashboard
   that acks phones responsive.
+  - **Send the page as stored.** A 768 px copy was tried and rejected on measurements: the
+    processor resizes whatever it is given (a photo took the same ~20 s), and the smaller
+    copy made small type *more* legible — the model then transcribed and invented dates
+    (1894, 1871) that are not on the sheet, where the stored page gives a vague but true
+    sentence ("the text is written in a standard, cursive font").
   - **Shape matters.** `AutoModelForImageTextToText`, and the processor takes a **RawImage**
     (`RawImage.fromBlob`), not a Blob: a Blob's `.size` is its byte count and the image
     processor destructures it as `[width, height]`. Pass `{ add_special_tokens: false }` and
