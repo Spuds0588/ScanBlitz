@@ -5,6 +5,68 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (eighteenth round) — every surface, with documents through it
+
+- **Asked:** "test them as much as you can in headed sessions, try to pass documents through and
+  test all the experiences and see where they break." No code changed; this is a measurement round.
+- **What ran:** one headed Chromium, real app on `127.0.0.1:8124`, a stub folder (in-memory
+  `FileSystemDirectoryHandle` behind a stubbed `showDirectoryPicker`), a synthetic camera stream,
+  real Tesseract weights, real PeerJS. Two sessions: `RFCSHX` (fresh) and `RFCSHX` again after a
+  reload and a folder re-pick.
+- **Worked, end to end:** hands-free capture of 3 pages (gate auto-fires on start, re-arms after the
+  page turn), a resent frame acked as a repeat into `duplicates/`, `N`/`Space`/`F` on the laptop,
+  the finish dialog ending the camera tracks; crop writing `_orig` + `originalPath`, OCR at 93%
+  confidence, gallery thumbs (5), the review dialog writing `material`/`materialBy`/`auditAt` without
+  clearing the flag and `Y` clearing it, **Fix page** (+4°, contrast 25 → `correction`, in-place
+  rewrite 95 780 → 109 427 B, `_orig` kept), PDFs for both documents (`%PDF-1.7`, 331 KB / 110 KB),
+  `WT-dublin-core.csv` (15 columns, 5 rows), `archive.jsonl`, `viewer.html` + `archive-data.js`
+  (complete JSON), the two-question End (cancel then confirm), the summary (5 pages · 2 documents ·
+  2 volunteers · 11 minutes · 21 copies queued), Done back to the start screen with the resume card,
+  and **Resume under the same code** (5 pages, 0 still to read).
+- **Second laptop, live:** a worker laptop in **Check pages** mode took jobs over the real link,
+  stamped `materialBy`/`auditBy` with its own name, and a phone (`check.html`) ran the two-question
+  wizard ("Question 1 of 2", then "May the private text above be published?") and cleared a flag as
+  `Volunteer-04`. The bulk wizard sent 1 document × 3 pages (→ `WT-0005`, 3-page PDF) and three
+  1-page memos against the resumed session.
+- **Broke, in the order found:**
+  1. **Done on a phone rejoins the room.** `finishAndLeave()` sets `left` and closes the link, then
+     `conn.on('close')` → `scheduleReconnect('closed')` (no `S.left` guard) → the page is welcomed
+     back as `Volunteer-03 doc WT-0005` and the host lists a third station. Contradicts AGENTS §11.
+  2. **The page pill does not reset with a new document** — after `N`, `#page-pill` still shows the
+     session total (`paintMeta()` reads `S.pagesCaptured`).
+  3. **Laptop keys and copy bind only at boot** — opened under 900 px then widened to 1280, the page
+     kept the phone copy and `N` did nothing until a reload.
+  4. **`sealed` in standard deed wording is flagged confidential** ("signed sealed and delivered")
+     by `PII_RULES`; the flagged page then drops out of the Dublin Core CSV until cleared.
+  5. **A failed start wedges the host.** `startSession()` disables `#start-session` and relabels it
+     "Opening session…" but never restores either when `openPeer` throws; only `maybeAutoResume`
+     restores it. Resume, which goes through the same function, left Start disabled with no live view
+     and only a toast — the way out was a reload.
+  6. **Resuming immediately after ending can fail on `unavailable-id`.** The host's signalling socket
+     dropped during the end ("peer signalling disconnected, retrying"); PeerJS kept `sb-RFCSHX`
+     for ~a minute, the five 2.5 s holds all missed, the fallback code also failed, and the message
+     blamed the network. A minute later the same tap resumed fine.
+  7. **A closed phone stays "live" forever.** The host has no liveness check, so the leaderboard kept
+     a closed tab as `Volunteer-03 · 0 live` and the second End question counted it ("4 volunteers are
+     still connected" with three tabs open). Names also repeat, so the sentence read "Bulk upload,
+     Volunteer-02, Bulk upload and 1 more".
+  8. **PDF export silently skips a document whose image files are missing** — re-picking a *different*
+     folder left the index claiming 5 pages; 2 documents produced no PDF and nothing was said.
+  9. **The privacy question has only one answer.** Both the desk dialog and `check.html` offer
+     "Yes, it can be published" and nothing else; the only way to refuse is "Skip this page", which
+     holds it for someone else. A flagged page can be cleared, never formally withheld.
+  10. **The worker's privacy answer leaves immediately** — `answerReview('', {checked:true})` on
+      "Nothing private" closes the page without a material answer, so AGENTS §review's "both travel
+      in one verdict" does not hold on the laptop: a page needing both takes two hand-outs.
+  11. **The start button keeps the resume label** — after a resumed session ends, the start screen's
+      primary button reads "Reopening session…".
+- **Explained, not broken:** gallery thumbs were `0×0` in a background tab (Chrome does not fetch
+  `loading="lazy"` images there); foregrounded, all five load at 220×165. The scan gate pausing in a
+  hidden tab is the same story. IndexedDB `open` blocked by another host tab is real, though: the
+  second tab hangs with no message.
+
+---
+
 ## 2026-12-02 (seventeenth round) — the bulk page becomes a wizard
 
 - **Asked:** "bulk upload page needs to be more like a wizard. Join session first, then select what

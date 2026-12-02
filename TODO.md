@@ -366,3 +366,35 @@ Google Books, postcards, prints.
 - [ ] Wiring a VLM (WebGPU Transformers.js or WebLLM) for title suggestion + PII bounding boxes
       — see HISTORY 2026-12-01 note on Local-AI-Test-Bench findings
 - [ ] Offline-first PWA shell (service worker) so a venue Wi-Fi drop cannot strand a session
+
+## Broken by the 2026-12-02 eighteenth-round pass (all measured, none fixed)
+- [ ] **Done on a phone rejoins the room.** `scheduleReconnect()` has no `S.left` guard, so
+      `conn.on('close')` after `finishAndLeave()` welcomes the page back and the host gains a ghost
+      station (AGENTS §11). One-line guard plus a test in the headed harness.
+- [ ] **A failed start wedges the host.** `startSession()` disables `#start-session` and relabels it
+      "Opening session…" before `openPeer`; a throw never restores either. Do it in a `catch`, not
+      only in `maybeAutoResume`, and put the real reason on screen ("the code is still busy") instead
+      of "check the network".
+- [ ] **Resume needs a shorter, honest busy-code path.** After the signalling socket dropped at end
+      of session, `sb-RFCSHX` stayed taken for about a minute; five 2.5 s holds all missed and the
+      fallback code failed too. Say the code is busy, keep retrying in the background, and do not
+      blame the network.
+- [ ] **No host-side liveness.** A closed phone stays `live` on the leaderboard and in the second End
+      question; add a ping timeout (the phone already pings) and drop the station.
+- [ ] **Duplicate station names.** Two bulk tabs are both "Bulk upload", so the confirm sentence reads
+      "Bulk upload, Volunteer-02, Bulk upload and 1 more". Number the joiners.
+- [ ] **The start button keeps the label "Reopening session…"** after a resumed session ends —
+      `finishSummary()`/`updateStartState()` never reset `textContent`.
+- [ ] **PDF export skips missing files in silence.** A document whose images are absent writes no PDF
+      and says nothing; count them and report "2 documents skipped — their files are not in this
+      folder".
+- [ ] **The privacy question has no "no".** Both the desk dialog and `check.html` offer only "Yes, it
+      can be published"; refusing means "Skip this page", which re-queues. Record a refusal
+      (`reviewHeld`/`publishDeclined`) so a page can be withheld once and stop coming back.
+- [ ] **The worker's "Nothing private" is sent on its own**, so material and privacy cannot travel in
+      one verdict on the laptop (AGENTS §review). Make it a toggle that a material tap carries, like
+      the phone wizard.
+- [ ] **`sealed` false positive** — "signed sealed and delivered" is read as confidential. Require a
+      capitalised heading or a line of its own for the seal vocabulary, and re-check the CSV.
+- [ ] **Scanner page pill does not reset with a new document** (`paintMeta()` uses the session total).
+- [ ] **Laptop keys bind only at boot** — rebind on crossing 900 px instead of asking for a reload.
