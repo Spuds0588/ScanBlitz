@@ -5,6 +5,31 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-fifth round) — one tab does the work per browser
+
+- **Asked:** "need to make sure the user can't accidentally load multiple tabs as a host or slave
+  device and it try to load multiple web llm agents and documents at the same time and crash.
+  Session management is important."
+- **Done:** `assets/instance.js`. A Web Lock (`sb-one-worker`) taken at boot by the host **and** by both
+  lending pages, so a second tab that would run a second archive writer, a second reader and a second
+  265 MB picture model on the same processor is refused outright. The refused tab shows a full-screen
+  card, `boot()` returns before the archive is opened, and the joining pages hide the form and disable
+  the button; the card says *Nothing is running in this tab: no reader, no model, no connection.*
+- **Why Web Locks and not a flag:** the lock is tied to the tab's life, so a crash, a force-quit or a
+  closed window releases it with no heartbeat and nothing stale to clean up. Browsers without the API
+  fail open — old behaviour, not a page that refuses to start.
+- **One lock, not one per role.** The host and a lending tab share it: the host already reads pages,
+  so lending beside it only duplicates work. A `BroadcastChannel` answers *who*, so the message names
+  the real culprit ("Another tab in this browser is hosting the scanning party"). `bulk.html` and
+  `scan.html` are deliberately unguarded — no models, and the host invites them to open beside it.
+- **Measured (headed, one profile):** host open → a second `host.html` refused (0 pages, no peer);
+  host open → `worker.html` refused with `engine: not loaded`, form hidden, button disabled, **no
+  265 MB download**; host open → `lend.html?host=…` refused with the host wording; then closing the
+  host tab and opening `host.html` again booted normally with all 27 archive pages and the resume card.
+- **The one thing to tell the next person:** do not replace this with a `localStorage` flag or a
+  heartbeat. Those lie after a crash, and the failure they cause — a page that refuses to start on a
+  laptop that is perfectly free — is worse than the double load they were meant to prevent.
+
 ## 2026-12-02 (twenty-fourth round) — lending is one decision, not a job menu
 
 - **Asked:** "your page is having the user specify what this laptop does — no, it's just that it can

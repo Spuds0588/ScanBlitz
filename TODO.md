@@ -387,6 +387,9 @@ Google Books, postcards, prints.
       Review dialog and `check.html`.
 - [x] **A laptop that stops answering is retired from the pool** on lease expiry, measured on a
       closed tab: the page was read locally 0.3 s later instead of the sweep stalling 60 s a page.
+- [x] **One tab per computer** (`assets/instance.js`): a Web Lock held by the host *or* a lending
+      page, so a second tab shows a blocking card and loads nothing — no archive, no reader, no
+      265 MB model, no connection. `bulk.html` and `scan.html` stay unguarded on purpose.
 - [!] **Crop and classification stay on the host, deliberately.** Measured on a 464 KB page:
       `classifyPage` 27 ms, `findPageBox` 47 ms — and both run before the `ack`. Moving them would
       trade a fraction of a megabyte's work for a peer round-trip in the one place that must not

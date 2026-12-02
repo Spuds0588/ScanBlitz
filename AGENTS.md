@@ -1069,3 +1069,30 @@ that also has to keep writing and acking.
 - **A page a lender describes keeps that lender's name:** `captionBy: 'SmolVLM-256M on
   Volunteer-03'`, and `#caption-line` says *SmolVLM-256M on Volunteer-03* instead of naming this
   laptop. Who did the work is part of the record.
+
+### 18.2 One tab doing the work per browser — `assets/instance.js`
+
+A second host or lending tab is not "a bit more work": it is a second archive writer on one folder,
+a second 4 MB reader, a second 265 MB picture model, and two connections — on one keyboard. That is
+the crash the owner asked to prevent, so it is guarded.
+
+- **One lock for both roles, taken at boot.** `holdWork({ role })` uses the Web Locks API
+  (`navigator.locks.request(..., { ifAvailable: true })`), so the lock **follows the tab's life**:
+  closing, crashing or force-quitting releases it. No heartbeat, no `localStorage` flag to go stale,
+  no “another instance is running” ghost after a crash. Without Web Locks the guard fails open — an
+  old browser behaves as it did before rather than refusing to start.
+- **Host and borrowing share the lock on purpose.** A laptop that hosts and also lends in a tab is
+  the same processor doing the same work twice; the host already reads pages itself. `bulk.html` and
+  `scan.html` are **not** guarded — they load no model and the host actively invites them to open
+  beside it.
+- **The refused tab does nothing at all.** It shows a full-screen `instanceBusy()` card and `boot()`
+  returns before the archive is opened, `openPeer`, or any engine load. Measured: the second host tab
+  had 0 pages and no connection, the second lending tab had `engine: not loaded`, `join-form` hidden
+  and the button disabled — **no 265 MB download**. The card says *Nothing is running in this tab: no
+  reader, no model, no connection.*
+- **It names what is already open.** A `BroadcastChannel` answers `who`, so the second tab reads
+  *“Another tab in this browser is hosting the scanning party”* rather than a generic complaint, and
+  *Try again* reloads once the other tab is closed.
+- **Measured both directions:** host open → second host refused; host open → `worker.html` refused;
+  host open → `lend.html?host=…` refused with the host wording and nothing downloaded; closing the
+  host tab, then opening `host.html` again → boots normally with the archive's 27 pages intact.

@@ -23,6 +23,7 @@ import {
   peerIdFor, BufferSink, STUN_ONLY, toast, isControlFrame, escapeHtml,
 } from './core.js';
 import * as ocr from './ocr.js';
+import { holdWork, instanceBusy } from './instance.js';
 
 /* The picture model is ~265 MB. It comes down after the text engine is ready, because reading pages
    is what the party needs first and this download must not delay it. */
@@ -61,8 +62,26 @@ wireDrawer({
 });
 $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
 
+/* One tab lending per browser. A second one would hold a second text reader and a second 265 MB
+   picture model, on the same processor, for the same party — the machine that is being lent is the
+   one that pays. Taken before anything can load; a refused tab downloads and connects to nothing. */
+const own = await holdWork({ role: 'lend' });
+if (!own.ok) {
+  const other = own.other && own.other.role === 'host'
+    ? 'Another tab in this browser is hosting the scanning party.'
+    : 'Another tab in this browser is lending the same computer to a scanning party.';
+  instanceBusy({
+    title: 'This computer is already working',
+    body: `${other} A second tab would run another copy of every model at once — the reader and the `
+      + 'picture model — on the same processor, which is how the machine crawls.',
+  });
+  $('#join-form').hidden = true;
+  $('#join-btn').disabled = true;
+}
+
 $('#join-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!own.ok) return;
   const code = ($('#code').value || '').trim().toUpperCase();
   if (code.length < 4) { toast('Enter the 6-character code from the Host'); return; }
   $('#join-btn').disabled = true;
@@ -91,6 +110,7 @@ $('#leave-btn').addEventListener('click', () => {
 });
 
 async function join(code) {
+  if (!own.ok) return;
   const Peer = await loadPeerJS();
   const peer = new Peer(undefined, { debug: 0, config: { iceServers: STUN_ONLY } });
   W.peer = peer;

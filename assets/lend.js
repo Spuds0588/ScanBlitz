@@ -25,6 +25,7 @@ import {
   BufferSink, STUN_ONLY, toast, isControlFrame,
 } from './core.js';
 import * as ocr from './ocr.js';
+import { holdWork, instanceBusy } from './instance.js';
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
@@ -66,6 +67,21 @@ wireDrawer({
 });
 $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
 
+/* One tab lending per browser — an iframe on somebody's page counts as one too. Two copies of the
+   text reader and the picture model on one processor is the crash this guard exists to stop. */
+const own = await holdWork({ role: 'lend', code: (new URL(location.href).searchParams.get('host') || '').toUpperCase() });
+if (!own.ok) {
+  const other = own.other && own.other.role === 'host'
+    ? 'Another tab in this browser is hosting the scanning party.'
+    : 'Another tab in this browser is lending the same computer to a scanning party.';
+  instanceBusy({
+    title: 'This computer is already working',
+    body: `${other} A second tab would run another copy of every model at once — the reader and the `
+      + 'picture model — on the same processor, which is how the machine crawls.',
+  });
+  $('#lend-btn').disabled = true;
+}
+
 /* A lend link carries the code, so the person who came from one has nothing to type and nothing to
    read but the warning and the button. A direct visit still gets the box. */
 const fromUrl = (new URL(location.href).searchParams.get('host') || '').toUpperCase().trim();
@@ -91,7 +107,7 @@ function setWork(text, tone = '') {
 }
 
 async function start(code) {
-  if (L.state !== 'idle') return;
+  if (L.state !== 'idle' || !own.ok) return;
   L.code = code;
   L.state = 'connecting';
   $('#lend-btn').disabled = true;

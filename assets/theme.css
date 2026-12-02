@@ -530,6 +530,12 @@ dialog .card { border: 0; background: transparent; }
   .gallery { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 }
 
+/* One-tab guard (assets/instance.js): a second host or lending tab, which would load every model
+   twice and write the same folder twice. Full screen on purpose — that tab must do nothing. */
+.busy { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow: auto; }
+.busy__card { width: min(560px, 100%); }
+.busy__h { font-size: clamp(1.35rem, 4vw, 1.7rem); margin-top: 6px; }
+
 /* Print: the Host summary is the only thing worth printing. */
 @media print {
   .btn, .drawer, .toast { display: none !important; }

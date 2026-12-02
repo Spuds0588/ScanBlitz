@@ -19,6 +19,7 @@ import {
 } from './audit.js';
 import { detectFaces } from './faces.js';
 import { findPageBox, cropToBox } from './crop.js';
+import { holdWork, instanceBusy } from './instance.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
@@ -87,6 +88,24 @@ async function boot() {
   $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
 
   log.info('host boot', navigator.userAgent.slice(0, 60));
+
+  /* One tab doing the heavy work per browser. A second host tab would write the same folder, load
+     the reader a second time and fight the first one for the session code; a lending tab beside it
+     would load every model again. Neither is started here — the lock is taken before the archive
+     is opened, so a refused tab touches nothing. */
+  const own = await holdWork({ role: 'host' });
+  if (!own.ok) {
+    const what = own.other && own.other.role === 'lend'
+      ? 'This browser is already lending this computer to a scanning party in another tab.'
+      : 'This browser is already hosting a scanning party in another tab.';
+    instanceBusy({
+      title: 'ScanBlitz is already open here',
+      body: `${what} Two of them would load every model twice and write to the same folder, which is `
+        + 'how a laptop stops answering mid-party.',
+    });
+    log.warn('second tab refused; this browser is already working');
+    return;
+  }
 
   if (!Archive.fsSupported()) {
     $('#fs-warn').hidden = false;
