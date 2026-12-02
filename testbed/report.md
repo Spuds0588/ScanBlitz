@@ -319,3 +319,78 @@ and the Cyrillic will at 14 words / confidence 30. Of these, only the 77-word pa
 of a rule change, and the map control sits at 60 words / 19 lines with a similar character count
 (234 against 228), so any rule that catches one catches the other. The shape of the cut, not the
 word count, is what separates them — OCR the frame for shape rather than the cut.
+
+---
+
+# Live run — 2026-12-02d: a real book, a phone, the production host
+
+Not a bed run: the owner scanned a book (pictures and text) with a phone into the deployed host,
+twelve pages, OCR on, faces and captions off. It is the first measurement of the pipeline on
+volunteer captures rather than test photographs, and it found something the bed could not.
+
+## What landed
+
+12 pages, `Doc-0004` seq 1–12, 468–612 KB each, 1350×2400 (portrait), captured 21:52–21:53 UTC,
+written to disk, all `ocrStatus: done`, no console errors, no failed writes.
+
+| | |
+| --- | --- |
+| material | **11 `text`, 1 `graphic`** |
+| OCR confidence | 23–32 on every page |
+| words | 326–974 (noise: `PS ern, XC ey be ply od AS dra OC WERE PRA a 3 RL PEP em v`) |
+| review queue | all 12 flagged `weak`, 14 pages in the queue |
+| pixel verdict before OCR | `graphic` on all 12 (ink 0.62–0.995, spread 1.0, rowGap 0 on eleven) |
+| paper share (pixels > 200) | 0.005, 0.043, 0.287 on the three sampled pages |
+
+## Preparation made no difference on these pages
+
+Every attempt was run on the stored files through the production modules:
+
+| attempt | confidence | words |
+| --- | --- | --- |
+| stored page, as the host reads it | 24 | 771 |
+| greyscale + percentile tone stretch to the full range | 25 | 695 |
+| middle 30% crop, Otsu binarised (threshold 141) | 21 | 261 |
+| top 20% crop at native resolution | 25 | 121 |
+| middle 30% at 2× | 27 | 498 |
+| rotated 90° / 180° / 270° | 26 / 26 / 26 | 837 / 801 / 884 |
+
+Nothing reads. The image is not merely dark (a stretch to 0–255 changes nothing) and it is not
+rotated (every orientation is identical), which leaves the content: the pages carry no text the
+reader can find.
+
+## The defect this exposed
+
+`refineMaterial` promoted eleven pages **from the pixel verdict `graphic` to `text`** on word count
+alone: `score = words × conf/100` = 771 × 0.24 = 185, against a threshold of 60. The score rule was
+calibrated on the bed using word counts that were themselves inflated by noise, so a page of
+texture clears it while carrying no words at all.
+
+A metric that looked like the answer does not work. Share of tokens that are four or more letters:
+
+| page | confidence | word-like share |
+| --- | --- | --- |
+| the 12 book pages | 23–32 | **0.018–0.074** |
+| bed deed poll (genuinely read) | 84 | **0.400** |
+| bed Federal Register page (genuinely read) | 82 | **0.452** |
+| bed Cyrillic will (handwriting) | 30 | **0.071** |
+| bed handwritten notes page | 24 | **0.027** |
+
+So it separates *readable text* from everything else, but it does **not** separate a photograph from
+handwriting — the two handwriting pages score exactly like the book. That is the same wall the
+second pass hit, and it is why a person is in the loop.
+
+## Which fix applies depends on what those pages are
+
+- **If they are picture pages** (a picture book): the pixel verdict was right and OCR should not
+  have overruled it. The rule would be to refuse promotion to `text` when the pixel verdict is
+  emphatically `graphic` (ink ≥ 0.8) and the read is under `READ_CONF`, recording `mixed` and
+  letting the review queue decide — `mixed` is already the "not knowing" state. Of the 48 labelled
+  pages, ink ≥ 0.8 covers the wax tablet (labelled `graphic`) and the Cyrillic will (already a
+  miss), so the cost is one abstention.
+- **If they are text pages**: the classifier is right and the *capture* is the failure. Brightness
+  measured 125–149 across the run against the phone gate's floor of 52, so the gate cannot tell a
+  dim page from a bright one — it measures the whole frame's mean, not the paper's level.
+
+Both are cheap; which one is correct is a question for the person who scanned the book, and this
+run is the reason the question is written down rather than guessed.

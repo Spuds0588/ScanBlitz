@@ -5,6 +5,27 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (forty-second round) — a real book on a real phone
+
+- **The owner scanned a 12-page book into the production host** (pictures and text), the first
+  measurement on volunteer captures instead of bed photographs. Everything worked mechanically: 12
+  pages written, all read, no errors, 14 in the review queue.
+- **The reader found no text on any page.** Confidence 23–32 with 326–974 tokens of noise. Tone
+  stretch to full range, Otsu binarisation, a 2× upscale and all three whole-image rotations were
+  tried on the stored files and every one produced the same junk, so it is neither exposure nor
+  orientation: those pages do not carry text the engine can find.
+- **`refineMaterial` promoted 11 of the 12 from `graphic` to `text` on word count alone** — 771
+  noise tokens × 24% confidence = 185 against a threshold of 60. The score rule's calibration came
+  from bed pages whose word counts were partly noise, and this is the first data that shows it.
+- **A word-shape metric was measured and rejected as a fix:** share of four-letter-plus tokens is
+  0.018–0.074 on the book pages against 0.40–0.45 on genuinely read bed pages — but 0.071 and 0.027
+  on the bed's two *handwriting* pages, so it cannot separate a photograph from a bad read of
+  handwriting. Same wall as the second pass.
+- The fix depends on what the pages actually are (picture book → abstain to `mixed`; text book →
+  the capture is the failure, and the phone gate measured 125–149 brightness against a floor of 52).
+  Both proposals and every number are in `testbed/report.md`, fourth pass; nothing was changed
+  without knowing which case this is.
+
 ## 2026-12-02 (forty-first round) — the test bed answers two more questions
 
 - **Asked to push the on-device parsing and prep with the bed.** Two runs, both through the real

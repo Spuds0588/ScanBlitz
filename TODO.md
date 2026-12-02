@@ -479,6 +479,17 @@ Google Books, postcards, prints.
       viewer's search and the citation flag; 182 of 194 bed pages carried junk over the old 25-word bar.
 - [ ] **Re-run the whole bed with the confidence gate in place.** The 182-page number is from the
       recorded first-run rows, not a fresh pass, and faces remain untested (no portraits in the bed).
+- [ ] **OCR noise must not overrule a strongly inked pixel verdict.** A 12-page live book run saw
+      `refineMaterial` promote 11 pages from `graphic` to `text` on `words × conf/100` = 185 while
+      the words were noise (`PS ern, XC ey be ply od …`). The candidate rule: when the pixel verdict
+      is `graphic` with ink ≥ 0.8 and confidence is under `READ_CONF`, record `mixed` instead of
+      promoting. Costs one abstention on the 48-page labelled set (the wax tablet).
+- [ ] **The phone gate cannot see a dim page.** It measures the frame mean (floor 52); the live run's
+      pages measured 125–149 while their paper sat near 150–190. Measure the paper level (a high
+      luminance percentile) instead of the mean before letting a capture through.
+- [ ] **Label the twelve live-run pages.** Whether they are pictures or text decides which of the two
+      fixes above is right; the record alone cannot tell (word-shape share is 0.06 for a photograph
+      and 0.07 for the bed's handwriting).
 - [ ] **The start button keeps the label "Reopening session…"** after a resumed session ends —
       `finishSummary()`/`updateStartState()` never reset `textContent`.
 - [ ] **PDF export skips missing files in silence.** A document whose images are absent writes no PDF
