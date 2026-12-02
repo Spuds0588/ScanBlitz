@@ -140,6 +140,11 @@
 
   .code-form { display: grid; gap: 8px; }
 
+  /* Optional, remembered, never required: a name the host screen can show. */
+  .name-form { display: grid; gap: 8px; }
+  .name-form input { min-height: 56px; }
+  .name-form .opt { font-weight: 400; color: var(--ink-2); }
+
   /* Per-page saved list, compact */
   .saved-list { display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
   .saved-list div {
@@ -174,6 +179,17 @@
       <li><b>2</b><span>Hold the page still. It captures on its own and chimes.</span></li>
       <li><b>3</b><span>Turn the page. For a new document, tap the big button.</span></li>
     </ol>
+
+    <div class="name-form" id="name-form">
+      <label for="name-input" class="label">Your name <span class="opt">— optional</span></label>
+      <input id="name-input" type="text" name="name" autocomplete="name" enterkeyhint="done"
+             spellcheck="false" maxlength="24" placeholder="e.g. Ruth"
+             aria-describedby="name-note">
+      <p class="small dimmer" id="name-note" style="margin:0">
+        Shown on the host laptop so the room knows who scanned what. This phone remembers it.
+        Leave it blank and the host gives you a name.
+      </p>
+    </div>
 
     <div>
       <button class="btn btn--primary btn--xl" id="start-btn" disabled>Start scanning</button>

@@ -90,6 +90,10 @@ async function boot() {
   wireUi();
   wireLaptopUi();
 
+  /* Last visit's name, ready to go: nobody should have to retype it at every party. */
+  const nameEl = $('#name-input');
+  if (nameEl) nameEl.value = storedName();
+
   /* The link decides the job. This page scans; `check.html` checks pages; neither offers the
      other, because an organizer who hands out a QR has decided what that device is for. */
   const hostParam = new URL(location.href).searchParams.get('host');
@@ -126,6 +130,14 @@ async function boot() {
 }
 
 function wireUi() {
+  /* Saved as soon as it changes, not only on start: a page refreshed mid-party still knows. */
+  const nameEl = $('#name-input');
+  if (nameEl) {
+    nameEl.addEventListener('change', () => {
+      S.name = nameField();
+      rememberName(S.name);
+    });
+  }
   $('#code-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = ($('#code-input').value || '').trim().toUpperCase();
@@ -232,7 +244,11 @@ async function connect(hostCode, opts = {}) {
     setConn('ok', 'Connected');
     log.ok('channel to host open', reconnect ? '(reconnected)' : '');
     const resume = S.docId || null;
-    conn.send({ t: 'hello', role: 'phone', name: null, resumeDocId: resume });
+    /* The name the volunteer typed, if any. Read from the field every time so a name entered
+       between a failed connect and a retry still travels, and remembered for the next visit. */
+    S.name = nameField();
+    rememberName(S.name);
+    conn.send({ t: 'hello', role: 'phone', name: S.name || null, resumeDocId: resume });
     startHeartbeat(conn);
     flushQueue();
   });
@@ -417,6 +433,29 @@ function waitAck(pageId, ms = 30000) {
  * camera choice — the laptop half of this page
  * ------------------------------------------------------------------ */
 const CAM_KEY = 'sb-camera';
+/* The volunteer's name, remembered on this phone. Optional by design: AGENTS §5 says nobody is
+   made to type on a phone, so a blank name still gets a host-assigned one. */
+const NAME_KEY = 'sb-name';
+const NAME_MAX = 24;
+
+function storedName() {
+  try {
+    return (localStorage.getItem(NAME_KEY) || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+  } catch { return ''; }
+}
+
+function rememberName(v) {
+  try {
+    if (v) localStorage.setItem(NAME_KEY, v);
+    else localStorage.removeItem(NAME_KEY);
+  } catch { /* private mode */ }
+}
+
+/** What is in the field right now, trimmed and bounded. */
+function nameField() {
+  const el = $('#name-input');
+  return el ? (el.value || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : storedName();
+}
 
 /**
  * Open a camera. A phone asks for the rear lens because that is the one pointed at the page;

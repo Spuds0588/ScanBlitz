@@ -1049,7 +1049,13 @@ function handleData(conn, data) {
   switch (data.t) {
     case 'hello': {
       st.role = data.role === 'worker' ? 'worker' : 'phone';
-      st.name = data.name || assignedName(st);
+      /* A volunteer can type their own name now, so this arrives as text from outside: strip
+         control characters, collapse runs of space, cap the length, and fall back to the
+         host-assigned name when nothing usable was given. */
+      const said = typeof data.name === 'string'
+        ? data.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24)
+        : '';
+      st.name = said || assignedName(st);
       if (st.role === 'worker') {
         /* What that laptop asked to do: read pages, or put them in front of a person. */
         st.mode = data.mode === 'review' ? 'review' : 'ocr';

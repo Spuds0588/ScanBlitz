@@ -170,8 +170,14 @@ Many volunteers are elderly, disabled, or gloved. This is a hard requirement, no
   toggle, a borderless 20 px sun / moon / half-circle in the header corner. It keeps the 56×56
   hit area and carries its state in `aria-label` and `title` ("Colour scheme: light. Tap to
   change."). Everything else gets a word.
-- **No typing required on the phone.** Names are host-assigned (`Swift-Owl-04`). Never ask a
-  volunteer to type an ID, a name, or a password on a phone.
+- **No typing required on the phone.** Never ask a volunteer to type an ID, a name, or a password
+  as a condition of scanning. The host still names everyone (`Swift-Owl-04`) when no name is given.
+  - **An optional name field, remembered.** The owner asked for it (2026-12-02: "scan.html should be
+    saving the volunteer name in local storage and reloading each time"): one field on the start
+    screen, labelled optional, saved to `localStorage` under `sb-name` as it changes and prefilled
+    from there on every visit, sent in the `hello`. It is 56 px tall and never required; the host
+    clamps what arrives (control characters out, runs of spaces collapsed, 24 characters, blank →
+    its own name), because a name is now text from outside the app.
 - **Announce state changes** with `aria-live="polite"` on the status line.
 
 ---

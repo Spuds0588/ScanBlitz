@@ -5,6 +5,24 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (forty-third round) — the phone remembers your name
+
+- **Owner's report:** "scan.html should be saving the volunteer name in local storage and reloading
+  each time. I never saw the prompt to enter my name to be displayed." There was no prompt: the
+  phone has always sent `name: null` and the host has always assigned `Volunteer-01`. The field was
+  simply never wired.
+- **One optional field on the start screen**, labelled *Your name — optional*, with the reason under
+  it (shown on the host laptop; leave it blank and the host names you). Saved to `localStorage`
+  under `sb-name` on change and on connect, prefilled on every visit, so a phone keeps its name
+  across parties, refreshes and reconnects.
+- **Sent in the `hello`**, read from the field at the moment the channel opens, so a name typed
+  between a failed connect and a retry still travels.
+- **The host treats it as text from outside:** control characters stripped, runs of spaces
+  collapsed, 24 characters, and a blank falls back to the host-assigned name. The leaderboard and
+  the End-session question both already render it through `escapeHtml`/`textContent`.
+- Scanning is still possible with the field empty — AGENTS §5's "no typing required" stands, the
+  field is an addition, not a gate.
+
 ## 2026-12-02 (forty-second round) — a real book on a real phone
 
 - **The owner scanned a 12-page book into the production host** (pictures and text), the first
