@@ -26,9 +26,13 @@ import {
 } from './core.js';
 import * as ocr from './ocr.js';
 import { holdWork, instanceBusy } from './instance.js';
+import { holdAwake } from './wake.js';
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
+/* The screen stays on while this tab is lending: a sleeping display is the first thing that stops an
+   afternoon of borrowed cycles. Only while visible — the spec releases it the moment the tab hides. */
+const wake = holdAwake(log);
 
 /* The debug drawer is for whoever looks after the party, but this one sits on a stranger's screen:
    BufferSink's routine `transfer start` line prints the page id, so it is dropped here. Faults
@@ -158,6 +162,7 @@ async function start(code) {
     $('#consent-card').hidden = true;
     $('#pitch').hidden = true;
     $('#live-card').hidden = false;
+    wake.start();
     $('#lend-btn').disabled = false;
     $('#lend-btn').textContent = 'Lend this computer';
     paintStats();
@@ -237,6 +242,7 @@ function stop(note) {
   L.conn = null;
   L.peer = null;
   L.state = 'idle';
+  wake.stop();
   $('#stop-btn').hidden = true;
   $('#consent-card').hidden = false;
   $('#pitch').hidden = false;

@@ -380,6 +380,9 @@ Google Books, postcards, prints.
 - [x] `nextWorker()` gives the page to the worker that waited longest, so many laptops take turns.
 - [x] **Describing pictures is delegated** (2026-12-02): a laptop announces `capable: ready` and the
       host dispatches `kind:'caption'` jobs to it instead of loading its own 265 MB model.
+- [x] **Screen wake lock on every page that works** (2026-12-02): `assets/wake.js`, held while
+      lending or hosting, re-taken on `visibilitychange`. This Chromium on Linux refuses it, so it
+      degrades to a single log line; nothing decorative (silent video/audio) was added.
 - [x] **After the tap, only the receipt** (2026-12-02): the public page shows *This computer* — pages
       read, processing time, Stop — and hides its pitch; the laptop page keeps three stat cards and
       the stop button, and lost its per-page table, engine line and status line. No document id is

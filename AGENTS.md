@@ -1099,3 +1099,26 @@ the crash the owner asked to prevent, so it is guarded.
 - **Measured both directions:** host open → second host refused; host open → `worker.html` refused;
   host open → `lend.html?host=…` refused with the host wording and nothing downloaded; closing the
   host tab, then opening `host.html` again → boots normally with the archive's 27 pages intact.
+
+### 18.3 Keeping the screen on — `assets/wake.js`
+
+A party runs for hours on machines nobody is touching, and a display that dims is the first thing
+that stops one. `holdAwake(log)` asks for a **screen wake lock** and is held for exactly as long as
+the page has work: from the accept on `lend.html`, from the join on `worker.html`, from the start of a
+session on `host.html`, released on Stop / Host left / End session. `scan.js` keeps its own copy of
+the same idea for the camera.
+
+- **The specification is narrower than people assume, and the code says so.** A screen lock holds
+  only while the document is **visible** — the platform releases it on hide, minimise or tab switch,
+  so the module re-acquires on `visibilitychange`. There is **no wake lock type that keeps the
+  machine awake with the screen off**: the `system` type was removed from the spec and nobody
+  implements it. Closing a lid ends the work; that is why every page writes before it acks.
+- **No silent video, no silent audio, no “keep the tab alive” tricks.** A muted `<video>` cannot
+  touch the OS idle timer, costs GPU and battery every second, and §4 bans decoration that exists
+  only to influence the browser. Where the platform refuses a lock, the page degrades to normal
+  service; the work does not depend on the display.
+- **Measured in this Chromium on Linux:** `navigator.wakeLock` exists, the request path runs, and the
+  browser refuses it — `NotAllowedError: Wake Lock permission request denied` — repeatedly, on a
+  charging battery at 94 %, in a focused and visible tab, and from a trusted click. The module logs
+  one line (`wake lock refused …`) and carries on. So the lock is correct code that this desktop
+  cannot grant: on such a machine the answer is an OS setting (disable screen blanking), not a page.

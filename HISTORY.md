@@ -5,6 +5,28 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-02 (twenty-seventh round) — keeping the screen on, without theatre
+
+- **Asked:** could a looping video with no audio, or something like it, keep lent laptops awake and
+  stop the tab being throttled — or does the wake lock already do that?
+- **The lock was not being taken at all** on the lending pages or the host — only `scan.js` had one.
+  New `assets/wake.js` (`holdAwake(log)`) now holds a screen wake lock from the accept on
+  `lend.html`, from the join on `worker.html` and from the start of a session on `host.html`, re-taken
+  on `visibilitychange` because the platform drops it the moment the tab hides, released on Stop,
+  *Host left* and *End session*. A refusal logs one line and changes nothing else.
+- **A silent video is the wrong tool, so none was added.** A muted `<video>` cannot touch the OS idle
+  timer — and a `system` wake lock that would have has been removed from the spec, with no
+  implementation anywhere. It would only burn GPU and battery on a machine somebody lent us.
+- **Measured, and it is not good news on this desktop:** in this Chromium on Linux the request is
+  refused every time — `NotAllowedError: Wake Lock permission request denied` — on a charging battery
+  at 94 %, in a focused, visible tab, and again from a trusted click on a real button. The wiring is
+  correct and logs `wake lock refused` once; the browser here simply will not grant it. On a machine
+  that behaves like this the answer is an OS setting, not a page.
+- **What a hidden tab does and does not lose:** the peer link keeps delivering and workers keep
+  reading pages, because dispatch is message-driven, not timer-driven. Only the host's once-a-second
+  repaint and the like are throttled. The lending tab is worth leaving in front, and now says nothing
+  extra about any of this to the person lending.
+
 ## 2026-12-02 (twenty-sixth round) — after the tap, a receipt and nothing else
 
 - **Asked:** "still way too much detail on the lent computer page — they accept, and then just the

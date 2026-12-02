@@ -24,6 +24,7 @@ import {
 } from './core.js';
 import * as ocr from './ocr.js';
 import { holdWork, instanceBusy } from './instance.js';
+import { holdAwake } from './wake.js';
 
 /* The picture model is ~265 MB. It comes down after the text engine is ready, because reading pages
    is what the party needs first and this download must not delay it. */
@@ -32,6 +33,9 @@ let captionLoad = null;
 
 const $ = (s) => document.querySelector(s);
 const log = new Logger('OCR');
+/* Lending is done with the screen on: the person can see the totals move, and a dimmed display is
+   the first thing that ends an afternoon of borrowed cycles. */
+const wake = holdAwake(log);
 
 const W = {
   peer: null,
@@ -95,6 +99,7 @@ $('#leave-btn').addEventListener('click', () => {
   try { if (W.peer) W.peer.destroy(); } catch { /* already gone */ }
   W.conn = null;
   W.peer = null;
+  wake.stop();
   $('#status-card').hidden = true;
   paintStats();
   $('#join-form').hidden = false;
@@ -122,6 +127,7 @@ async function join(code) {
     conn.send({ t: 'hello', role: 'worker', mode: 'ocr' });
     $('#join-form').hidden = true;
     $('#status-card').hidden = false;
+    wake.start();
     paintStats();
     setConn('ok', 'Connected');
     /* Everything, in the order it is useful: text first so pages are read straight away, pictures
@@ -136,7 +142,7 @@ async function join(code) {
     });
     if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') onControl(data);
   });
-  conn.on('close', () => setConn('err', 'Host left'));
+  conn.on('close', () => { wake.stop(); setConn('err', 'Host left'); });
   conn.on('error', (e) => log.error('channel error', e && e.message ? e.message : e));
 
   peer.on('error', (e) => {

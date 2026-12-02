@@ -20,6 +20,7 @@ import {
 import { detectFaces } from './faces.js';
 import { findPageBox, cropToBox } from './crop.js';
 import { holdWork, instanceBusy } from './instance.js';
+import { holdAwake } from './wake.js';
 import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
@@ -28,6 +29,9 @@ import { cueEnd } from './sound.js';
 const $ = (sel) => document.querySelector(sel);
 
 const log = new Logger('HOST');
+/* Held for as long as a session is: the host laptop sits on a table for hours and a sleeping display
+   is the party stopping. Released by the browser whenever the tab is hidden, re-taken on return. */
+const hostWake = holdAwake(log);
 const archive = new Archive(log);
 /* Extra destinations: one live folder mirror, plus the cloud adapters that wait for
    their app registrations. Each keeps its own queue, so none can stall a capture. */
@@ -827,6 +831,8 @@ async function startSession(opts = {}) {
   peer.on('error', (e) => log.error('peer error', e && e.type ? e.type : e));
 
   sessionActive = true;
+  /* The host laptop sits on a table for hours: its screen going to sleep is the party stopping. */
+  hostWake.start();
   startedAt = resume && runState && runState.startedAt ? runState.startedAt : Date.now();
   runState = { code, startedAt, active: true, endedAt: null };
   await archive.saveRunState(runState);
@@ -2791,6 +2797,7 @@ async function endSession() {
   }
 
   sessionActive = false;
+  hostWake.stop();
   setUrlCode(null);
   if (runState) {
     runState = { ...runState, active: false, endedAt: new Date().toISOString() };
@@ -2931,6 +2938,7 @@ function finishSummary() {
   stationsByPeer.clear();
   startedAt = 0;
   sessionActive = false;
+  hostWake.stop();
 
   paintStats();
   paintGallery();
