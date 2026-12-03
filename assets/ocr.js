@@ -336,7 +336,16 @@ export async function recognize(image, log = null) {
           const alt = await Promise.race([sw.recognize(image), stopped]);
           const altText = (alt.data.text || '').replace(/\r/g, '').trim();
           const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
-          if (wordsIn(altText) > wordsIn(text) && altConf >= 60) {
+          /* Either read can be the one worth keeping. Measured on the complete bed: a display
+         title's default read finds 15 words at confidence 95 and the sparse read 17 at the
+         same 95 (it recovers what the layout guess dropped); a plate's harsh capture finds
+         21 junk tokens at 70, and 16 clean ones at 91. So words > words at equal-or-better
+         confidence wins as before, and a read at least 8 points surer wins even with a few
+         fewer tokens — but not one that drops most of the page (the mild plate's sparse read
+         is 81 against the default's 94, and is correctly refused). */
+      const more = wordsIn(altText) > wordsIn(text) && altConf >= confidence;
+      const surer = altConf >= confidence + 8 && wordsIn(altText) >= Math.max(5, wordsIn(text) - 6);
+      if (altConf >= 60 && (more || surer)) {
             data = alt.data;
             boxes = boxesOf(data);
             text = altText;

@@ -227,12 +227,18 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    typed documents, `targets.json`, driven by `testbed/harness.html`, scored by `score.py`). It
    is a measurement of the reader and of the metadata rules, not of capture: use it to score OCR
    accuracy, never to justify a colour or ink threshold — those still come from the photographs.
-   Current run (**2026-12-03**, second pass): **99.62% characters, 99.37% bag F1, 97.0%
-   whole-line, reading order exact on 20/20, material 26/26, PII recall 1.0 and precision 1.0**.
+   Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
+   bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
+   98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file
+   identity, PDFs, CSV and the viewer all 100% (`testbed/report.md`, third pass).
+   The realistic bed is `testbed/realistic.py` — the documents a volunteer photographs, in the
+   phone's own frame — and one harness run now scores both families and every stage.
    Getting there changed how pages are read: the gutter is searched for at half-degree steps and
    the halves cut from the deskewed page; pages under 30 words get a sparse-text pass (PSM 11) in
-   its own worker; a `graphic` page keeps its verdict when its ink lies outside the lines that
-   were read. The first pass's losses were layout, not glyphs.
+   its own worker, kept when it finds more words at equal-or-better confidence or a read at
+   least 8 points surer that keeps most of the page's words; a `graphic` page keeps its verdict
+   when its ink lies outside the lines that were read. The first pass's losses were layout, not
+   glyphs.
 
 ---
 
@@ -259,6 +265,11 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
 - **Cap browser flags:** `--disable-dev-shm-usage --disable-extensions --no-first-run
   --no-default-browser-check --disable-background-networking`. Skip WebGL unless the test
   needs it (`--disable-gpu` for anything that does not touch WebGPU).
+- **A module is cached for the tab's lifetime, whatever the server sends.** Chrome's module map
+  keeps the first `assets/*.js` a page imported, so an edited module silently does not run —
+  diagnosed 2026-12-03, when the app looked fixed twice while the tab ran the previous file.
+  Serve with `no-store` *and* version the import: `testbed/harness.html` imports with `?v=N`,
+  and bump it whenever an app module changes.
 - **Serve previews with `Cache-Control: no-store`.** A bare `python3 -m http.server` sends no cache
   headers, so Chrome applies heuristic freshness and will serve an edited ES module from cache —
   diagnosed 2026-12-02 as `SyntaxError: The requested module './core.js' does not provide an export

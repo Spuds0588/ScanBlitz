@@ -6,9 +6,14 @@ JPEG q0.86). Every image is a
 **photograph** of a sheet, not a scanner output — that is the point. The pages the
 volunteers shoot sit on tables under bad light, at an angle, sometimes held in a hand.
 
-`harness.html` drives the rendered set through the real modules in a browser (serve the repo
-root, open `/testbed/harness.html`, "Run the bed", "Save results", then `python3
-testbed/score.py` on the saved file); it is dev-only and imports nothing from a build.
+`harness.html` drives **both** rendered sets — the typed bed and the realistic captures —
+through the real modules in a browser, writes a real folder with the app's own `Archive` and
+checks every file it emits: serve the repo root, open `/testbed/harness.html`, "Run the
+complete bed", "Build a folder and check saving", "Save results", then `python3
+testbed/score.py` on the saved file (it exits 1 below 95%). It is dev-only and imports
+nothing from a build. Its module imports carry `?v=N`; bump them whenever an app module
+changes, because Chrome keeps a module for the tab's lifetime and will otherwise run the old
+file.
 
 `vlm-bench.html` runs the same rendered pages through `vlm-bench-worker.js` to compare
 vision checkpoints with the shipped caption prompt: a ladder (SmolVLM-256M, 500M, 2.2B),
@@ -27,12 +32,21 @@ bank details), plus a drawing, a plate with a caption and a blank sheet as contr
 shot twice — a mild capture and a harsh one (1.3° tilt, shadow, blur, noise). Read `report.md`
 for what they measured; `score.py` prints a run's table.
 
+A third rendered set — **14 pages of 6 realistic captures** (`realistic.py`,
+`realistic.json`, `realistic/` gitignored) — is the documents this audience actually hands
+over, shot the way a phone shoots them: a title plate, two captioned plates, an index card, an
+accession record card, a membership form with an SSN and an account number, and a typed letter
+carrying a stamp and a signature, each mild and harsh on a table with a shadow, uneven light,
+blur and noise, in the phone's own frame. Its truth is the typed text, the material and
+privacy flags, and the docId + seq the folder and file names are scored against.
+
 `images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
 The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
 rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
 `results-2026-12-03.json` (books), `results-2026-12-03b.json` (page segmentation mode)
-`results-2026-12-03c.json` (rotation, measured and rejected) and `results-2026-12-03g.json`
-(the caption-model round; scores unchanged). Run the fetcher to rebuild the folder:
+`results-2026-12-03c.json` (rotation, measured and rejected), `results-2026-12-03g.json`
+(the caption-model round; scores unchanged) and `results-2026-12-03h.json` (the complete bed,
+both families, with the saving and end-document stages). Run the fetcher to rebuild the folder:
 
 ```bash
 python3 testbed/fetch.py            # needs Pillow; fetches what is missing

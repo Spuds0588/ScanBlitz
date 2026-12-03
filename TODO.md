@@ -319,6 +319,37 @@ Result: `testbed/report.md` (sixth pass); rows: `testbed/results-2026-12-03.json
       independent capture that reads at 31, so the next real scan is the measurement that decides
       whether `openCamera`/`grabJpeg` changed anything
 
+## The realistic bed — what a volunteer's phone actually hands over (2026-12-03)
+
+Mission: grow the bed to the documents the audience photographs, run the whole app over it,
+and hold every stage at 95%. Result: `testbed/report.md` (third pass, 2026-12-03), rows in
+`results-2026-12-03h.json`.
+
+- [x] `testbed/realistic.py`: 6 documents / 14 pages — a title plate, two captioned plates,
+      an index card, an accession record card, a membership form (SSN, DOB, account) and a
+      typed letter with a stamp and a signature — each shot mild and harsh on a table with a
+      shadow, uneven light, blur, noise and the phone frame the app receives
+- [x] Machine-readable truth per page: exact text, material, privacy flags, docId + seq; from
+      them the expected folder path, the expected PDF name and its page count
+- [x] **One harness run over the complete bed** (`harness.html`): OCR characters and words,
+      material, privacy flags, citation, folder naming, file identity, PDF pages/size/title,
+      CSV Dublin Core fields and type, viewer page/text/search — per case, per family, overall
+- [x] **The app fixed:** `recognize` adopts the sparse read when it is ≥8 points surer and
+      keeps most of its words (a harsh plate reads 21 junk tokens at 70 by default and 16
+      clean at 91 sparse; the old rule demanded more words). Typed: 0.9903/0.9929 →
+      0.9955/0.9943
+- [x] **Renderer fixed, not the app:** the shadow falls around the sheet instead of across
+      it; printed rules are light rather than read as words; the harness sends the phone's
+      frame (a page crop made a captioned drawing read `text`); caption and card type larger
+- [x] **Every stage and family at or above 95%:** characters 1.0000/0.9955, words
+      1.0000/0.9943, material 14/14 and 26/26, privacy, citation, naming, identity, PDF,
+      CSV and viewer 1.000; `score.py` exits 0
+- [ ] **A real phone photograph of these documents** — every realistic page is still rendered
+- [ ] **The 230-photograph bed re-run on the edited reader** — the change only moves adoption
+      on a sparse read, so it is unmeasured there
+- [ ] **One two-column page lost a character** (`target-index-01-a` 0.9847 → 0.9828); whether
+      that is the split's angle or the reader's variance is not measured
+
 ## The reading follows the page (2026-12-03)
 Owner: *"refine the approach to increase accuracy of OCR text as well as metadata being tied to it."*
 

@@ -911,3 +911,95 @@ at the last `Assistant:`), `batch_decode` over the whole sequence returns the pr
 The raw rows are kept for the last checkpoint only — the bench rewrites its file on every
 run — in `testbed/vlm-bench-2026-12-03.json` (the 2.2B run); the 256M and 500M rows are
 the numbers above, from the same bench.
+
+## The realistic bed, and the whole app over it (2026-12-03, third pass)
+
+The typed bed measures the reader on a flat page. It cannot say whether a volunteer's phone
+photograph of an index card comes back as text, or whether the folder the app writes is named
+what a person expected. So a second family was rendered beside it, and both are now driven by
+one run: `testbed/realistic.py` (14 pages of 6 documents, `realistic.json`) through
+`harness.html`, scored by `score.py`. The raw rows are `results-2026-12-03h.json`.
+
+### The documents and the shot
+
+| document | pages | truth text | material | privacy flags |
+| --- | --- | --- | --- | --- |
+| title plate | 1 | the society's title block | text | — |
+| captioned plate `1` | 1 | "PLATE 1 … about 1890 …" | graphic | — |
+| captioned plate `2` | 1 | "PLATE 2 … schooner Ann and Elizabeth, 1837 …" | graphic | — |
+| index card | 1 | society, box 3 folder 11, Deeds/Letters/Vessels | text | — |
+| accession record card | 1 | no, received, donor, title, dates, extent, condition | text | — |
+| membership form | 1 | name, address, phone, DOB, SSN, account | text | ssn, dob, acct, confidential |
+| annotated letter | 1 | a typed letter with a red stamp and a signature | text | — |
+
+Each page is photographed twice: mild (keystone 2%, tilt 0.1–0.7°, soft shadow, blur 0.32)
+and harsh (keystone 3.5%, tilt 0.4–1.2°, shadow, blur 0.7, noise) on a table with grain, a
+shadow around the sheet, an uneven light fall-off; 2400 px long edge, JPEG 84 mild / 76 harsh.
+The frame is the phone's own — table included — because that is what a phone sends.
+
+### The complete bed, one run
+
+| stage | realistic | typed | all |
+|---|---|---|---|
+| OCR characters | **1.0000** | 0.9955 | 0.9973 |
+| OCR words (bag F1) | **1.0000** | 0.9943 | 0.9965 |
+| metadata: material | **14/14** | 26/26 | 40/40 |
+| metadata: privacy flags | **1.000 / 1.000** | 1.000 / 1.000 | 1.000 / 1.000 |
+| metadata: citation | 1.000 | 1.000 | 1.000 |
+| saving: folder naming | 1.000 | 1.000 | 1.000 |
+| saving: file identity | 1.000 | 1.000 | 1.000 |
+| docs: PDF | 1.000 | 1.000 | 1.000 |
+| docs: CSV | 1.000 | 1.000 | 1.000 |
+| docs: viewer + description | 1.000 | 1.000 | 1.000 |
+
+Whole-line coverage 1.000 realistic / 0.973 typed, reading order exact 36/36, worst page
+0.977 (the typed two-column index); every case in both families is at or above 95% on both OCR
+measures, so nothing is left in the twenties. `score.py` exits 0.
+
+**Saving and generation, measured from the files, not the code:** the app's `Archive` wrote a
+real folder of 40 pages — `images/<docId>/pNNNN_<pageId>.jpg`, `archive.jsonl`,
+`archive-data.js`, `viewer.html`, `Doc-dublin-core.csv` and 19 PDFs holding 40 pages. Read back:
+40/40 file names are the expected path, 40/40 files are their recorded byte count, 40/40 JSONL
+rows carry the same text and the same confidence, `needsCitation` is set on exactly the drawings
+and blanks, 40 CSV rows carry the collection title, the docId as coverage, `image/jpeg` as
+format, `Text`/`Still Image` as type and a description exactly where the words are readable,
+every PDF carries its document's page count, each page's size and a title naming the document,
+and the viewer has every page, its text and a search box.
+
+### What the realistic family found
+
+1. **The sparse read was adopted on a plate, and it was junk.** The plate's harsh capture read
+   21 junk tokens (`=`, `_—`, `EEE`) at confidence 70 by default and 16 clean ones at 91
+   sparse. `recognize` only took the sparse read when it found *more* words, so the junk was
+   kept: 0.83 characters. It now also takes a read at least 8 points surer when it keeps most
+   of the page's words, and refuses the mild plate's 81-against-94 read. Plate: 0.83 → 1.000;
+   the typed bed rose to 0.9955/0.9943, and the display title page keeps its 17 of 17 words.
+2. **A shadow across the sheet is not a dim page.** The photograph composited the shadow over
+   the page instead of around it, so every harsh capture was dark ink on a dark sheet
+   (luminance ~100) and read nothing. The shadow now falls only on the table around the
+   sheet, and the page stays paper-bright.
+3. **A printed rule is not a line of words.** The record card's rule under its heading and the
+   form's rule under its title were rendered at text weight and came back as `Crores EEE EERE
+   ee se` and `ee ... ............. --.`. Printed rules are light; the cards' rules now are,
+   and the headings read alone.
+4. **A page crop is not the phone's frame.** The harness sent a crop to the page's bounding
+   box, which removed the table — and `inkCoverage` on a cropped drawing is 7.5%, so a
+   captioned plate's base became `text`. The harness now sends the frame the phone sends
+   (table included), and the classifier sees what it was calibrated on.
+
+### What was measured and dropped
+
+- **Hatching the drawing to make it inkier** (2 px lines every 7 px): `classifyPage` says
+  `graphic` (ink 0.32), but Tesseract returns *no text at all* — the caption included.
+- **Grayscale plus a percentile contrast stretch:** a record card's confidence fell 80 → 72 and
+  the read did not improve, so no auto-enhance.
+- **`user_defined_dpi=300` and `preserve_interword_spaces=1`:** same text, same confidence.
+- **Page segmentation 6 and 4:** 6 is the same text; 4 reads the plate's caption correctly
+  but adds a line of junk from the drawing, so the adoption rule is the fix, not the mode.
+
+### Not tested
+
+A real phone or camera, a collection written through the OS folder picker, `host.html`'s own
+sweep on the edited reader (the harness calls the same `recognize`, not the host pump), and the
+230-photograph bed (the change only moves adoption on a sparse read). No face or caption work
+was re-run — neither module changed.

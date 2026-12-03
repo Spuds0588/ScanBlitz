@@ -4,6 +4,60 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-03 (fifty-fourth round) — the bed the audience actually hands over
+
+The typed bed measures the reader on a flat page; it cannot say whether a volunteer's phone
+photograph of an index card comes back as text. So a second family was rendered beside it
+(`testbed/realistic.py`, 14 pages of 6 documents, `realistic.json`), and **one harness run**
+drove both families through the app's own modules and through a real folder written by
+`Archive`, scoring every stage — and found a defect in the reader, plus four renderer errors.
+
+- **The realistic set:** a title plate, two captioned plates, an index card, an accession
+  record card, a membership form (SSN, DOB, account) and a typed letter carrying a stamp and
+  a signature. Two captures each — mild (2% keystone, 0.1–0.7° tilt, soft shadow, blur 0.32)
+  and harsh (3.5%, 0.4–1.2°, shadow, blur 0.7, noise) — on a table with grain, an uneven
+  light fall-off and the phone's own frame (2400 px, JPEG 84/76), not a page crop.
+- **One run prints every stage per case, per family and overall:** `harness.html` classifies,
+  reads, flags, writes the folder (pages, `archive.jsonl`, `archive-data.js`, `viewer.html`,
+  the Dublin Core CSV, the PDFs), reads every file back and scores OCR characters/words,
+  material, privacy, citation, folder naming, file identity, PDF pages/size/title, CSV fields
+  and type, and the viewer's page/text/search. Over all 40 cases: characters **1.0000
+  realistic / 0.9955 typed / 0.9973 all**, words **1.0000 / 0.9943 / 0.9965**, every other
+  stage **1.000**; 40 pages, 19 PDFs, 40/40 files at their recorded bytes, 40/40 JSONL rows
+  byte-equal; `score.py` exits 0. Rows: `testbed/results-2026-12-03h.json`.
+- **A defect in the app, found by the new family:** the sparse second pass was adopted on a
+  plate's harsh capture. That page reads 21 junk tokens at confidence 70 by default and 16
+  clean ones at 91 sparse, but the adoption rule demanded *more words*, so the junk was kept
+  and the plate came back 0.83 characters. `recognize` now also takes a read that is at least
+  8 points surer when it keeps most of the page's words, and still refuses the mild plate's
+  81-against-94 read. Typed bed **0.9903/0.9929 → 0.9955/0.9943**.
+- **Four renderer errors, fixed in the case data, not in the app:** the shadow was
+  composited across the sheet instead of around it, so every harsh capture was ink on ink
+  (page luminance ~100); a printed rule on the record and membership cards was read as a line
+  of words; the page crop the harness sent made a captioned drawing read `text` (the harness
+  now sends the frame the phone sends); and the caption and card type were too small for a
+  tilted photo.
+- **Measured and rejected:** hatching a plate's drawing (Tesseract returns no text at all, the
+  caption included), grayscale plus percentile contrast (confidence 80 → 72 on a record card),
+  default DPI and preserved interword spaces (no change), and page segmentation modes 6 and 4
+  (same text; 4 adds a line of junk on the plate). A cropped page was also rejected as the
+  thing to measure: it is not what the phone sends.
+
+**Verified.** `ast.parse` on both Python files; `score.py` exit 0 — every stage, every family
+at or above 95%, one two-column page 0.9847 → 0.9828 (one character) while the family mean
+rose; headed browser run on `127.0.0.1`, no console errors (Tesseract's resolution warnings
+only).
+
+**Not tested:** a real phone or camera, a collection written through the OS folder picker,
+`host.html`'s own sweep on the edited reader, and the 230-photograph bed was not re-run (the
+change only moves adoption on a sparse read).
+
+**Gotcha for the next person:** Chrome keeps an ES module for the lifetime of the tab, so an
+edited module silently does not run. `harness.html` imports with `?v=N`; bump it whenever a
+module changes. Twice this round the app looked fixed while the page was still running the
+previous file.
+
+
 ## 2026-12-03 (fifty-third round) — a bigger caption model is a trade, not a free win
 
 Measured a ladder on the dev machine (`testbed/vlm-bench.html`, WASM path, Chrome 158, no WebGPU):

@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ScanBlitz — typed-bed harness</title>
+<title>ScanBlitz — complete-bed harness</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; max-width: 900px; }
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; max-width: 980px; }
   h1 { font-size: 1.4rem; }
   code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
   #log { white-space: pre-wrap; background: #f4f4f0; padding: 12px; border-radius: 6px; }
@@ -13,19 +13,23 @@
 </style>
 </head>
 <body>
-<h1>Typed-bed harness</h1>
+<h1>Complete-bed harness</h1>
 <p>Dev-only. Serves the app modules, runs the real <code>classifyPage</code> / <code>refineMaterial</code> /
-<code>recognize</code> / <code>findPII</code> over <code>testbed/targets.json</code>, and writes
-<code>acc.json</code> for <code>testbed/score.py</code>. Serve the repo root over http and open
-<code>/testbed/harness.html</code>.</p>
-<button id="run">Run the bed (auto)</button>
-<button id="folder">Build a folder</button>
-<button id="books">Re-read 10 book photographs</button>
+<code>recognize</code> / <code>findPII</code> over both beds — the typed bed (<code>targets.json</code>)
+and the realistic captures (<code>realistic.json</code>) — then builds a real folder with the app's own
+<code>Archive</code>, exports its PDFs and Dublin Core CSV, and checks every page's naming, bytes,
+metadata and end documents. "Save results" writes <code>acc.json</code> for <code>testbed/score.py</code>.
+Serve the repo root over http and open <code>/testbed/harness.html</code>.</p>
+<button id="run">Run the complete bed</button>
+<button id="folder">Build a folder and check saving</button>
 <button id="save">Save results</button>
+<button id="books">Re-read 10 book photographs</button>
 <pre id="log">loading modules…</pre>
 <script type="module">
-import * as A from '../assets/archive.js';
-import * as O from '../assets/ocr.js';
+/* Versioned URLs: Chrome keeps a module in memory for the tab, and an edit to an app
+   module would then never reach a run. Bump both numbers whenever a module changes. */
+import * as A from '../assets/archive.js?v=3';
+import * as O from '../assets/ocr.js?v=3';
 
 const logEl = document.getElementById('log');
 const say = (s) => { logEl.textContent += '\n' + s; };
@@ -168,15 +172,71 @@ async function recognizePsm(image, psm) {
   return { text, confidence: data.confidence || 0, lines: text.split('\n').map((s) => s.trim()).filter(Boolean) };
 }
 
-window.ACC = { state: 'idle', rows: [], done: 0, total: 0 };
+/* A tiny CSV reader: the app writes quoted fields, so a split on commas lies. */
+function parseCsv(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\r') continue;
+    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else field += c;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.length && !(r.length === 1 && !r[0]));
+}
+
+window.ACC = { state: 'idle', rows: [], done: 0, total: 0, bed: null, variant: 'auto' };
+
+/* Both beds, one list: the typed bed's page order is its capture order; the
+   realistic bed already names its page order, and carries its own file sizes. */
+async function loadBed() {
+  const typed = await (await fetch('/testbed/targets.json')).json();
+  const real = await (await fetch('/testbed/realistic.json')).json();
+  const pages = [
+    ...typed.pages.map((p) => ({ ...p, family: 'typed' })),
+    ...real.pages.map((p) => ({ ...p, family: 'realistic' })),
+  ];
+  const docs = new Map();
+  for (const p of pages) {
+    if (!docs.has(p.docId)) docs.set(p.docId, []);
+    docs.get(p.docId).push(p);
+  }
+  for (const [, list] of docs) {
+    list.sort((a, b) => a.pageId.localeCompare(b.pageId));
+    if (!list.some((p) => p.seq)) list.forEach((p, i) => { p.seq = i + 1; });
+    for (const p of list) {
+      p.pdfPages = list.length;
+      p.expectedPath = `images/${p.docId}/p${String(p.seq).padStart(4, '0')}_${p.pageId}.jpg`;
+      p.pdfName = `${p.docId}.pdf`;
+    }
+  }
+  pages.sort((a, b) => (a.docId + String(a.seq).padStart(4, '0'))
+    .localeCompare(b.docId + String(b.seq).padStart(4, '0')));
+  return pages;
+}
 
 window.runTargets = async ({ variant = 'auto', only = null } = {}) => {
-  const manifest = await (await fetch('/testbed/targets.json')).json();
-  const pages = only ? manifest.pages.filter((p) => only.includes(p.pageId)) : manifest.pages;
-  ACC.state = 'running'; ACC.rows = []; ACC.done = 0; ACC.total = pages.length; ACC.variant = variant;
+  const all = await loadBed();
+  const pages = only ? all.filter((p) => only.includes(p.pageId)) : all;
+  ACC.state = 'running'; ACC.rows = []; ACC.done = 0; ACC.total = pages.length;
+  ACC.variant = variant;
+  ACC.bed = {
+    pages: pages.map((p) => p.pageId),
+    families: pages.reduce((m, p) => (m[p.family] = (m[p.family] || 0) + 1, m), {}),
+  };
   for (const p of pages) {
     try {
       const blob = await (await fetch('/testbed/' + p.file)).blob();
+      const bmp = await createImageBitmap(blob);
+      const pageSize = [bmp.width, bmp.height];
+      bmp.close && bmp.close();
       const look = await A.classifyPage(blob);
       let res;
       if (variant === 'psm11' || variant === 'psm12') {
@@ -193,7 +253,13 @@ window.runTargets = async ({ variant = 'auto', only = null } = {}) => {
       });
       const lines = lineStats(res.text, p.text);
       ACC.rows.push({
-        pageId: p.pageId, docId: p.docId, kind: p.kind, variant, file: p.file,
+        pageId: p.pageId, docId: p.docId, family: p.family, kind: p.kind, variant,
+        file: p.file, capture: p.capture,
+        seq: p.seq, pageSize,
+        expected: {
+          path: p.expectedPath, pdfName: p.pdfName, pdfPages: p.pdfPages,
+          title: `${p.docId} page ${p.seq}`,
+        },
         charAcc: accuracy(res.text, p.text, flat),
         charAccLoose: accuracy(res.text, p.text, loose),
         bagF1: bagF1(res.text, p.text),
@@ -208,11 +274,11 @@ window.runTargets = async ({ variant = 'auto', only = null } = {}) => {
           edges: look.edges, textCover: res.textCover, textSpan: res.textSpan,
         },
         flags: O.findPII(res.text).map((f) => f.id),
-        truthPii: p.pii,
+        truthPii: p.pii || [],
         text: res.text, truth: p.text,
       });
     } catch (e) {
-      ACC.rows.push({ pageId: p.pageId, variant, error: String(e) });
+      ACC.rows.push({ pageId: p.pageId, family: p.family, variant, error: String(e) });
     }
     ACC.done += 1;
   }
@@ -220,12 +286,12 @@ window.runTargets = async ({ variant = 'auto', only = null } = {}) => {
   return ACC.rows.length;
 };
 
-/* Saving and generation over the rows of the last run. */
+/* The whole folder: the app's own Archive writes it, then every file it wrote is
+   read back and checked against the bed's truth. Saving and end documents live here. */
 window.buildFolder = async () => {
   const log = { info() {}, warn() {}, error() {}, ok() {}, debug() {} };
-  const rows = ACC.rows.filter((r) => !r.error);
-  const manifest = await (await fetch('/testbed/targets.json')).json();
-  const byId = new Map(manifest.pages.map((p) => [p.pageId, p]));
+  const rows = ACC.rows.filter((r) => !r.error && r.seq);
+  if (!rows.length) return { error: 'run the bed first' };
   const root = await navigator.storage.getDirectory();
   const name = 'acc-' + Date.now();
   const dir = await root.getDirectoryHandle(name, { create: true });
@@ -234,19 +300,20 @@ window.buildFolder = async () => {
   a.sessionCode = 'ACCTGT';
   a.collection = {
     ...A.DEFAULT_COLLECTION,
-    title: 'Typed target pages', source: 'ScanBlitz test bed', rights: 'CC0-1.0',
+    title: 'ScanBlitz complete bed', source: 'ScanBlitz test beds', rights: 'CC0-1.0',
     ocrEnabled: true, piiEnabled: true,
   };
-  for (const r of rows) {
-    const page = byId.get(r.pageId);
-    const blob = await (await fetch('/testbed/' + page.file)).blob();
+  const sorted = rows.slice().sort((x, y) => (x.docId + String(x.seq).padStart(4, '0'))
+    .localeCompare(y.docId + String(y.seq).padStart(4, '0')));
+  for (const r of sorted) {
+    const blob = await (await fetch('/testbed/' + r.file)).blob();
     await a.addPage({
-      pageId: r.pageId, docId: r.docId, seq: 1, blob, sha: `sha-${r.pageId}`,
+      pageId: r.pageId, docId: r.docId, seq: r.seq, blob, sha: `sha-${r.pageId}`,
       stationId: 'accuracy-harness', volunteerName: 'Accuracy harness',
       material: r.material,
       inkCoverage: r.look.ink, colourfulness: r.look.colour, spread: r.look.spread,
-      rowGap: r.look.rowGap, meanLum: r.look.lum, sheetInk: r.look.sheetInk, edges: r.look.edges,
-      textCover: r.look.textCover, textSpan: r.look.textSpan,
+      rowGap: r.look.rowGap, meanLum: r.look.lum, sheetInk: r.look.sheetInk,
+      edges: r.look.edges, textCover: r.look.textCover, textSpan: r.look.textSpan,
     });
     await a.updatePage(r.pageId, {
       ocrText: r.text, ocrStatus: 'done', ocrConf: Math.round(r.conf),
@@ -258,63 +325,101 @@ window.buildFolder = async () => {
     });
   }
   await a.writeManifest();
+  await A.exportPdfs(a, log).catch(() => null);
+  await A.exportDublinCoreCsv(a, log).catch(() => null);
 
   const read = async (n) => (await (await dir.getFileHandle(n)).getFile()).text();
-  const jsonl = (await read('archive.jsonl')).trim().split('\n').map(JSON.parse);
+  const jsonl = (await read('archive.jsonl')).trim().split('\n').filter(Boolean).map(JSON.parse);
+  const recs = new Map(jsonl.map((r) => [r.pageId, r]));
   const win = {};
   new Function('window', await read('archive-data.js'))(win);
   const data = win.__SB_ARCHIVE;
   const viewer = await read('viewer.html');
+  const csvRows = parseCsv(await read('Doc-dublin-core.csv'));
+  const head = csvRows.shift() || [];
+  const col = Object.fromEntries(head.map((h, i) => [h, i]));
+  const csv = new Map(csvRows
+    .filter((r) => r[col.identifier])
+    .map((r) => [r[col.identifier], r]));
+  const dataPages = new Map((data.pages || []).map((p) => [p.pageId, p]));
 
-  let bytesOk = 0;
-  for (const rec of jsonl) {
+  const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+  const pdfDir = await dir.getDirectoryHandle('pdf');
+  const pdfs = new Map();
+  for await (const [nm, fh] of pdfDir.entries()) {
+    const bytes = new Uint8Array(await (await fh.getFile()).arrayBuffer());
+    const pdf = await PDFDocument.load(bytes);
+    pdfs.set(nm, {
+      pages: pdf.getPages().map((pg) => [Math.round(pg.getWidth()), Math.round(pg.getHeight())]),
+      title: pdf.getTitle() || '',
+    });
+  }
+
+  let bytesOk = 0, textOk = 0, namingOk = 0;
+  for (const r of rows) {
+    const rec = recs.get(r.pageId);
+    if (!rec) { r.save = { missing: true }; continue; }
     const parts = rec.relativePath.split('/');
     const nm = parts.pop();
     let d = dir;
     for (const seg of parts) d = await d.getDirectoryHandle(seg);
-    const f = await (await d.getFileHandle(nm)).getFile();
-    if (f.size === rec.bytes) bytesOk++;
+    let size = 0;
+    try { size = (await (await d.getFileHandle(nm)).getFile()).size; } catch { size = -1; }
+    const csvRow = csv.get(r.pageId) || [];
+    const desc = csvRow[col.description] || '';
+    const pdf = pdfs.get(r.expected.pdfName) || null;
+    const pdfIdx = r.seq - 1;
+    const pdfSize = pdf && pdf.pages[pdfIdx] ? pdf.pages[pdfIdx] : null;
+    r.save = {
+      naming: rec.relativePath === r.expected.path,
+      bytes: size === rec.bytes,
+      jsonlText: rec.ocrText === r.text,
+      jsonlConf: rec.ocrConf === Math.round(r.conf),
+      needsCitation: !!rec.needsCitation,
+      pii: rec.piiFlags || [],
+      csv: {
+        found: !!csvRow.length,
+        title: csvRow[col.title] || '',
+        coverage: csvRow[col.coverage] || '',
+        type: csvRow[col.type] || '',
+        format: csvRow[col.format] || '',
+        relation: csvRow[col.relation] || '',
+        description: wordsOfText(desc),
+        needsCitation: csvRow[col.needsCitation] || '',
+      },
+      pdf: pdf && {
+        pages: pdf.pages.length,
+        titleOk: pdf.title.includes(r.docId),
+        sizeOk: !!pdfSize && pdfSize[0] === r.pageSize[0] && pdfSize[1] === r.pageSize[1],
+      },
+      viewer: {
+        hasPage: dataPages.has(r.pageId),
+        hasText: (dataPages.get(r.pageId) || {}).ocrText === r.text,
+        search: viewer.includes('id="q"'),
+      },
+      got: { path: rec.relativePath, pdf: r.expected.pdfName },
+    };
+    if (r.save.bytes) bytesOk++;
+    if (r.save.jsonlText && r.save.jsonlConf) textOk++;
+    if (r.save.naming) namingOk++;
   }
-  const textOk = jsonl.filter((rec) => {
-    const row = rows.find((r) => r.pageId === rec.pageId);
-    return row && rec.ocrText === row.text && rec.ocrConf === Math.round(row.conf);
-  }).length;
-
-  const { files, skipped } = await A.exportPdfs(a, log);
-  const pdfDir = await dir.getDirectoryHandle('pdf');
-  const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-  const pdfs = [];
-  for await (const [nm, fh] of pdfDir.entries()) {
-    const bytes = new Uint8Array(await (await fh.getFile()).arrayBuffer());
-    const pdf = await PDFDocument.load(bytes);
-    pdfs.push({ name: nm, pages: pdf.getPageCount(), bytes: bytes.length });
-  }
-  const expectPages = {};
-  for (const r of rows) expectPages[r.docId] = (expectPages[r.docId] || 0) + 1;
-  const pdfWrong = pdfs.filter((p) => p.pages !== expectPages[p.name.replace(/\.pdf$/, '')]);
-  const pdfPageTotal = pdfs.reduce((s, p) => s + p.pages, 0);
-
-  const csvLines = A.buildDublinCoreCsv(a).split('\r\n').filter(Boolean);
-  const searchable = data.pages.filter((p) => (p.ocrConf || 0) >= 55);
-  const hits = (n) => searchable.filter((p) => (p.ocrText || '').toLowerCase().includes(n)).length;
 
   window.FOLDER = {
     folder: name,
-    pages: jsonl.length, bytesOk, textOk, dataPages: data.pages.length,
-    viewerHasSearch: viewer.includes('id="q"'),
-    csvRows: csvLines.length - 1,
-    csvDescribed: csvLines.slice(1).filter((l) => /,"[^"]{20,}"/.test(l)).length,
-    searchablePages: searchable.length,
-    wainwrightHits: hits('wainwright'), junkHits: hits('qxzvbn'),
-    needsCitation: jsonl.filter((r) => r.needsCitation).length,
-    pdfFiles: files, pdfSkipped: skipped, pdfPages: pdfPageTotal, pdfWrong: pdfWrong.length,
-    pdfBytes: pdfs.reduce((s, p) => s + p.bytes, 0),
-    types: jsonl.reduce((m, p) => (m[p.material] = (m[p.material] || 0) + 1, m), {}),
+    pages: rows.length,
+    jsonlRows: jsonl.length,
+    bytesOk, textOk, namingOk,
+    pdfFiles: pdfs.size,
+    pdfPages: [...pdfs.values()].reduce((s, p) => s + p.pages.length, 0),
+    csvRows: csvRows.length,
+    viewerSearch: viewer.includes('id="q"'),
+    dataPages: dataPages.size,
+    types: rows.reduce((m, r) => (m[r.truthMaterial] = (m[r.truthMaterial] || 0) + 1, m), {}),
   };
   return window.FOLDER;
 };
 
-/* The photographed bed, no transcripts: material, words, confidence, and a false-split check. */
+/* The photographed bed, no transcripts: material, words, confidence, false splits. */
 window.runBooks = async (limit = 10) => {
   const man = await (await fetch('/testbed/manifest.json')).json();
   const books = man.documents.filter((d) => d.source === 'books').slice(0, limit);
@@ -341,10 +446,9 @@ window.runBooks = async (limit = 10) => {
 };
 
 window.saveAll = async () => {
-  const res = await fetch('/?path=acc.json', {
-    method: 'POST',
-    body: JSON.stringify({ [ACC.variant || 'auto']: ACC.rows }),
-  });
+  const body = { [ACC.variant || 'auto']: ACC.rows };
+  if (ACC.bed) body.bed = ACC.bed;
+  const res = await fetch('/?path=acc.json', { method: 'POST', body: JSON.stringify(body) });
   return res.status;
 };
 
@@ -358,22 +462,24 @@ window.psmRead = async (id, psm) => {
 };
 
 window.SBACC = { A, O, ready: true };
-say('modules loaded. Run the bed, then "Save results" for score.py.');
+say('modules loaded. Run the bed, then "Build a folder" and "Save results" for score.py.');
 
 document.getElementById('run').onclick = async () => {
   await window.runTargets({ variant: 'auto' });
-  say(`bed done: ${ACC.rows.length} pages, ${ACC.rows.filter((r) => r.split).length} split`);
+  const fam = ACC.rows.reduce((m, r) => (m[r.family] = (m[r.family] || 0) + 1, m), {});
+  say(`bed done: ${ACC.rows.length} pages (${Object.entries(fam).map(([k, v]) => `${k} ${v}`).join(', ')}), `
+    + `${ACC.rows.filter((r) => r.split).length} split`);
 };
 document.getElementById('folder').onclick = async () => {
   const f = await window.buildFolder();
   say('folder: ' + JSON.stringify(f));
 };
+document.getElementById('save').onclick = async () => {
+  say('saved: ' + await window.saveAll());
+};
 document.getElementById('books').onclick = async () => {
   const rows = await window.runBooks(10);
   say('books: ' + rows.map((r) => `${r.id.slice(0, 18)} ${r.material} w${r.words} c${r.conf} split:${r.split}`).join('\n'));
-};
-document.getElementById('save').onclick = async () => {
-  say('saved: ' + await window.saveAll());
 };
 </script>
 </body>

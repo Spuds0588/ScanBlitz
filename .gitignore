@@ -1,3 +1,5 @@
 # Test bed images are fetched/rendered, not committed (fetch.py and targets.py rebuild them).
 testbed/images/
 testbed/targets/
+testbed/realistic/
+__pycache__/
