@@ -253,10 +253,16 @@ Owner: *“we aren't closing the worker processes when jobs finish… add aggres
       session that is over (`releaseCaptionModel`)
 - [x] Leftover from an earlier round removed: `python3 /tmp/sb-nostore-server.py` (port 8126) had run
       for 3 h 20 m after its round; §8 now lists it in the finish-a-session block
-- [ ] Headed run: watch the reader and the model actually disappear in the browser's task manager a
-      minute after a batch (the harness stubs both workers; no headed run this round)
+- [x] Production run on `spuds0588.github.io/ScanBlitz/` (2026-12-03, `c8c739c`): the real engine
+      spun one worker, read at confidence 95, and was killed at exactly 45,000 ms; after that unload a
+      second page made one new worker and was killed 1 s after a `pagehide`; `loadModel()` spun the
+      model worker and `dispose()` terminated it with the load rejected “the local model was unloaded”
+- [x] Correction from that run: a dedicated worker lives **inside the page's renderer**, so `ps`
+      counts the same processes before and after a terminate — the heap and threads go, not a PID
 - [ ] Real phone: scan two pages, wait past the idle unload, and confirm the next page still reads
-      (the re-init path is only exercised against the stub)
+      (the re-init path is proven in production, but only with a synthetic canvas)
+- [ ] A real model load end to end in production: download the 265 MB once, then confirm a caption
+      still comes back after an idle unload (the run killed the load on purpose to avoid the download)
 
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button

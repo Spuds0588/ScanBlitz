@@ -257,10 +257,16 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
 - **A worker must not outlive its work.** `assets/ocr.js` unloads the Tesseract worker 45 s after
   the last page and `assets/vlm.js` unloads the model 60 s after the last caption; both also die on
   `pagehide`/`freeze`, and the Host hands the model back when the picture pile is described. None
-  of them may be kept “warm” between jobs: each is a real renderer process (100 MB+ of WASM heap,
-  ~300 MB of weights) and one left per tab is exactly how this box gets slow. Re-loading is cached,
-  so the price is a second, never a download. Never drop the in-flight guard in `ocr.js`: a
-  terminate under a running page fails a page somebody just scanned.
+  of them may be kept “warm” between jobs: each holds 100 MB+ of WASM heap or ~300 MB of
+  weights, and a tab left open after a party is how this box gets slow. Re-loading is cached, so
+  the price is a second, never a download. Never drop the in-flight guard in `ocr.js`: a terminate
+  under a running page fails a page somebody just scanned.
+- **A dedicated worker is not a separate process.** Measured 2026-12-03 in production: the OCR
+  terminate fires 45 s after the read and on `pagehide`, but `ps` counts the same renderer
+  processes before and after, because Chromium hosts a dedicated worker inside the page's own
+  renderer (Tesseract.js and the model are dedicated workers, never shared or service workers).
+  So talk about the heap and the threads a terminated worker gives back, not about a PID that
+  vanishes — and do not claim a memory drop you have not measured.
 
 ### Before you finish a work session
 ```bash

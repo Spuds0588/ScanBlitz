@@ -34,12 +34,30 @@ called**, and `assets/vlm.js` had no teardown at all.
   preview round had been listening on `127.0.0.1:8126` for 3 h 20 m after its round ended. Killed,
   and §8 now says to take it down when a session ends.
 
-**Verification, honest about the edges.** Headless Node harness with a stubbed Tesseract, a stubbed
-module worker and fake timers: 20 checks pass — idle unload then re-init, `dispose()` waiting for a
-running page, `pagehide` taking both workers, the model reloading before the next caption, and a
-waiting page being rejected. **Not run:** a headed browser or a real phone, so nobody has yet watched
-the worker actually disappear in a task manager, and the re-init path has only been exercised against
-the stub. `vlm-worker.js` was not changed: it is terminated, not asked to shut down politely.
+**Verified in production (2026-12-03), on `https://spuds0588.github.io/ScanBlitz/` after Pages
+built `c8c739c`.** A `Worker` wrapper counted every construction and `terminate()`:
+- Tesseract, real engine: 1 worker made, “DEED OF SALE 1947” read at confidence 95 in 397 ms,
+  killed at **exactly 45,000 ms** after the read, with 0 kills before that.
+- Then a second page, after the unload: 1 new worker, “COUNTY OF TRAVIS” at 95, 0 kills while
+  it read, and one terminate **1 s after a `pagehide`** — so a closed tab does not wait out the
+  idle timer.
+- The model: `loadModel()` on `vlm.js` spun a real worker, `dispose()` terminated it, and the
+  pending load rejected with *the local model was unloaded*. (The 265 MB weights were never
+  downloaded; the worker was killed a moment into the load, on purpose.)
+- Then a correction the run forced: **`ps` showed the same renderer processes before and after a
+  terminate**, because Chromium runs a dedicated worker inside the page's own renderer. So what a
+  terminate gives back is its WASM heap and threads, not an OS process that exits. §8 and the
+  TODO line now say that instead of “one abandoned renderer process per tab”.
+- Also forced by the run: the test attached its `loadModel()` handler late, so the rejection
+  showed once as an unhandled console error. That is the harness's shape, not the app's —
+  `ensureCaptionModel()` and both lending pages attach their `.catch` before awaiting.
+
+**Also run:** a headless Node harness with a stubbed Tesseract, a stubbed module worker and fake
+timers (20 checks: idle unload then re-init, `dispose()` waiting for a running page, `pagehide`
+taking both workers, the model reloading before its next caption, a waiting page rejected).
+**Not run:** a real phone, and a real model load end to end — the weights path was killed on
+purpose, so nobody has yet seen a caption come back after an unload. `vlm-worker.js` was not
+changed: it is terminated, not asked to shut down politely.
 
 ## 2026-12-02 (forty-fifth round) — the real books, the test bed, and what a page is worth
 
