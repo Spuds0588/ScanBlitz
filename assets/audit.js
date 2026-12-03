@@ -15,7 +15,12 @@
    text, and the record keeps who said so (`auditBy`); the detector never decides it.
 */
 
-import { readableWords } from './archive.js';
+import { readableWords, LOW_CONF, wordsOf, auditReason, needsAudit } from './archive.js';
+
+/* The rule lives in `archive.js` because `worklog.json` counts what is owed from the
+   folder and the review queue here must give the same answer. Re-exported so this stays
+   the module a host imports for the audit vocabulary. */
+export { LOW_CONF, wordsOf, auditReason, needsAudit };
 
 /** The words a person sees for a material id. */
 export function materialLabel(id) {
@@ -60,40 +65,6 @@ export const REASONS = {
   repeat: 'It may repeat another page',
   weak: 'The text was read badly, so the words are not trustworthy',
 };
-
-/* OCR confidence below this on a page with real words is a read a person should check. */
-export const LOW_CONF = 55;
-const WEAK_MIN_WORDS = 5;
-
-/** Recognised words on the page, as the rest of the app counts them. */
-export function wordsOf(p) {
-  return ((p && p.ocrText) || '').split(/\s+/).filter(Boolean).length;
-}
-
-/** `''` when the page needs nobody; otherwise one of `REASONS`. */
-export function auditReason(p) {
-  if (!p || p.repeatOf) return '';
-  if ((p.piiFlags || []).length && !p.reviewCleared) return 'flags';
-  if (p.material === 'mixed') return 'mixed';
-  if (p.needsCitation) return 'citation';
-  if (p.repeatCandidateOf) return 'repeat';
-  if (p.ocrStatus === 'done' && (p.ocrConf || 0) < LOW_CONF && wordsOf(p) >= WEAK_MIN_WORDS) return 'weak';
-  return '';
-}
-
-/**
- * Still waiting for a person.
- *
- * A classification answer (`auditAt`) settles a mixed sheet, a weak read or a citation.
- * A flagged page is not settled by saying what it is: the flags need their own "I looked"
- * (`reviewCleared`), because that is the privacy decision and nothing else stands in for it.
- */
-export function needsAudit(p) {
-  const reason = auditReason(p);
-  if (!reason) return false;
-  if (p.auditAt && reason !== 'flags') return false;
-  return true;
-}
 
 export function auditQueue(pages) {
   return (pages || []).filter(needsAudit);

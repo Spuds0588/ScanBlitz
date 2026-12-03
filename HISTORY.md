@@ -5,6 +5,30 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (fiftieth round) — the worklog counted pages nobody owed
+
+The owner asked to drive a real folder through the app again and double-check documents,
+metadata and searchable content.
+- **The folder through the app** (36 files, `host.html` + `bulk.html` over PeerJS, OPFS
+  folder `e2e-books-2026-12-03`): 36 pages, OCR 36/36 with 0 errors; bytes, `archive.jsonl`,
+  `archive-data.js` (identical on all 15 compared fields), the viewer (36 documents / 36 pages,
+  a readable word finds 1 page, junk finds 0), the Dublin Core CSV (36 rows, 2 descriptions)
+  and 36 PDFs (36 pages, 0 skipped, 18.8 MB) all match the records; the 17 trimmed pages
+  keep their `_orig` frames at the recorded bytes.
+- **The defect: `worklog.json` said 36 waiting for a person while the review queue held 26.**
+  The worklog carried its own rule in `archive.js` (`no auditAt → person`) beside `audit.js`'s
+  shared one, so every unanswered page looked owed. `auditReason` / `needsAudit` moved into
+  `archive.js` (the lower layer) and `audit.js` imports and re-exports them; the worklog is now
+  34 = queue 34, and its waiting list says what each page needs (`['person','weak']`).
+- **Honest limits.** One browser profile, no camera, no second laptop; 34 of 36 pages read
+  under confidence 55, so the folder's own search covers 2 pages of 10,325 words.
+
+**Verified.** `node --check` on `archive.js`/`audit.js`/`host.js`; the 36-page run above in
+one headed Chromium profile against the no-store server on 127.0.0.1:8143. The raw numbers are
+`testbed/results-2026-12-03d.json`.
+
+---
+
 ## 2026-12-03 (forty-ninth round) — a correction now re-arms its reading, and straightening was measured
 
 The owner asked to refine OCR accuracy and to keep the metadata tied to the text.

@@ -206,6 +206,50 @@ export function readableWords(p) {
   return readableText(p).split(/\s+/).filter(Boolean).length;
 }
 
+/* ------------------------------------------------------------------ *
+ * what still needs a person — the worklog and the review queue agree
+ *
+ * The rule lives here, below both users: `worklog.json` counts what is owed from the
+ * folder, and `auditQueue` decides what the review dialog shows. It used to be defined
+ * only in `audit.js`, so the worklog wrote a second, looser rule ("no `auditAt` → a
+ * person is waiting") and reported 36 pages waiting for review on a set where the queue
+ * held 26. One definition, imported by `audit.js` and re-exported for its callers.
+ * ------------------------------------------------------------------ */
+
+/** OCR confidence below this on a page with real words is a read a person should check. */
+export const LOW_CONF = 55;
+const WEAK_MIN_WORDS = 5;
+
+/** Recognised words on the page, as the rest of the app counts them. */
+export function wordsOf(p) {
+  return ((p && p.ocrText) || '').split(/\s+/).filter(Boolean).length;
+}
+
+/** `''` when the page needs nobody; otherwise one of the audit reasons. */
+export function auditReason(p) {
+  if (!p || p.repeatOf) return '';
+  if ((p.piiFlags || []).length && !p.reviewCleared) return 'flags';
+  if (p.material === 'mixed') return 'mixed';
+  if (p.needsCitation) return 'citation';
+  if (p.repeatCandidateOf) return 'repeat';
+  if (p.ocrStatus === 'done' && (p.ocrConf || 0) < LOW_CONF && wordsOf(p) >= WEAK_MIN_WORDS) return 'weak';
+  return '';
+}
+
+/**
+ * Still waiting for a person.
+ *
+ * A classification answer (`auditAt`) settles a mixed sheet, a weak read or a citation.
+ * A flagged page is not settled by saying what it is: the flags need their own "I looked"
+ * (`reviewCleared`), because that is the privacy decision and nothing else stands in for it.
+ */
+export function needsAudit(p) {
+  const reason = auditReason(p);
+  if (!reason) return false;
+  if (p.auditAt && reason !== 'flags') return false;
+  return true;
+}
+
 /**
  * The patch a corrected page needs so its metadata follows the page.
  *
@@ -1072,7 +1116,10 @@ export class Archive {
       const needs = [];
       if (p.ocrStatus === 'error') { needs.push('ocr-failed'); failed += 1; }
       else if (p.ocrStatus === 'pending') { needs.push('ocr'); ocr += 1; }
-      if (!p.auditAt) { needs.push('person'); review += 1; }
+      /* The same rule the review queue uses: a page with nothing wrong with it is not
+         waiting for a person just because nobody has answered for it. */
+      const reason = auditReason(p);
+      if (needsAudit(p)) { needs.push('person', reason); review += 1; }
       if (needs.length && waiting.length < 400) {
         waiting.push({ pageId: p.pageId, docId: p.docId, seq: p.seq, file: p.relativePath, needs });
       }

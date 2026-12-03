@@ -1,0 +1,48 @@
+{
+  "run": "2026-12-03d",
+  "what": "the round-49 book set driven through host.html + bulk.html over PeerJS (one browser profile, OPFS folder)",
+  "session": {
+    "code": "ZNDPAW",
+    "folder": "e2e-books-2026-12-03",
+    "transport": "PeerJS data channel over the local WSS",
+    "browser": "Chromium (Freebuff desktop preview, persist profile)",
+    "server": "python http.server on 127.0.0.1:8143, cache-control: no-store"
+  },
+  "sent": 36,
+  "pages": 36,
+  "ocr": { "done": 36, "error": 0, "pendingAtEnd": 0 },
+  "words": { "total": 10325, "median": 207, "min": 5, "max": 1014, "tokens3Plus": 3435 },
+  "confidence": { "min": 23, "median": 31, "max": 84, "below55": 34, "readable": 2 },
+  "material": { "text": 28, "graphic": 8, "source": "auto", "trimmed": 17 },
+  "audit": {
+    "queue": 34,
+    "settled": 2,
+    "worklog": { "waitingForReview": 34, "waitingForParsing": 0, "matchesQueue": true, "needs": ["person", "weak"] }
+  },
+  "disk": {
+    "bytesMatch": 36,
+    "jsonlRows": 36,
+    "jsonlMatchesIndex": 36,
+    "archiveDataIdenticalToJsonl": true,
+    "cropped": 17,
+    "originals": 17,
+    "originalBytesMatch": 17,
+    "imageFiles": 53
+  },
+  "viewer": {
+    "documents": 36,
+    "pages": 36,
+    "figures": 36,
+    "firstPaintLoaded": 15,
+    "searchReadableWord": { "needle": "Hindustan", "pages": 1 },
+    "searchJunk": { "needle": "BVSDRAGHI", "pages": 0 }
+  },
+  "csv": { "rows": 36, "columns": 15, "descriptions": 2, "relations": 36, "cited": 0 },
+  "pdf": { "files": 36, "pages": 36, "skipped": 0, "mb": 18.8 },
+  "defect": {
+    "worklogReview": "counted every page with no auditAt as waiting for a person (36) against a review queue of 26",
+    "fix": "auditReason/needsAudit moved into archive.js; audit.js imports and re-exports",
+    "after": "34 = 34"
+  },
+  "notTested": ["a second laptop over a real Wi-Fi link", "camera capture", "real phone hardware"]
+}

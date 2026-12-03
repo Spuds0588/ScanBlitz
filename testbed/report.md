@@ -690,3 +690,38 @@ had been read, puts it back in the queue and clears the old text, confidence, PI
 candidate; the next pass writes the text for *this* image. A person's own `material` answer
 (`materialSource: 'manual'`) is kept, and a repeat page (`repeatOf`) stays set aside. Metrics are
 `correctionPatch()` in `assets/archive.js`; its checks (15) are a browser harness, not a repo file.
+
+## The folder through the app, second pass (2026-12-03)
+
+The whole round-49 book set was sent through the real pages again — `host.html` with an OPFS
+folder picked through a stubbed `showDirectoryPicker`, `bulk.html` joining the live code over
+PeerJS, thirty-six files dropped on the file input. One browser profile, so host and bulk tab
+shared the machine; there was no second laptop.
+
+Everything the folder is for was written and checked against the records: 36 pages, 36 of 36
+files on disk the recorded size, 36 `archive.jsonl` rows that all match the index, and
+`archive-data.js` identical to the JSONL on the fifteen fields compared (text, confidence,
+material, seq, docId, crop, sha, flags, caption). The 17 trimmed pages each keep their `_orig`
+frame at the recorded bytes; the folder's 53 image files are 36 pages and 17 originals.
+
+Text: 10,325 words across the set (median 207 per page, 5–1,014), 3,435 words of three letters
+or more for the folder's search. Confidence: median 31, range 23–84; 2 pages read at 55 or more,
+34 below it — small book photographs, the same floor the bed measured.
+
+Metadata: 28 text / 8 graphic from the pixel pass (`materialSource: 'auto'`), 34 pages in the
+review queue and none flagged, no people (`persons.json` empty — this set has no portraits). The
+generated viewer shows 36 documents / 36 pages and searches: a word from a readable page finds
+1 page, junk finds 0. Dublin Core CSV: 36 rows, 15 columns, 2 descriptions (the readable
+pages), every `relation` pointing at its stored image, no page cited. PDFs: 36 files, 36 pages,
+0 skipped, 18.8 MB, each titled with the collection and doc.
+
+**The defect this pass found.** `worklog.json` said 36 pages were waiting for a person while the
+review queue held 26. The worklog had its own rule (`no auditAt → a person is waiting`), written
+in `archive.js`, against `audit.js`'s shared one; every page nobody had answered for looked
+owed. The rule now lives once, in `archive.js` (the lower layer), and `audit.js` imports and
+re-exports it for the host; after the fix the worklog's `waitingForReview` is 34 and the queue
+is 34, and its waiting list says what each page needs (`['person','weak']`).
+
+**Not tested, again.** A second laptop over a real Wi-Fi link, camera capture, real phone
+hardware. The 34 low-confidence reads are stored as read; the folder's own search and the CSV
+description deliberately keep only reads at 55 or more (2 of 36 pages here).

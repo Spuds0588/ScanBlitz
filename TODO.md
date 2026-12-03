@@ -215,6 +215,7 @@ not, and the "To review" counter had no way to be cleared.
 - [x] Host review dialog: read the page, set text / picture / blank, clear a flagged page
 - [x] Worker laptop "Check pages" mode: the same decisions taken on a spare laptop
 - [x] Manual verdicts survive a later OCR pass (`materialSource: 'manual'`)
+- [x] **The worklog and the review queue agree** — the worklog counted every page with no `auditAt` as waiting for a person (36 on the 2026-12-03 folder) against a queue of 26. `auditReason`/`needsAudit` now live once in `assets/archive.js` and `audit.js` re-exports them; after the fix 34 = 34, needs `['person','weak']` only where true
 - [x] `refineMaterial`: words×confidence decides text vs graphic; ink/colour only win on a saturated sheet under 200 words (8 of 10 photographed pages corrected on a seeded mix; controls hold)
 - [x] A page refined to `text` leaves the caption queue
 - [x] Caption prompt A/B measured on six pages; the stricter wording was reverted (no gain, new inventions)
