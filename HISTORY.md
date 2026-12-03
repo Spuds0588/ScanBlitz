@@ -5,6 +5,36 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (forty-seventh round) — when the link leaves before the work does
+
+The owner asked the question the forty-sixth round had not answered: *“when the tab running the AI
+workload unexpectedly leaves or disconnects, what tells it to stop and terminate?”*
+
+- **A closed tab needs no telling.** The browser owns the renderer, so closing, crashing or
+  discarding the tab takes its dedicated workers with it; `pagehide`/`freeze` cover the cases
+  the browser lets a page know about. No code runs after a crash, and nothing in the app can help.
+- **A lost link needed telling, and there was nothing.** `worker.js`'s `conn.on('close')` only
+  stopped the wake lock and showed “Host left”; `lend.js`'s `stop()` closed the link and left the
+  reader and the model loaded. So a description kept generating for up to three minutes after
+  its answer had nowhere to go, and a page read finished into a dead channel. Now both pages
+  force-terminate the reader and dispose the model on disconnect, and drop half-received
+  buffers; `ocr.dispose({force:true})` is the new case where a page may be killed under a
+  running read (the plain `dispose()` still waits for it, so a bfcache close never fails a page).
+- **A silent death had no signal at all.** A host tab that crashes or loses Wi-Fi may never
+  send a close. The host now pings every model-running station from its 5 s elapsed tick,
+  and a caption stops after 20 s of silence — the one job long enough (20–33 s a page) to
+  outlive its link. A page read is seconds, so it needs no watchdog; the model is loaded again
+  from cache by the next job.
+- **What still is not covered, said plainly:** a phone's own close is unchanged, and a host
+  whose tab is frozen by Energy Saver stops pinging, so lending laptops stop work until it
+  resumes (they re-join with the code). A `<video>`-style “tab is gone” signal does not exist.
+
+**Verified.** `node --check` on all five modules; the Node harness grows to 21 checks (new: force
+terminates mid-page, the page rejects with “worker was terminated”, and no idle timer is left
+behind). **Not verified:** `worker.js`/`lend.js` themselves need a live peer link — they were
+checked in production only for wiring (`window.__SB.stopWork`/`stop` exist and run without
+throwing), not with a real Host disconnecting.
+
 ## 2026-12-03 (forty-sixth round) — workers that outlived their work
 
 Owner: *“we aren't closing the worker processes when jobs finish… add aggressive worker handling.”*

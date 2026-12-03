@@ -48,7 +48,30 @@ const W = {
   /* off | loading | ready | failed — the picture model, announced to the Host as `capable`. */
   caption: 'off',
   captions: 0,
+  /* The last frame of any kind from the Host. The Host pings every 5 s, so 20 s of silence is
+     a Host that is not there, whether or not the link ever says so. */
+  lastHeard: Date.now(),
 };
+
+/**
+ * The Host is gone, so the work is for nobody: stop it instead of letting a page read or a
+ * three-minute description finish and throw its answer away.
+ *
+ * A closed tab needs none of this — the browser takes the worker with the page. This is the case
+ * the browser does not tell anybody about: a link that dropped, a Host tab that crashed, a
+ * laptop that lost Wi-Fi. The engines come back from cache on the next join.
+ */
+function stopWork(note) {
+  ocr.dispose({ force: true }).catch(() => {});
+  if (vlmMod) vlmMod.dispose();
+  W.engine = 'not loaded';
+  W.caption = 'off';
+  captionLoad = null;
+  /* Half-received pages are for nobody too: drop the buffers instead of holding them. */
+  W.sink.pending.clear();
+  wake.stop();
+  setConn('err', note || 'Host left');
+}
 
 applyStoredTheme();
 initThemeButton($('#theme-btn'));
@@ -95,6 +118,7 @@ $('#join-form').addEventListener('submit', async (e) => {
 });
 
 $('#leave-btn').addEventListener('click', () => {
+  stopWork('Left the session');
   try { if (W.conn) W.conn.close(); } catch { /* already closed */ }
   try { if (W.peer) W.peer.destroy(); } catch { /* already gone */ }
   W.conn = null;
@@ -123,6 +147,7 @@ async function join(code) {
   W.conn = conn;
 
   conn.on('open', () => {
+    W.lastHeard = Date.now();
     log.ok('connected to host', code);
     conn.send({ t: 'hello', role: 'worker', mode: 'ocr' });
     $('#join-form').hidden = true;
@@ -136,13 +161,14 @@ async function join(code) {
   });
 
   conn.on('data', (data) => {
+    W.lastHeard = Date.now();
     W.sink.push(data, (meta, buffer) => {
       if (meta.kind === 'ocr') runJob(meta, buffer).catch((e) => log.error('job crash', e));
       else if (meta.kind === 'caption') runCaption(meta, buffer).catch((e) => log.error('caption crash', e));
     });
     if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') onControl(data);
   });
-  conn.on('close', () => { wake.stop(); setConn('err', 'Host left'); });
+  conn.on('close', () => { W.conn = null; stopWork('Host left'); });
   conn.on('error', (e) => log.error('channel error', e && e.message ? e.message : e));
 
   peer.on('error', (e) => {
@@ -253,7 +279,16 @@ async function runCaption(meta, buffer) {
     if (W.caption !== 'ready') await startCaptions();
     if (W.caption !== 'ready') throw new Error('picture model unavailable');
     const blob = new Blob([buffer], { type: 'image/jpeg' });
-    const text = await vlmMod.captionBlob(blob);
+    /* A description is the one job long enough (20–33 s a page) to outlive the link that asked
+       for it. A dead link is not always announced, so this watches the Host's own 5 s ping:
+       20 s of silence means nobody is waiting, and the model is stopped mid-generation. */
+    const quiet = setInterval(() => {
+      if (Date.now() - W.lastHeard < 20000) return;
+      clearInterval(quiet);
+      log.warn('the host went quiet; stopping this description');
+      if (vlmMod) vlmMod.dispose();
+    }, 5000);
+    const text = await vlmMod.captionBlob(blob).finally(() => clearInterval(quiet));
     const ms = Math.round(performance.now() - t0);
     W.captions += 1;
     W.ms += ms;
@@ -288,4 +323,4 @@ function paintStats() {
 }
 
 paintStats();
-window.__SB = { W, log };
+window.__SB = { W, log, stopWork };

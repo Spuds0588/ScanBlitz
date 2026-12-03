@@ -264,6 +264,25 @@ Owner: *“we aren't closing the worker processes when jobs finish… add aggres
 - [ ] A real model load end to end in production: download the 265 MB once, then confirm a caption
       still comes back after an idle unload (the run killed the load on purpose to avoid the download)
 
+## When the link leaves before the work does  (2026-12-03)
+Owner’s question: *“when the tab running the AI workload unexpectedly leaves or disconnects, what
+tells it to stop and terminate?”*
+
+- [x] `worker.js` / `lend.js`: a closed link now force-terminates the reader, disposes the model
+      and drops half-received buffers, instead of finishing a page or a description for nobody
+- [x] `assets/ocr.js`: `dispose({force:true})` kills a read in flight (the page rejects); the plain
+      `dispose()` still waits for it, so a bfcache close never fails a page somebody scanned
+- [x] The Host pings every model-running station every 5 s; a description stops after 20 s of
+      silence, for a host tab that crashed or lost Wi-Fi without closing the link
+- [x] Documented the three cases in `AGENTS.md` §8, including the one nothing can help: a
+      closed or crashed tab is the browser’s to clean up
+- [ ] A real Host disconnect with a real lending laptop: check the model generation actually
+      stops mid-description (only wiring was checked in production)
+- [ ] A caption longer than 20 s while the host is *alive* must not be cancelled by the silence
+      watchdog — needs a real 265 MB model and a real page to prove the ping outpaces it
+- [ ] Energy Saver freezing the host tab stops its pings: decide whether lending laptops should
+      wait, or whether the host must hold a wake lock *and* say it is alive another way
+
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button
 - [x] Rankings pinned to the top right; the four counts as individual cards

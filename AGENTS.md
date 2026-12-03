@@ -261,6 +261,16 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
   weights, and a tab left open after a party is how this box gets slow. Re-loading is cached, so
   the price is a second, never a download. Never drop the in-flight guard in `ocr.js`: a terminate
   under a running page fails a page somebody just scanned.
+- **A lost link must stop the work, and a close is not the only way to lose it.** Three
+  different events, three different answers: (1) the tab closes, crashes or is discarded — the
+  browser takes its dedicated workers with it, and `pagehide`/`freeze` handle the tidy cases;
+  (2) the link drops or the Host tab dies — `conn.on('close')` calls `stopWork()` on
+  `worker.js` and `stop()` on `lend.js`, which force-terminate the reader and dispose the
+  model, because that page is now for nobody; (3) the link dies *silently* — the Host pings
+  every lending station every 5 s from its elapsed tick, and a description stops after 20 s
+  of silence (a page read never needs this: it is seconds, not minutes). Phones get no ping
+  from the Host here; `scan.js` has its own heartbeat. A lending page re-loads both engines
+  from cache on the next join, so stopping costs a second and never a download.
 - **A dedicated worker is not a separate process.** Measured 2026-12-03 in production: the OCR
   terminate fires 45 s after the read and on `pagehide`, but `ps` counts the same renderer
   processes before and after, because Chromium hosts a dedicated worker inside the page's own

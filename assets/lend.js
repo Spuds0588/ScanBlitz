@@ -56,6 +56,9 @@ const L = {
   caption: 'off',
   captions: 0,
   engine: 'not loaded',
+  /* The last frame from the Host. The Host pings every 5 s, so 20 s of silence is a Host that
+     is not there, whether or not the link ever says so. */
+  lastHeard: Date.now(),
   sink: new BufferSink(sinkLog),
 };
 
@@ -139,6 +142,7 @@ async function start(code) {
     });
 
     conn.on('data', (data) => {
+      L.lastHeard = Date.now();
       L.sink.push(data, (meta, buffer) => {
         if (meta.kind === 'ocr') runJob(meta, buffer).catch((e) => log.error('job crash', e && e.message));
         else if (meta.kind === 'caption') runCaption(meta, buffer).catch((e) => log.error('caption crash', e && e.message));
@@ -159,6 +163,7 @@ async function start(code) {
     if (L.caption === 'ready') announceCaption('ready');
 
     L.state = 'lending';
+    L.lastHeard = Date.now();
     $('#consent-card').hidden = true;
     $('#pitch').hidden = true;
     $('#live-card').hidden = false;
@@ -237,6 +242,17 @@ async function runJob(meta, buffer) {
 }
 
 function stop(note) {
+  /* A stopped lend is not a paused one: the link is gone, so the work is for nobody. Kill a page
+     in the reader and a description that is mid-generation instead of letting it finish, and give
+     the engines' memory back; lending again reloads both from the browser's cache. A closed tab
+     needs none of this — the browser takes the workers with the page. */
+  ocr.dispose({ force: true }).catch(() => {});
+  if (vlmMod) vlmMod.dispose();
+  L.engine = 'not loaded';
+  L.caption = 'off';
+  captionLoad = null;
+  /* Half-received pages are for nobody too: drop the buffers instead of holding them. */
+  L.sink.pending.clear();
   try { if (L.conn) L.conn.close(); } catch { /* already closed */ }
   try { if (L.peer) L.peer.destroy(); } catch { /* already gone */ }
   L.conn = null;
@@ -312,7 +328,16 @@ async function runCaption(meta, buffer) {
     if (L.caption !== 'ready') await startPictures();
     if (L.caption !== 'ready') throw new Error('picture model unavailable');
     const blob = new Blob([buffer], { type: 'image/jpeg' });
-    const text = await vlmMod.captionBlob(blob);
+    /* A description is the one job long enough (20–33 s a page) to outlive the link that asked
+       for it, and a dead link is not always announced. The Host pings every 5 s; 20 s of silence
+       means nobody is waiting, so the model is stopped mid-generation. */
+    const quiet = setInterval(() => {
+      if (Date.now() - L.lastHeard < 20000) return;
+      clearInterval(quiet);
+      log.warn('the host went quiet; stopping this description');
+      if (vlmMod) vlmMod.dispose();
+    }, 5000);
+    const text = await vlmMod.captionBlob(blob).finally(() => clearInterval(quiet));
     L.captions += 1;
     L.ms += Math.round(performance.now() - t0);
     paintStats();

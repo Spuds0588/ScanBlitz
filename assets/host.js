@@ -955,6 +955,15 @@ function startElapsed() {
     const s = Math.floor((Date.now() - startedAt) / 1000);
     const m = Math.floor(s / 60);
     $('#elapsed-pill').textContent = `${m}:${String(s % 60).padStart(2, '0')}`;
+    /* A lending computer must be able to tell a Host that is alive from one that vanished
+       without closing the link, and only this tab can prove it is still here: ping every station
+       that runs models. `lend.js` and `worker.js` stop a long description after 20 s of silence.
+       Phones have their own heartbeat, and a setup laptop sends them nothing to run. */
+    for (const st of stationsByPeer.values()) {
+      if (st.role !== 'worker' || st.mode === 'review') continue;
+      if (!st.conn || !st.conn.open) continue;
+      try { st.conn.send({ t: 'ping', at: Date.now() }); } catch { /* close will follow */ }
+    }
   };
   tick();
   elapsedTimer = setInterval(tick, 5000);

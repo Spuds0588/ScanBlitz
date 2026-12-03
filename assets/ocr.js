@@ -132,11 +132,13 @@ export function lineShape(lines = []) {
   };
 }
 
-export async function dispose() {
+export async function dispose({ force = false } = {}) {
   clearIdle();
   /* Never terminate under a page the host is waiting on: that would fail a page somebody scanned,
-     not free an idle process. The last recognize calls dispose again once it is done. */
-  if (inFlight > 0) {
+     not free an idle process. The last recognize calls dispose again once it is done.
+     `force` is the lost-link case: the host is gone, nobody is waiting, and finishing the page
+     only burns the processor. The page in flight then rejects, which is the honest answer. */
+  if (inFlight > 0 && !force) {
     disposeWhenIdle = true;
     return;
   }
