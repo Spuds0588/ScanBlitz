@@ -10,6 +10,14 @@ volunteers shoot sit on tables under bad light, at an angle, sometimes held in a
 root, open `/testbed/harness.html`, "Run the bed", "Save results", then `python3
 testbed/score.py` on the saved file); it is dev-only and imports nothing from a build.
 
+`vlm-bench.html` runs the same rendered pages through `vlm-bench-worker.js` to compare
+vision checkpoints with the shipped caption prompt: a ladder (SmolVLM-256M, 500M, 2.2B),
+load time, bytes, seconds a page, and what each checkpoint actually said. It rewrites
+`vlm-bench.json` on every run; the checked-in copy is the 2.2B run
+(`vlm-bench-2026-12-03.json`), because the ladder ran three checkpoints in a row. The
+numbers for all three and the verdict are in `report.md`. It changes nothing in the app —
+the app's own option was chosen from it.
+
 A second, rendered set — **26 pages of 13 typed documents with exact transcripts**
 (`targets.py`, `targets.json`, `targets/` gitignored) — exists because none of the four
 photographed sources has ground truth, so OCR accuracy had no score. These are the kinds of
@@ -23,7 +31,8 @@ for what they measured; `score.py` prints a run's table.
 The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
 rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
 `results-2026-12-03.json` (books), `results-2026-12-03b.json` (page segmentation mode)
-and `results-2026-12-03c.json` (rotation, measured and rejected). Run the fetcher to rebuild the folder:
+`results-2026-12-03c.json` (rotation, measured and rejected) and `results-2026-12-03g.json`
+(the caption-model round; scores unchanged). Run the fetcher to rebuild the folder:
 
 ```bash
 python3 testbed/fetch.py            # needs Pillow; fetches what is missing

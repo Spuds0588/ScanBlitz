@@ -26,8 +26,8 @@ import * as ocr from './ocr.js';
 import { holdWork, instanceBusy } from './instance.js';
 import { holdAwake } from './wake.js';
 
-/* The picture model is ~265 MB. It comes down after the text engine is ready, because reading pages
-   is what the party needs first and this download must not delay it. */
+/* The picture model is 267 or 489 MB, chosen on the host. It comes down after the text engine is
+   ready, because reading pages is what the party needs first and this download must not delay it. */
 let vlmMod = null;
 let captionLoad = null;
 
@@ -85,9 +85,9 @@ wireDrawer({
 });
 $('#copy-logs').addEventListener('click', (e) => copyLogs(e.currentTarget));
 
-/* One tab lending per browser. A second one would hold a second text reader and a second 265 MB
-   picture model, on the same processor, for the same party — the machine that is being lent is the
-   one that pays. Taken before anything can load; a refused tab downloads and connects to nothing. */
+/* One tab lending per browser. A second one would hold a second text reader and a second picture
+   model, on the same processor, for the same party — the machine that is being lent is the one
+   that pays. Taken before anything can load; a refused tab downloads and connects to nothing. */
 const own = await holdWork({ role: 'lend' });
 if (!own.ok) {
   const other = own.other && own.other.role === 'host'
@@ -250,7 +250,7 @@ function announceCaption(state) {
   try { W.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
 }
 
-function startCaptions() {
+function startCaptions(model) {
   if (W.caption === 'ready') return Promise.resolve();
   if (captionLoad) return captionLoad;
   W.caption = 'loading';
@@ -258,7 +258,9 @@ function startCaptions() {
   captionLoad = (async () => {
     try {
       if (!vlmMod) vlmMod = await import('./vlm.js');
-      await vlmMod.loadModel();
+      /* The Host sends the checkpoint with the job, so a laptop reads with the model
+         the organizer chose rather than this tab's own default. */
+      await vlmMod.loadModel(null, model);
       W.caption = 'ready';
       announceCaption('ready');
       log.ok('picture model ready on this laptop');
@@ -276,7 +278,7 @@ async function runCaption(meta, buffer) {
   const t0 = performance.now();
   setConn('busy', 'Describing a picture…');
   try {
-    if (W.caption !== 'ready') await startCaptions();
+    if (W.caption !== 'ready') await startCaptions(meta.model);
     if (W.caption !== 'ready') throw new Error('picture model unavailable');
     const blob = new Blob([buffer], { type: 'image/jpeg' });
     /* A description is the one job long enough (20–33 s a page) to outlive the link that asked
@@ -288,7 +290,7 @@ async function runCaption(meta, buffer) {
       log.warn('the host went quiet; stopping this description');
       if (vlmMod) vlmMod.dispose();
     }, 5000);
-    const text = await vlmMod.captionBlob(blob).finally(() => clearInterval(quiet));
+    const text = await vlmMod.captionBlob(blob, { model: meta.model }).finally(() => clearInterval(quiet));
     const ms = Math.round(performance.now() - t0);
     W.captions += 1;
     W.ms += ms;

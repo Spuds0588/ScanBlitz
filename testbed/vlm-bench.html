@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ScanBlitz — vision model bench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; max-width: 980px; }
+  h1 { font-size: 1.4rem; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
+  #log { white-space: pre-wrap; background: #f4f4f0; padding: 12px; border-radius: 6px; min-height: 160px; }
+  table { border-collapse: collapse; font-size: 13px; margin-top: 16px; }
+  td, th { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+  button { font: inherit; padding: 10px 14px; margin: 4px 6px 4px 0; }
+</style>
+</head>
+<body>
+<h1>Vision model bench</h1>
+<p>Dev-only. Runs <code>testbed/vlm-bench-worker.js</code> — the shipped caption prompt and
+the same call shape — over the typed bed's rendered pages, once per model in the ladder. It
+records load time, page time, bytes fetched, and what the model actually said. The app and
+<code>assets/vlm.js</code> are not involved; the numbers and the quoted text are the result.</p>
+<p id="gpu">probing WebGPU…</p>
+<button id="go">Run the ladder</button>
+<button id="save">Save results</button>
+<pre id="log">idle</pre>
+<div id="table"></div>
+<script type="module">
+const MODELS = [
+  { model: 'HuggingFaceTB/SmolVLM-256M-Instruct', label: 'SmolVLM-256M', note: 'shipped today' },
+  { model: 'HuggingFaceTB/SmolVLM-500M-Instruct', label: 'SmolVLM-500M', note: 'same family, twice the size' },
+  { model: 'HuggingFaceTB/SmolVLM-Instruct', label: 'SmolVLM-2.2B', note: 'the family ceiling' },
+];
+const DEVICE = 'wasm';
+
+/* The two questions the app could ask, on the pages that answer them: captioned plates
+   (truth is on the sheet), an uncaptioned line drawing (any text is invented), a letter
+   (a caption prompt is not OCR), and one of each material for the classification. */
+const TASKS = [
+  ['target-graphic-02-a', 'caption'],
+  ['target-graphic-02-b', 'caption'],
+  ['target-graphic-01-a', 'caption'],
+  ['target-letter-01-a', 'caption'],
+  ['target-graphic-01-a', 'classify'],
+  ['target-title-01-a', 'classify'],
+  ['target-letter-01-a', 'classify'],
+  ['target-blank-01-a', 'classify'],
+];
+
+const logEl = document.getElementById('log');
+const tableEl = document.getElementById('table');
+const say = (s) => { logEl.textContent += '\n' + s; };
+window.__VLM = { state: 'idle', rows: [], log: '' };
+
+/* Same scores the typed-bed harness uses, so a caption is comparable with a read. */
+const flat = (s) => (s || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
+const loose = (s) => flat(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const wordList = (s) => loose(s).split(' ').filter(Boolean);
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = new Uint32Array(b.length + 1);
+  let cur = new Uint32Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j++) {
+      const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
+      const x = prev[j] + 1, y = cur[j - 1] + 1, z = prev[j - 1] + cost;
+      cur[j] = x < y ? (x < z ? x : z) : (y < z ? y : z);
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[b.length];
+}
+function accuracy(pred, truth, norm) {
+  const p = norm(pred), t = norm(truth);
+  if (!t.length) return p.length === 0 ? 1 : 0;
+  return Math.max(0, 1 - levenshtein(p, t) / t.length);
+}
+function bagF1(pred, truth) {
+  const t = wordList(truth), p = wordList(pred);
+  if (!t.length) return p.length ? 0 : 1;
+  const count = new Map();
+  for (const w of t) count.set(w, (count.get(w) || 0) + 1);
+  let hit = 0;
+  for (const w of p) { const n = count.get(w) || 0; if (n > 0) { count.set(w, n - 1); hit++; } }
+  const precision = p.length ? hit / p.length : 0, recall = hit / t.length;
+  return precision + recall ? 2 * precision * recall / (precision + recall) : 0;
+}
+/* The material a one-word answer names, from the first three words it wrote. */
+function pickMaterial(text) {
+  const words = loose(text).split(' ').slice(0, 3);
+  for (const w of words) {
+    if (/^(text|typed|print|printed|writing|document|letter|deed|ledger|minutes|index)$/.test(w)) return 'text';
+    if (/^(graphic|picture|drawing|photo|photograph|image|illustration|map)$/.test(w)) return 'graphic';
+    if (/^(blank|empty|white|plain)$/.test(w)) return 'blank';
+  }
+  return words[0] || '(nothing)';
+}
+
+/* One worker, one model at a time, so memory never holds two checkpoints. */
+const worker = new Worker(new URL('./vlm-bench-worker.js', import.meta.url), { type: 'module' });
+let seq = 0;
+const jobs = new Map();
+const bytes = new Map();
+worker.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'progress') {
+    if (d.file) bytes.set(d.file, d.mb || bytes.get(d.file) || 0);
+    return;
+  }
+  const job = jobs.get(d.id);
+  if (!job) return;
+  jobs.delete(d.id);
+  clearTimeout(job.timer);
+  if (d.ok) job.resolve(d);
+  else job.reject(new Error(d.error || 'the model failed'));
+});
+worker.addEventListener('error', (e) => {
+  const err = new Error(`the model worker failed (${e && e.message ? e.message : 'no detail'})`);
+  for (const job of jobs.values()) { clearTimeout(job.timer); job.reject(err); }
+  jobs.clear();
+});
+function ask(msg, transfer = [], timeoutMs = 20 * 60 * 1000) {
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      jobs.delete(id);
+      reject(new Error(`no answer in ${Math.round(timeoutMs / 60000)} min`));
+    }, timeoutMs);
+    jobs.set(id, { resolve, reject, timer });
+    worker.postMessage({ id, ...msg }, transfer);
+  });
+}
+const fetchedMb = () => Math.round([...bytes.values()].reduce((s, n) => s + n, 0));
+let lastPrompt = '';
+
+function paint() {
+  const rows = window.__VLM.rows;
+  const head = '<tr><th>model</th><th>page</th><th>task</th><th>load</th><th>page</th>'
+    + '<th>MB</th><th>score</th><th>said</th></tr>';
+  const body = rows.map((r) => {
+    if (r.error) return `<tr><td>${r.model}</td><td>—</td><td>${r.task}</td><td colspan="5">${r.error}</td></tr>`;
+    const score = r.task === 'caption'
+      ? (r.truth ? `F1 ${r.wordF1.toFixed(2)}` : `invented ${r.inventedWords} words`)
+      : (r.ok ? 'right' : `called it ${r.material}`);
+    return `<tr><td>${r.model}</td><td>${r.pageId}</td><td>${r.task}</td>`
+      + `<td>${(r.loadMs / 1000).toFixed(1)} s</td><td>${(r.pageMs / 1000).toFixed(1)} s</td>`
+      + `<td>${r.mb}</td><td>${score}</td><td>${(r.text || '').slice(0, 120)}</td></tr>`;
+  }).join('');
+  tableEl.innerHTML = `<table>${head}${body}</table>`;
+}
+
+window.runLadder = async (models = MODELS, tasks = TASKS) => {
+  if (window.__VLM.state === 'running') return 'already running';
+  window.__VLM = { state: 'running', rows: [], log: '' };
+  const manifest = await (await fetch('/testbed/targets.json')).json();
+  const byId = new Map(manifest.pages.map((p) => [p.pageId, p]));
+  for (const m of models) {
+    say(`— ${m.label} (${m.model}), ${m.note}, on ${DEVICE}`);
+    bytes.clear();
+    const t0 = performance.now();
+    try {
+      await ask({ type: 'load', model: m.model, device: DEVICE });
+    } catch (e) {
+      say(`  load failed after ${((performance.now() - t0) / 1000).toFixed(1)} s: ${e.message}`);
+      window.__VLM.rows.push({ model: m.label, task: 'load', error: String(e.message) });
+      paint();
+      continue;
+    }
+    const loadMs = Math.round(performance.now() - t0);
+    const loadMb = fetchedMb();
+    say(`  loaded in ${(loadMs / 1000).toFixed(1)} s, ${loadMb} MB fetched`);
+    for (const [pageId, task, cap] of tasks) {
+      const p = byId.get(pageId);
+      if (!p) { say(`  ${pageId} is not in the bed`); continue; }
+      const blob = await (await fetch('/testbed/' + p.file)).blob();
+      const buffer = await blob.arrayBuffer();
+      const t1 = performance.now();
+      let text = '';
+      try {
+        const res = await ask(
+          { type: task, model: m.model, device: DEVICE, buffer, mime: 'image/jpeg', max: cap },
+          [buffer], 20 * 60 * 1000,
+        );
+        text = res.text || '';
+        lastPrompt = res.prompt || '';
+      } catch (e) {
+        say(`  ${p.pageId} ${task}: ${e.message}`);
+        window.__VLM.rows.push({
+          model: m.label, pageId: p.pageId, kind: p.kind, task, loadMs,
+          pageMs: Math.round(performance.now() - t1), mb: loadMb, text: '', error: e.message,
+        });
+        paint();
+        continue;
+      }
+      const pageMs = Math.round(performance.now() - t1);
+      const row = {
+        model: m.label, pageId: p.pageId, kind: p.kind, task, loadMs, pageMs, mb: loadMb, text,
+        prompt: lastPrompt,
+      };
+      if (task === 'caption') {
+        row.truth = p.text || '';
+        row.wordF1 = bagF1(text, p.text || '');
+        row.charAcc = accuracy(text, p.text || '', loose);
+        row.inventedWords = p.text ? 0 : wordList(text).length;
+      } else {
+        row.truth = p.material;
+        row.material = pickMaterial(text);
+        row.ok = row.material === p.material;
+      }
+      window.__VLM.rows.push(row);
+      say(`  ${p.pageId} ${task} ${(pageMs / 1000).toFixed(1)} s · ${JSON.stringify(text.slice(0, 140))}`);
+      paint();
+    }
+    await ask({ type: 'unload' }, []).catch(() => {});
+  }
+  window.__VLM.state = 'done';
+  window.__VLM.log = logEl.textContent;
+  return window.__VLM.rows.length;
+};
+
+async function probeGpu() {
+  const el = document.getElementById('gpu');
+  if (!navigator.gpu) {
+    el.textContent = 'No WebGPU in this browser — the ladder measures the WASM path.';
+    return;
+  }
+  const adapter = await navigator.gpu.requestAdapter().catch(() => null);
+  el.textContent = adapter
+    ? 'A WebGPU adapter answers — the ladder still measures the WASM path the shipped app uses.'
+    : 'WebGPU is exposed but no adapter answers — the ladder measures the WASM path.';
+}
+probeGpu().catch(() => { document.getElementById('gpu').textContent = 'WebGPU probe failed.'; });
+
+document.getElementById('go').onclick = async () => {
+  const n = await window.runLadder();
+  say(`done: ${n} rows`);
+};
+document.getElementById('save').onclick = async () => {
+  const res = await fetch('/?path=vlm-bench.json', {
+    method: 'POST',
+    body: JSON.stringify({ device: DEVICE, models: MODELS, rows: window.__VLM.rows }),
+  });
+  say('saved: ' + res.status);
+};
+</script>
+</body>
+</html>

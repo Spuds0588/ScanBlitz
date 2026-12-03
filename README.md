@@ -92,15 +92,19 @@ search. Forty labels never turn a map into a document, though: a colour-heavy or
 sheet stays `graphic` however many words the reader found on it.
 
 A bigger picture is handled by a local vision model instead: switch on *Describe pictures
-with a local model* in setup, and the host runs SmolVLM-256M **inside this page** —
-transformers.js from a CDN, ONNX weights (q4, ~265 MB) fetched once into the browser's
-cache, then inference on this laptop's CPU/WASM (the path the bench verified for this
-checkpoint; 20–33 s per page, on the page as stored — a downscaled copy was tried and is
-not used, because it made small type legible enough that the model invented dates that are
-not on the sheet). It runs in a worker, so the dashboard keeps acking phones while a sheet
-is described. No server, no account, no key, nothing uploaded. It writes one sentence about
-what it can see and never invents a name — measured, it describes and does not reliably
-transcribe a page of small type, so do not count on it for a caption.
+with a local model* in setup, and the host runs a SmolVLM checkpoint **inside this page** —
+transformers.js from a CDN, ONNX weights (q4) fetched once into the browser's cache, then
+inference on this laptop's CPU/WASM (the path the bench verified; on the page as stored — a
+downscaled copy was tried and is not used, because it made small type legible enough that
+the model invented dates that are not on the sheet). Two checkpoints are offered: **256M**
+(267 MB, 20–33 s a page, the default) and **500M** (489 MB, 1–2 min a page), which reads a
+printed title the small one invents — measured, both still guess dates, so a caption is still
+not a transcription (`testbed/report.md`). The chosen checkpoint travels with every caption
+job, so a lending laptop reads with the organizer's model. It runs in a worker, so the
+dashboard keeps acking phones while a sheet is described. No server, no account, no key,
+nothing uploaded. It writes one sentence about what it can see and never invents a name —
+measured, it describes and does not reliably transcribe a page of small type, so do not count
+on it for a caption.
 The text shows under the sheet in the gallery and viewer, is searchable, and travels in a
 `caption` column. A model that cannot load or does not answer in time is an error on that
 page, not a retry loop, and the dashboard never waits on it.

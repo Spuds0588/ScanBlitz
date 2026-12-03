@@ -2,17 +2,22 @@
    SmolVLM runs here, in a module worker, so the host page keeps writing pages
    and acking phones while a picture is described.
 
+   Two checkpoints, named by the page in every message (`model`). One at a time: a
+   different model disposes the previous one before its weights are read, because two
+   q4 checkpoints plus their WASM contexts do not fit in an ordinary laptop's tab.
+
    The call shape is the one proven in Local-AI-Test-Bench's vision adapter
    (`adapterVision`): `AutoProcessor` + `AutoModelForImageTextToText`, the declared
    `text-image` processor argument order with a fallback, a `TextStreamer`, and
    `add_special_tokens: false`. SmolVLM-256M is in that bench's CPU class, so it
    runs on WASM here (§4: this is the host laptop's work, not the phones').
 
-   Messages in:  {id, type: 'load'} | {id, type: 'caption', buffer, mime, system}
+   Messages in:  {id, type: 'load', model}
+                 {id, type: 'caption', model, buffer, mime}
    Messages out: {type: 'progress', id, pct, mb, file}
                  {id, ok: true, text} | {id, ok: false, error}
 */
-const MODEL_ID = 'HuggingFaceTB/SmolVLM-256M-Instruct';
+const DEFAULT_MODEL = 'HuggingFaceTB/SmolVLM-256M-Instruct';
 const CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1';
 const MAX_NEW_TOKENS = 140;
 const MAX_TEXT = 600;
@@ -24,9 +29,11 @@ const SYSTEM = 'Describe this document sheet in one sentence, transcribing any l
   + ' caption or title exactly. Do not guess names, places or dates.';
 
 let tf = null;
-let processor = null;
-let lm = null;
+/* The loaded checkpoint: {id, processor, lm}. Null when nothing is loaded. */
+let model = null;
+/* A load in flight, and whose it is, so two callers never load two models at once. */
 let loading = null;
+let loadingId = null;
 let activeId = null;
 let stopping = null;
 
@@ -50,22 +57,36 @@ function report(x) {
   }
 }
 
-function loadOnce() {
-  if (lm) return Promise.resolve();
-  if (loading) return loading;
+function loadOnce(modelId) {
+  const id = modelId || DEFAULT_MODEL;
+  if (model && model.id === id) return Promise.resolve();
+  if (loading) return loading.then(() => loadOnce(id), () => loadOnce(id));
+  loadingId = id;
   loading = (async () => {
     const t = await getTf();
-    processor = await t.AutoProcessor.from_pretrained(MODEL_ID, { progress_callback: report });
-    const opts = { dtype: 'q4', progress_callback: report };
+    /* Give the previous checkpoint back before reading the next one: one model at a
+       time is the whole reason this is a worker with an explicit unload. */
+    const old = model;
+    model = null;
+    if (old && old.lm && old.lm.dispose) {
+      try { old.lm.dispose(); } catch { /* already gone */ }
+    }
+    const processor = await t.AutoProcessor.from_pretrained(id, { progress_callback: report });
     /* Local-AI-Test-Bench verified SmolVLM-256M on CPU/WASM ("✅ runs on CPU"),
        and a software WebGPU adapter is slower than WASM for this size. Stay on the
        verified path; WASM runs in this worker, so the dashboard still acks pages. */
-    lm = await t.AutoModelForImageTextToText.from_pretrained(MODEL_ID, { ...opts, device: 'wasm' });
+    const lm = await t.AutoModelForImageTextToText.from_pretrained(id, {
+      dtype: 'q4',
+      device: 'wasm',
+      progress_callback: report,
+    });
+    model = { id, processor, lm };
   })().catch((e) => {
-    processor = null;
-    lm = null;
-    loading = null;
+    model = null;
     throw e;
+  }).finally(() => {
+    loading = null;
+    loadingId = null;
   });
   return loading;
 }
@@ -79,9 +100,11 @@ function tidy(raw) {
   return text.slice(0, MAX_TEXT);
 }
 
-async function caption({ buffer, mime }) {
+async function caption({ buffer, mime, model: modelId }) {
   const t = await getTf();
-  await loadOnce();
+  await loadOnce(modelId);
+  const processor = model.processor;
+  const lm = model.lm;
 
   /* The image processor reads `image.size` as [width, height]: that is a RawImage,
      not a Blob (a Blob's size is its byte count). */
@@ -109,7 +132,7 @@ async function caption({ buffer, mime }) {
       return processor.apply_chat_template(messages, { add_generation_prompt: true });
     } catch {
       /* No chat template (older repos): build the SmolVLM prompt by hand. */
-      return `${system}\nuser\n<image>Describe this sheet.\nassistant\n`;
+      return `${SYSTEM}\nuser\n<image>Describe this sheet.\nassistant\n`;
     }
   });
 
@@ -159,7 +182,7 @@ async function caption({ buffer, mime }) {
 }
 
 self.addEventListener('message', async (e) => {
-  const { id, type, buffer, mime } = e.data || {};
+  const { id, type, buffer, mime, model: modelId } = e.data || {};
   if (type === 'cancel') {
     /* A page asked the host to stop waiting. Interrupt at the next token so the
        session is free for the next page instead of being stuck "already started". */
@@ -170,12 +193,12 @@ self.addEventListener('message', async (e) => {
   activeId = id;
   try {
     if (type === 'load') {
-      await loadOnce();
+      await loadOnce(modelId);
       self.postMessage({ id, ok: true });
       return;
     }
     if (type === 'caption') {
-      const text = await caption({ buffer, mime });
+      const text = await caption({ buffer, mime, model: modelId });
       self.postMessage({ id, ok: true, text });
       return;
     }

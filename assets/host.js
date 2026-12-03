@@ -21,7 +21,9 @@ import { detectFaces } from './faces.js';
 import { findPageBox, cropToBox } from './crop.js';
 import { holdWork, instanceBusy } from './instance.js';
 import { holdAwake } from './wake.js';
-import { captionBlob, loadModel, dispose as unloadCaptionModel, MODEL_LABEL } from './vlm.js';
+import {
+  captionBlob, loadModel, dispose as unloadCaptionModel, MODELS, DEFAULT_MODEL, modelOf,
+} from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
@@ -301,14 +303,63 @@ function readForm() {
     facesEnabled: $('#opt-faces') ? $('#opt-faces').checked : false,
     vlm: {
       enabled: $('#opt-vlm') ? $('#opt-vlm').checked : false,
+      model: vlmModelKey(),
     },
     nextEventUrl: ($('#col-next').value || '').trim(),
   };
 }
 
+/* The model the collection asks for; every caption and every lending job is sent with
+   this key, so a laptop and this page describe with the same checkpoint. */
+function vlmModelKey() {
+  const key = (archive.collection.vlm || {}).model;
+  return MODELS[key] ? key : DEFAULT_MODEL;
+}
+
+function vlmLabel() {
+  return modelOf(vlmModelKey()).label;
+}
+
+/* Two models, one row of buttons (§5: five or fewer is a row, never a dropdown). The
+   numbers are measured on the typed bed: 256M takes about 20 s a page and invents a name
+   the sheet does not carry, 500M takes about two minutes and reads the printed title. */
+function paintVlmChoices() {
+  const box = $('#vlm-model');
+  if (!box) return;
+  const chosen = vlmModelKey();
+  box.textContent = '';
+  for (const [key, spec] of Object.entries(MODELS)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice__btn';
+    btn.dataset.vlmModel = key;
+    btn.setAttribute('aria-pressed', String(key === chosen));
+    const strong = document.createElement('strong');
+    strong.textContent = spec.label;
+    const span = document.createElement('span');
+    span.textContent = `${spec.mb} MB once, ${spec.pace} — ${spec.note}.`;
+    btn.append(strong, span);
+    btn.addEventListener('click', () => {
+      if (key === vlmModelKey()) return;
+      archive.collection = { ...archive.collection, vlm: { ...readForm().vlm, model: key } };
+      archive.saveSessionMeta();
+      paintVlmFields();
+      if (!$('#opt-vlm') || !$('#opt-vlm').checked) return;
+      /* The loaded checkpoint is not the chosen one any more; give it back so the next
+         picture loads the new one from the browser's cache. */
+      if (!captionsRunning) releaseCaptionModel();
+      pumpCaptions().catch((e) => log.warn('caption pump failed', e && e.message));
+    });
+    box.append(btn);
+  }
+  const field = $('#vlm-model-field');
+  if (field) field.hidden = !(($('#opt-vlm') || {}).checked);
+}
+
 function paintVlmFields() {
   const on = $('#opt-vlm') ? $('#opt-vlm').checked : false;
   captionModelState = on ? captionModelState : 'off';
+  paintVlmChoices();
   paintCaptionLine();
 }
 
@@ -357,6 +408,9 @@ function wireSetup() {
         }
         if (sel === '#opt-vlm') {
           paintVlmFields();
+          /* Switched off: the weights are nobody's work any more, so give them back
+             instead of holding a model for a job that may be over. */
+          if (!$('#opt-vlm').checked && !captionsRunning) releaseCaptionModel();
           queueCaptions()
             .then((n) => {
               if (n) log.info('queued', n, 'pictures to describe');
@@ -1082,7 +1136,7 @@ function handleData(conn, data) {
       if (st.role === 'worker') {
         /* What that laptop asked to do: read pages, or put them in front of a person. */
         st.mode = data.mode === 'review' ? 'review' : 'ocr';
-        /* Describing is announced separately (`capable`) once the 265 MB model is actually loaded. */
+        /* Describing is announced separately (`capable`) once the model is actually loaded. */
         st.captionState = 'off';
         log.ok('worker laptop joined', st.name, 'for', st.mode);
         conn.send({ t: 'welcome', stationId: st.id, name: st.name, role: 'worker', mode: st.mode });
@@ -1544,7 +1598,7 @@ function ensureCaptionModel() {
       ? `${p.pct}% of ${Math.max(1, Math.round(p.mb))} MB`
       : '';
     paintCaptionLine();
-  }).then(() => {
+  }, vlmModelKey()).then(() => {
     captionModelState = 'ready';
     captionProgress = '';
     paintCaptionLine();
@@ -1584,18 +1638,21 @@ function paintCaptionLine() {
   if (!vlm.enabled) { el.textContent = 'Describing pictures is off for this job.'; return; }
   const queued = pendingCaptions().length;
   const failed = archive.pages.filter((p) => p.captionStatus === 'error').length;
+  const label = vlmLabel();
   const helper = nextCaptionWorker();
   const where = helper
-    ? `${MODEL_LABEL} on ${helper.name}`
+    ? `${label} on ${helper.name}`
     : captionModelState === 'loading'
-      ? `loading ${MODEL_LABEL}${captionProgress ? ` · ${captionProgress}` : ''}`
+      ? `loading ${label}${captionProgress ? ` · ${captionProgress}` : ''}`
       : captionModelState === 'error'
-        ? `${MODEL_LABEL} failed to start`
-        : MODEL_LABEL;
-  const next = captionCurrent || pendingCaptions()[0];
-  const at = next ? ` · on ${next.docId} p${next.seq}` : '';
+        ? `${label} failed to start`
+        : label;
+  const at = captionCurrent ? ` · on ${captionCurrent.docId} p${captionCurrent.seq}` : '';
+  /* A page named as "on …" while nothing is running is a claim about work that is
+     not happening: without a save folder the pump parks, so the line says that. */
+  const parked = queued && !archive.dir ? ' · choose a save folder' : '';
   el.textContent = `Describing pictures: ${captionCount()} done${queued ? ` · ${queued} queued` : ''}`
-    + `${failed ? ` · ${failed} failed` : ''}${at} · ${where}`;
+    + `${failed ? ` · ${failed} failed` : ''}${parked}${at} · ${where}`;
 }
 
 /** Mark every graphic sheet without a description, e.g. when the switch is turned on late. */
@@ -1647,9 +1704,12 @@ async function pumpCaptions() {
       captionCurrent = rec;
       paintCaptionLine();
       const helper = nextCaptionWorker();
-      const by = helper ? `${MODEL_LABEL} on ${helper.name}` : MODEL_LABEL;
+      const label = vlmLabel();
+      const by = helper ? `${label} on ${helper.name}` : label;
       try {
-        const text = helper ? await runCaptionOnWorker(helper, rec) : await captionBlob(blob);
+        const text = helper
+          ? await runCaptionOnWorker(helper, rec)
+          : await captionBlob(blob, { model: vlmModelKey() });
         if (!text || !text.trim()) throw new Error('no description came back');
         await archive.updatePage(rec.pageId, {
           caption: text, captionStatus: 'done', captionBy: by,
@@ -2085,7 +2145,7 @@ async function runOnWorker(workerStation, rec) {
 /**
  * The picture model is the one job that really does cost the host minutes (20–33 s a page), so it is
  * the one worth handing to a lending laptop. Only a laptop that has told us its model is loaded is
- * asked — dispatching to one still downloading 265 MB would park the queue behind a stranger's
+ * asked — dispatching to one still downloading its model would park the queue behind a stranger's
  * connection. Least-recently-used, so a room of them shares the pictures.
  */
 function nextCaptionWorker() {
@@ -2114,6 +2174,9 @@ async function runCaptionOnWorker(workerStation, rec) {
   const { sendBuffer } = await import('./core.js');
   await sendBuffer(workerStation.conn, buf, {
     id: jobId, kind: 'caption', jobId, pageId: rec.pageId, docId: rec.docId, seq: rec.seq,
+    /* The laptop describes with the checkpoint the organizer chose, not with its own
+       default, so the caption's `captionBy` and its quality match the setting. */
+    model: vlmModelKey(),
   });
   log.debug('caption job dispatched', jobId, '->', workerStation.name);
   const res = await job;

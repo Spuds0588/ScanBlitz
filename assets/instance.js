@@ -2,7 +2,8 @@
    One tab doing the heavy work per browser.
 
    A laptop that is hosting holds an archive writer and the text reader; a laptop that is lending
-   holds the reader and a 265 MB picture model. Two tabs of either is not "a bit more work": it is
+   holds the reader and a picture model (267 or 489 MB). Two tabs of either is not "a bit more
+   work": it is
    two copies of every model, two connections, two writers on one folder, and a machine that stops
    answering. Browsers give us exactly the right primitive for this — the Web Locks API — because a
    lock is released when the tab goes away, including when it crashes or is force-closed. There is

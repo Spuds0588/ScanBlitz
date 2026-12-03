@@ -328,7 +328,7 @@
           <label class="switch">
             <span class="switch__text">
               <span><strong>Describe pictures with a local model</strong></span>
-              <span class="small muted">Off by default. Runs a small vision model (SmolVLM-256M) inside this page with transformers.js, for prints, maps and other pages with no readable text. It downloads about 265&nbsp;MB once into this browser's cache, then works offline, about 30&nbsp;s per page on a laptop's CPU. Nothing is uploaded, no account is needed, no server is involved, and a description is never a name.</span>
+              <span class="small muted">Off by default. Runs a small vision model inside this page with transformers.js, for prints, maps and other pages with no readable text. The weights download once into this browser's cache, then work offline on a laptop's CPU. Nothing is uploaded, no account is needed, no server is involved, and a description is never a name.</span>
             </span>
             <input type="checkbox" id="opt-vlm">
             <span class="switch__track" aria-hidden="true"></span>
@@ -336,6 +336,13 @@
 
 
           <p class="small dimmer" id="caption-line" style="margin-top:6px"></p>
+
+          <div class="field" id="vlm-model-field" hidden>
+            <div class="field__head">
+              <span class="label" id="vlm-model-label">Which model?</span>
+            </div>
+            <div class="choice" id="vlm-model" role="group" aria-labelledby="vlm-model-label"></div>
+          </div>
 
           <div class="field">
             <label for="col-next">Next event / sign-up link <span class="dimmer">(optional, shown to volunteers at the end)</span></label>

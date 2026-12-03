@@ -931,12 +931,26 @@ white page with lines of type — so the failures to avoid are all downstream.
   `needsCitation` column of `yes`. Never invent a caption for a sheet; never set the flag when
   OCR was off, because then nobody knows.
 - **A local model describes what OCR cannot.** With describing switched on, the host sends only
-  `graphic` pages, one at a time after the ack, to **SmolVLM-256M running inside the page**:
-  `transformers.js` from a CDN and the ONNX weights (q4, ~265 MB) cached by the browser. There
+  `graphic` pages, one at a time after the ack, to **a SmolVLM checkpoint running inside the
+  page**: `transformers.js` from a CDN and the ONNX weights (q4) cached by the browser. There
   is no server of any kind, no account and no key. It runs in `vlm-worker.js`, a module worker,
   on the **CPU/WASM** path — the same path Local-AI-Test-Bench verified for this checkpoint,
-  and measured here at 1–14 s to load and 20–33 s per page. The worker keeps the dashboard
+  and measured here at 0.7–21 s to load and 17–37 s per page. The worker keeps the dashboard
   that acks phones responsive.
+  - **Two checkpoints, chosen by the organizer, one in the worker at a time.**
+    `collection.vlm.model` names one: `'256m'` (SmolVLM-256M, 267 MB, 20–33 s a page, the
+    default) or `'500m'` (SmolVLM-500M, 489 MB, 1–2 min a page). Measured on the typed bed
+    (`testbed/report.md`, 2026-12-03): 256M invents a name the sheet does not carry ("Elliott",
+    1872), 500M reads the printed title ("The schooner Ann and Elizabeth") and still guesses the
+    date, and 2.2B reads title and year and mangles the plate. A bigger checkpoint is a better
+    description, never a trustworthy transcription, so the choice is a trade in time — never
+    present it as an accuracy upgrade, and do not offer 2.2B (six minutes a page).
+  - **The choice is a row of buttons, not a dropdown** (§5): `#opt-vlm` shows `#vlm-model` with
+    two `.choice__btn`, `aria-pressed` on the chosen one, and the label with its MB and pace. The
+    key travels in every caption job (`{t:'caption'}` meta), so a lending laptop loads the
+    organizer's checkpoint and `captionBy` names it; a caption's quality must never depend on
+    which machine happened to read the page. Classification gets **no** model option: the
+    checkpoints scored 2/4, 1/4 and 0/4 on material where `classifyPage` scores 26/26.
   - **Prompt wording was tried and reverted.** A stricter one-liner ("…from what is clearly
     visible. Do not guess names, places, dates or languages…") was measured on the same six
     bed pages against the original: no page got more accurate, one invented a title
@@ -1277,7 +1291,7 @@ that genuinely costs the host minutes a page, so it is the one worth handing out
 | the sheet cut (`findPageBox` + `cropToBox`) | 47 ms + a decode/re-encode | host, at ingest, before the ack |
 | `classifyPage` (`material`, ink, spread, gap) | 27 ms | host, at ingest, before the ack |
 | OCR | 0.4–6 s | host, or any lending laptop |
-| **describing a picture (SmolVLM)** | **20–33 s** | host, **or a lending laptop that has the model** |
+| **describing a picture (SmolVLM)** | **20–33 s (256M) / 1–2 min (500M)** | host, **or a lending laptop that has the model** |
 | faces | ~57 ms | host |
 
 Measured 2026-12-02 on a 464 KB 2400×3200 page: `classifyPage` 27 ms, `findPageBox` 47 ms. So the
@@ -1289,7 +1303,7 @@ that also has to keep writing and acking.
 
 - **A laptop announces what it can do; the host never assumes.** `{ t:'capable', caption:'loading' |
   'ready' | 'failed' }` after `hello`. Dispatched to only when `ready`: a laptop still downloading
-  265 MB would park the whole caption queue behind one connection, and the host would have loaded
+  a 489 MB checkpoint would park the whole caption queue behind one connection, and the host would have loaded
   its own model in the meantime.
 - **One acceptance, no job menu.** Lending a computer is a single decision, and it covers
   everything the party can ask a borrowed machine to do: read pages, describe pictures, whatever is
@@ -1299,7 +1313,7 @@ that also has to keep writing and acking.
   `check.html` (`{role:'worker', mode:'review'}`). Neither lending page shows a page, so neither can
   be the classifier.
 - **The price of broad acceptance is stated on the approval screen.** Two one-time downloads — a
-  text reader (4 MB) and a picture model (265 MB), cached after the first visit — plus the CPU/RAM
+  text reader (4 MB) and a picture model (267 or 489 MB), cached after the first visit — plus the CPU/RAM
   warning above. Both lenders in the headed run announced `describing: loading` and then `ready`
   within 13 s of each other, the second reusing the first one's cache.
 - **A lost job retires the laptop, it does not stall the queue.** A lease expiry (`worker lease
@@ -1309,14 +1323,16 @@ that also has to keep writing and acking.
   it: `lending laptop stopped answering; out of the pool Volunteer-01`, the page read locally 0.3 s
   later, the next page 0.2 s after that, and `liveWorkers()` empty. A page that never arrives is
   still a page lost, so this guard is not optional.
-- **A page a lender describes keeps that lender's name:** `captionBy: 'SmolVLM-256M on
-  Volunteer-03'`, and `#caption-line` says *SmolVLM-256M on Volunteer-03* instead of naming this
-  laptop. Who did the work is part of the record.
+- **A page a lender describes keeps that lender's name, and the checkpoint's label:**
+  `captionBy: 'SmolVLM-500M on Volunteer-03'`, and `#caption-line` says *SmolVLM-500M on
+  Volunteer-03* instead of naming this laptop. Who did the work, and with which model, is part of
+  the record.
 
 ### 18.2 One tab doing the work per browser — `assets/instance.js`
 
 A second host or lending tab is not "a bit more work": it is a second archive writer on one folder,
-a second 4 MB reader, a second 265 MB picture model, and two connections — on one keyboard. That is
+a second 4 MB reader, a second picture model (267 or 489 MB), and two connections — on one
+keyboard. That is
 the crash the owner asked to prevent, so it is guarded.
 
 - **One lock for both roles, taken at boot.** `holdWork({ role })` uses the Web Locks API
@@ -1331,7 +1347,7 @@ the crash the owner asked to prevent, so it is guarded.
 - **The refused tab does nothing at all.** It shows a full-screen `instanceBusy()` card and `boot()`
   returns before the archive is opened, `openPeer`, or any engine load. Measured: the second host tab
   had 0 pages and no connection, the second lending tab had `engine: not loaded`, `join-form` hidden
-  and the button disabled — **no 265 MB download**. The card says *Nothing is running in this tab: no
+  and the button disabled — **no model download**. The card says *Nothing is running in this tab: no
   reader, no model, no connection.*
 - **It names what is already open.** A `BroadcastChannel` answers `who`, so the second tab reads
   *“Another tab in this browser is hosting the scanning party”* rather than a generic complaint, and

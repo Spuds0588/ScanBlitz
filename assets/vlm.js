@@ -1,8 +1,14 @@
 /* ScanBlitz — vlm.js
    A vision model that runs *on this laptop, inside the page*: transformers.js and the
-   SmolVLM-256M-Instruct ONNX weights (q4), fetched once into the browser's cache and
-   then executed with WebGPU, or WASM where there is no adapter. No server, no account,
-   no key, and no request that carries a page anywhere.
+   SmolVLM ONNX weights, fetched once into the browser's cache and then executed with
+   WASM. No server, no account, no key, and no request that carries a page anywhere.
+
+   Two checkpoints, one loaded at a time. Measured on the typed bed
+   (`testbed/report.md`, 2026-12-03), 256M describes a captioned plate in about 20 s
+   and invents a name the sheet does not carry ("Elliott", 1872), while 500M reads the
+   printed title ("The schooner Ann and Elizabeth") in about 2 minutes and still
+   guesses the date. A bigger model is a trade, not a free win, so the organizer
+   picks; quick is the default, thorough is for a page whose title matters.
 
    The model itself runs in `vlm-worker.js`, a module worker, so the host page keeps
    writing pages and acking phones while a picture is being described.
@@ -12,8 +18,30 @@
    worse than no caption at all.
 */
 
-export const MODEL_ID = 'HuggingFaceTB/SmolVLM-256M-Instruct';
-export const MODEL_LABEL = 'SmolVLM-256M';
+export const MODELS = {
+  '256m': {
+    id: 'HuggingFaceTB/SmolVLM-256M-Instruct',
+    label: 'SmolVLM-256M',
+    mb: 267,
+    pace: 'about 20–35 s a page',
+    note: 'quickest; it invents a name where the printed title is small',
+    timeout: 3 * 60 * 1000,
+  },
+  '500m': {
+    id: 'HuggingFaceTB/SmolVLM-500M-Instruct',
+    label: 'SmolVLM-500M',
+    mb: 489,
+    pace: 'about 1–2 min a page',
+    note: 'reads the printed title; about six times the time, and it still guesses dates',
+    timeout: 6 * 60 * 1000,
+  },
+};
+export const DEFAULT_MODEL = '256m';
+
+/** The table entry for a key, falling back to the default rather than failing. */
+export function modelOf(key) {
+  return MODELS[key] || MODELS[DEFAULT_MODEL];
+}
 
 /* A 256M model repeats a long instruction back at you (measured: it echoed
    "Reply with one or two plain sentences…" into the caption). The bench's own
@@ -25,16 +53,19 @@ let worker = null;
 let seq = 0;
 const jobs = new Map();
 
-/* The model is ~300 MB of q4 weights plus its WASM context, and none of it is needed between
-   pages. A worker left alone is an abandoned renderer process per tab — the thing that makes a dev
-   machine crawl. Unload after a quiet minute, and on close/freeze (bottom of this file). */
+/* Which checkpoint is loaded in the worker right now, so the next page can say
+   whether it needs a different model before asking for a caption. */
+let readyKey = null;
+
+/* The model is ~300–500 MB of q4 weights plus its WASM context, and none of it is needed
+   between pages. A worker left alone is an abandoned renderer process per tab — the thing
+   that makes a dev machine crawl. Unload after a quiet minute, and on close/freeze
+   (bottom of this file). */
 const IDLE_MS = 60 * 1000;
 let idleTimer = null;
-let modelReady = false;
 /* A model that never answers must cost one page, not the whole session: one job at a
    time, and a hard ceiling so the queue cannot sit on a page forever. */
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
-const CAPTION_TIMEOUT_MS = 3 * 60 * 1000;
 /* The page is sent as stored (up to 2400 px on its long edge). A 768 px copy was tried and
    rejected on measurements: the processor resizes whatever it gets, so a photo took the
    same ~20 s, and the smaller copy made small type *more* legible — the model then
@@ -77,7 +108,7 @@ function launch() {
     for (const job of jobs.values()) job.reject(err);
     jobs.clear();
     worker = null;
-    modelReady = false;
+    readyKey = null;
     clearIdle();
   });
   return worker;
@@ -102,7 +133,7 @@ export function dispose() {
   clearIdle();
   const w = worker;
   worker = null;
-  modelReady = false;
+  readyKey = null;
   if (!w) return;
   const err = new Error('the local model was unloaded');
   for (const job of jobs.values()) job.reject(err);
@@ -154,24 +185,32 @@ function request(msg, transfer, onProgress, timeoutMs) {
   });
 }
 
-/** Load the model into the worker once. Progress is reported in bytes, not a guess. */
-export function loadModel(onProgress) {
-  return request({ type: 'load' }, [], onProgress, LOAD_TIMEOUT_MS)
-    .then((res) => { modelReady = true; return res; });
+/**
+ * Load a checkpoint into the worker once. Progress is reported in bytes, not a guess.
+ * @param {Function|null} onProgress
+ * @param {string} key '256m' or '500m'
+ */
+export function loadModel(onProgress, key = DEFAULT_MODEL) {
+  const spec = modelOf(key);
+  return request({ type: 'load', model: spec.id }, [], onProgress, LOAD_TIMEOUT_MS)
+    .then((res) => { readyKey = MODELS[key] ? key : DEFAULT_MODEL; return res; });
 }
 
 /**
  * One description for one page image, on this machine.
  * @param {Blob} blob the page JPEG, as stored on disk
- * @param {{onProgress?:Function}} opts
+ * @param {{onProgress?:Function, model?:string}} opts
  * @returns {Promise<string>} one or two sentences, plain text
  */
-export async function captionBlob(blob, { onProgress } = {}) {
+export async function captionBlob(blob, { onProgress, model = DEFAULT_MODEL } = {}) {
+  const key = MODELS[model] ? model : DEFAULT_MODEL;
+  const spec = MODELS[key];
   const buffer = await blob.arrayBuffer();
   /* An unloaded model leaves a fresh worker with nothing in it, so the page loads it first rather
-     than asking a stranger for a caption. Cached weights, so this is a few seconds, not 265 MB. */
-  if (!modelReady) await loadModel(null);
-  return request({ type: 'caption', buffer, mime: 'image/jpeg' }, [buffer], onProgress, CAPTION_TIMEOUT_MS);
+     than asking a stranger for a caption. Cached weights, so this is a few seconds, not 489 MB. */
+  if (readyKey !== key) await loadModel(null, key);
+  return request({ type: 'caption', model: spec.id, buffer, mime: 'image/jpeg' },
+    [buffer], onProgress, spec.timeout);
 }
 
 /* A closed, frozen or discarded tab must take the model with it: `pagehide` fires on close and on

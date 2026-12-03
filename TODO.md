@@ -80,7 +80,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [ ] Vendor the ONNX weights (env.allowRemoteModels = false) for a fully offline install
 - [ ] Test on real handwritten pages: the 256M checkpoint describes, it does not transcribe
 - [ ] A "re-describe" / edit action for a caption that is wrong (not just re-run the pipeline)
-- [ ] Try LFM2.5-VL-450M (~385 MB, q4f16) on the same pages, as the bench's next step up
+- [x] Try bigger vision models on the dev machine on the same pages: SmolVLM-500M and 2.2B both run on WASM (489 MB / 1.76 GB, 20.7 s / 72.9 s load; 2.2B costs ~3 GiB of RAM)
+- [x] Offer the caption checkpoint as a choice (`collection.vlm.model`): 500M reads a printed title 256M invents, at about six times the time (267 vs 489 MB, ~20 s vs ~2 min a page)
+- [x] Send the chosen checkpoint with every caption job, so a lending laptop reads with the organizer's model, not its own default
+- [ ] No model choice for classification: one-word material was 2/4, 1/4 and 0/4 with size against `classifyPage`'s 26/26 — settled, not an open question
+- [ ] 2.2B is not offered (155 s for 60 tokens); revisit only with a WebGPU adapter and an explicit warning
+- [ ] Re-check the 500M caption on a photographed page: the ladder used the rendered bed only
+- [ ] Describe one page again after switching checkpoints — today a page keeps the first caption it gets
+- [ ] Try LFM2.5-VL-450M (~385 MB, q4f16) on the same pages, as the next checkpoint to measure
 - [ ] Clear a `caption` from the gallery, and re-run one page after a model or address change
 - [ ] A caption/title field for an untitled print or map — without it a graphic page is findable only as `graphic`
 - [ ] Capture size for fine detail: 2400 px long edge is access-grade; offer a larger mode for blueprints and engravings

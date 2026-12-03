@@ -23,9 +23,13 @@ export const DEFAULT_COLLECTION = {
   ocrEnabled: true,
   facesEnabled: false,   // detection only, off by default (§4: no model for a disabled feature)
   /* A vision model runs inside this page (transformers.js + SmolVLM ONNX). Off by
-     default; the weights come down once and are cached by the browser. */
+     default; the weights come down once and are cached by the browser. `model` names
+     the checkpoint: '256m' is the quick default, and '500m' reads a printed title the
+     small one invents at about six times the time (measured, testbed/report.md,
+     2026-12-03). */
   vlm: {
     enabled: false,
+    model: '256m',
   },
   nextEventUrl: '',
 };

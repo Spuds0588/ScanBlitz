@@ -300,7 +300,7 @@ function announceCaption(state) {
   try { L.conn.send({ t: 'capable', caption: state }); } catch { /* link gone */ }
 }
 
-function startPictures() {
+function startPictures(model) {
   if (L.caption === 'ready') return Promise.resolve();
   if (captionLoad) return captionLoad;
   L.caption = 'loading';
@@ -308,7 +308,9 @@ function startPictures() {
   captionLoad = (async () => {
     try {
       if (!vlmMod) vlmMod = await import('./vlm.js');
-      await vlmMod.loadModel();
+      /* The Host sends the checkpoint with the job, so a lent laptop reads with the
+         model the organizer chose rather than this tab's own default. */
+      await vlmMod.loadModel(null, model);
       L.caption = 'ready';
       announceCaption('ready');
       log.ok('picture model ready');
@@ -325,7 +327,7 @@ function startPictures() {
 async function runCaption(meta, buffer) {
   const t0 = performance.now();
   try {
-    if (L.caption !== 'ready') await startPictures();
+    if (L.caption !== 'ready') await startPictures(meta.model);
     if (L.caption !== 'ready') throw new Error('picture model unavailable');
     const blob = new Blob([buffer], { type: 'image/jpeg' });
     /* A description is the one job long enough (20–33 s a page) to outlive the link that asked
@@ -337,7 +339,7 @@ async function runCaption(meta, buffer) {
       log.warn('the host went quiet; stopping this description');
       if (vlmMod) vlmMod.dispose();
     }, 5000);
-    const text = await vlmMod.captionBlob(blob).finally(() => clearInterval(quiet));
+    const text = await vlmMod.captionBlob(blob, { model: meta.model }).finally(() => clearInterval(quiet));
     L.captions += 1;
     L.ms += Math.round(performance.now() - t0);
     paintStats();

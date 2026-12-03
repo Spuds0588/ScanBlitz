@@ -870,3 +870,44 @@ band is the thing that works) and was removed. The real bug behind the one false
 mid-round was that a patch had deleted the 6% width floor; restoring the floor fixed it without
 the gate. Nothing else was traded away: every page either held or improved.
 
+## The vision-model ladder — 256M, 500M and 2.2B on this laptop (2026-12-03)
+
+The caption feature named one checkpoint, and the question was whether a bigger one is worth
+offering. `testbed/vlm-bench.html` ran each checkpoint over the rendered bed with the shipped
+prompt, the shipped streamer and the stored page bytes: captioned and uncaptioned plates, a
+letter, and four material questions on a dev machine (i5-8350U, 4 cores / 8 threads, 15 GB RAM,
+Intel UHD 620, Chrome 158, **no WebGPU adapter** — so this is the WASM path the app uses).
+
+| checkpoint | q4 weights | load | a caption | the captioned plate (`graphic-02-a`) | uncaptioned line drawing | one-word material |
+| --- | --- | --- | --- | --- | --- | --- |
+| SmolVLM-256M (shipped) | 267 MB | 0.7 s cached | 17–37 s, median 19 s | "…two boats, labeled as "The Schooner" and "Elliott". The drawing is dated 1872." — name and year invented | 17 invented words | **2/4** |
+| SmolVLM-500M | 489 MB | 20.7 s | 28–126 s, median 123 s | ""Title": "The schooner Ann and Elizabeth" - Date: "16 1875"" — title right, date wrong | 106 invented words | **1/4** |
+| SmolVLM-2.2B | 1759 MB | 72.9 s | 155.6 s for a 60-token cap (a full caption is about 6 min) | "Plain 1: (Anne and Elizabeth, 1837) From going to the coast's collection." — title and year right, plate and collection mangled | not run (no budget) | **0/4** |
+
+- **The dev machine runs all three.** Peak memory while the 2.2B loaded: `free -h` used went
+  from 3.4 to 6.4 GiB (≈3 GiB for 1.76 GB of weights plus their context) with 9.1 GiB still
+  available — no OOM and no swap use.
+- **Bigger reads printed text better and still guesses.** 256M invented a name ("Elliott") and
+  a year (1872); 500M read "Ann and Elizabeth" and wrote "16 1875"; 2.2B read "Anne and
+  Elizabeth, 1837" and mangled the plate number. Every size, against its own prompt ("Do not
+  guess names, places or dates"), guessed a date. Bigger is a better description, not a
+  trustworthy transcription.
+- **Bigger is much slower.** On this laptop a full caption is about 20 s on 256M, about two
+  minutes on 500M and about six minutes on 2.2B. A 26-page party is therefore roughly 9 minutes,
+  ~50 minutes and over 2.5 hours of describing.
+- **Material is not a question to ask a model.** `classifyPage` gets 26/26 on this bed; asked in
+  one word, the checkpoints got 2/4, 1/4 and 0/4 — and the bigger the model, the more often it
+  called a blank sheet "graphic". So classification keeps its pixel rules and gets no model option.
+
+What shipped from this: `collection.vlm.model` names the checkpoint (`'256m'` default, `'500m'`
+optional), `#opt-vlm` shows the two as a row of buttons, and every caption job carries the key so
+a lending laptop reads with the organizer's checkpoint. The 2.2B is not offered: six minutes a page
+on the laptop that must keep acking phones is not a party setting.
+
+The trap that made this measurable: without a `TextStreamer` with `skip_prompt: true` (or cutting
+at the last `Assistant:`), `batch_decode` over the whole sequence returns the prompt itself as the
+"caption". The shipped page hides that behind its streamer; the bench now mirrors it.
+
+The raw rows are kept for the last checkpoint only — the bench rewrites its file on every
+run — in `testbed/vlm-bench-2026-12-03.json` (the 2.2B run); the 256M and 500M rows are
+the numbers above, from the same bench.

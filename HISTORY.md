@@ -4,6 +4,37 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-03 (fifty-third round) — a bigger caption model is a trade, not a free win
+
+Measured a ladder on the dev machine (`testbed/vlm-bench.html`, WASM path, Chrome 158, no WebGPU):
+SmolVLM-256M (267 MB, 0.7 s cached load, 17–37 s a caption), 500M (489 MB, 20.7 s load,
+28–126 s a caption) and 2.2B (1759 MB, 72.9 s load, 155.6 s for 60 tokens). All three run; the
+2.2B cost ≈3 GiB of RAM with 9.1 GiB still free.
+- **Bigger reads printed text better and still invents.** 256M invented "Elliott" and 1872;
+  500M read "The schooner Ann and Elizabeth" and wrote "16 1875"; 2.2B read "Anne and
+  Elizabeth, 1837" and wrote "Plain 1". Every size guessed a date.
+- **One-word material got worse with size** (2/4, 1/4, 0/4 against the pixel rules' 26/26), so
+  classification gets no model option.
+- **Shipped an optional caption checkpoint:** `collection.vlm.model` ('256m' default, '500m'
+  optional), two `#vlm-model` buttons in setup, and the key in every caption job so a lending
+  laptop reads with the organizer's checkpoint. 2.2B is not offered.
+- **Found the trap that made captions look broken:** `batch_decode` over the whole sequence
+  starts with the prompt; only the streamer's `skip_prompt` (or cutting at the last `Assistant:`)
+  leaves the caption. Also fixed a latent `ReferenceError` in the shipped worker's
+  no-chat-template fallback (`${system}` → `${SYSTEM}`), and `#caption-line` no longer claims a
+  page is "on …" while no save folder is chosen.
+
+**Verified.** `node --check` on the six modules; the typed bed re-run on the edited code:
+99.62% chars, 99.37% bag F1, order 20/20, material 26/26, PII 1.0/1.0, 13 PDFs / 26 pages /
+0 skipped, 26/26 folder files byte-equal (unchanged). Host smoke in headed Chrome: both buttons
+paint with `aria-pressed`, the choice persists across a reload, zero console errors. A real caption
+could not be run in the host page here because the tab has no save folder chosen (that needs the OS
+folder picker), so the bench is the only captioned test.
+
+**Not tested:** a real camera or a phone (this feature is host-only), a lending laptop switching
+checkpoints end to end, and 500M or 2.2B on a machine with a WebGPU adapter (this one has none).
+
+
 ## 2026-12-03 (fifty-second round) — 95% on every axis, from one run
 
 Second pass on the typed bed, this time repairing the three measured gaps rather than reporting
