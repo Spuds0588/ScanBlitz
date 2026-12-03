@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ScanBlitz — typed-bed harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; max-width: 900px; }
+  h1 { font-size: 1.4rem; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
+  #log { white-space: pre-wrap; background: #f4f4f0; padding: 12px; border-radius: 6px; }
+  button { font: inherit; padding: 10px 14px; margin: 4px 6px 4px 0; }
+</style>
+</head>
+<body>
+<h1>Typed-bed harness</h1>
+<p>Dev-only. Serves the app modules, runs the real <code>classifyPage</code> / <code>refineMaterial</code> /
+<code>recognize</code> / <code>findPII</code> over <code>testbed/targets.json</code>, and writes
+<code>acc.json</code> for <code>testbed/score.py</code>. Serve the repo root over http and open
+<code>/testbed/harness.html</code>.</p>
+<button id="run">Run the bed (auto)</button>
+<button id="folder">Build a folder</button>
+<button id="books">Re-read 10 book photographs</button>
+<button id="save">Save results</button>
+<pre id="log">loading modules…</pre>
+<script type="module">
+import * as A from '../assets/archive.js';
+import * as O from '../assets/ocr.js';
+
+const logEl = document.getElementById('log');
+const say = (s) => { logEl.textContent += '\n' + s; };
+
+const flat = (s) => (s || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
+const loose = (s) => flat(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const wordList = (s) => loose(s).split(' ').filter(Boolean);
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = new Uint32Array(b.length + 1);
+  let cur = new Uint32Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j++) {
+      const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
+      const x = prev[j] + 1, y = cur[j - 1] + 1, z = prev[j - 1] + cost;
+      cur[j] = x < y ? (x < z ? x : z) : (y < z ? y : z);
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[b.length];
+}
+function accuracy(pred, truth, norm) {
+  const p = norm(pred), t = norm(truth);
+  if (!t.length) return p.length === 0 ? 1 : 0;
+  return Math.max(0, 1 - levenshtein(p, t) / t.length);
+}
+function bagF1(pred, truth) {
+  const t = wordList(truth), p = wordList(pred);
+  if (!t.length) return p.length ? 0 : 1;
+  const count = new Map();
+  for (const w of t) count.set(w, (count.get(w) || 0) + 1);
+  let hit = 0;
+  for (const w of p) { const n = count.get(w) || 0; if (n > 0) { count.set(w, n - 1); hit++; } }
+  const precision = p.length ? hit / p.length : 0, recall = hit / t.length;
+  return precision + recall ? 2 * precision * recall / (precision + recall) : 0;
+}
+function lineStats(pred, truth) {
+  const out = loose(pred);
+  const lines = (truth || '').split('\n').map(loose).filter((l) => l.split(' ').length >= 3);
+  if (!lines.length) return { lines: 0, hit: 1 };
+  let hit = 0;
+  for (const l of lines) if (out.includes(l)) hit++;
+  return { lines: lines.length, hit: hit / lines.length };
+}
+function orderScore(pred, truth) {
+  const out = loose(pred);
+  const lines = (truth || '').split('\n').map(loose).filter((l) => l.split(' ').length >= 3);
+  const pos = lines.map((l) => out.indexOf(l));
+  let pairs = 0, ok = 0;
+  for (let i = 0; i + 1 < pos.length; i++) {
+    if (pos[i] < 0 || pos[i + 1] < 0) continue;
+    pairs++;
+    if (pos[i] < pos[i + 1]) ok++;
+  }
+  return pairs ? ok / pairs : 1;
+}
+const wordsOfText = (s) => (s || '').split(/\s+/).filter(Boolean).length;
+
+const canvas = document.createElement('canvas');
+
+async function grayCanvas(blob, scale = 1) {
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = Math.min(3600, Math.round(bmp.width * scale));
+  c.height = Math.min(4800, Math.round(bmp.height * scale));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data, n = d.length / 4;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) {
+    const v = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    hist[v]++;
+  }
+  let acc = 0, lo = 0, hi = 255;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.01) { lo = i; break; } }
+  acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.99) { hi = i; break; } }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(0, Math.min(255, ((d[i * 4] - lo) * 255 / span) | 0));
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const blobOf = (c) => new Promise((res) => c.toBlob(res, 'image/png'));
+
+async function prepare(blob, variant) {
+  if (variant === 'auto' || variant === 'psm11') return blob;
+  const c = await grayCanvas(blob, variant === 'gray2x' ? 1.6 : 1);
+  const g = c.getContext('2d');
+  if (variant === 'otsu') {
+    const img = g.getImageData(0, 0, c.width, c.height);
+    const d = img.data, n = d.length / 4;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) hist[d[i * 4]]++;
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let sumB = 0, wB = 0, best = 0, thr = 128;
+    for (let i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue;
+      const wF = n - wB; if (!wF) break;
+      sumB += i * hist[i];
+      const mB = sumB / wB, mF = (sum - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > best) { best = between; thr = i; }
+    }
+    for (let i = 0; i < n; i++) {
+      const v = d[i * 4] > thr ? 255 : 0;
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  return await blobOf(c);
+}
+
+/* One worker per segmentation mode, so a PSM number is either real or absent. */
+let psmWorker = null;
+async function workerWith(psm) {
+  if (!window.Tesseract) await O.init(null, 'eng');
+  if (psmWorker && psmWorker.psm === psm) return psmWorker.w;
+  if (psmWorker) await psmWorker.w.terminate().catch(() => {});
+  const w = await window.Tesseract.createWorker('eng', 1, {});
+  await w.setParameters({ tessedit_pageseg_mode: String(psm) });
+  psmWorker = { w, psm };
+  return w;
+}
+async function recognizePsm(image, psm) {
+  const w = await workerWith(psm);
+  const { data } = await w.recognize(image);
+  const text = (data.text || '').replace(/\r/g, '').trim();
+  return { text, confidence: data.confidence || 0, lines: text.split('\n').map((s) => s.trim()).filter(Boolean) };
+}
+
+window.ACC = { state: 'idle', rows: [], done: 0, total: 0 };
+
+window.runTargets = async ({ variant = 'auto', only = null } = {}) => {
+  const manifest = await (await fetch('/testbed/targets.json')).json();
+  const pages = only ? manifest.pages.filter((p) => only.includes(p.pageId)) : manifest.pages;
+  ACC.state = 'running'; ACC.rows = []; ACC.done = 0; ACC.total = pages.length; ACC.variant = variant;
+  for (const p of pages) {
+    try {
+      const blob = await (await fetch('/testbed/' + p.file)).blob();
+      const look = await A.classifyPage(blob);
+      let res;
+      if (variant === 'psm11' || variant === 'psm12') {
+        res = await recognizePsm(blob, variant.slice(3));
+      } else {
+        res = await O.recognize(await prepare(blob, variant), null);
+      }
+      const words = wordsOfText(res.text);
+      const material = A.refineMaterial(look.material, {
+        words, conf: res.confidence, spread: look.spread, rowGap: look.rowGap,
+        inkCoverage: look.inkCoverage, colourfulness: look.colourfulness,
+        edges: look.edges || 0, textCover: res.textCover === undefined ? null : res.textCover,
+        textSpan: res.textSpan || 0, layout: O.lineShape(res.lines),
+      });
+      const lines = lineStats(res.text, p.text);
+      ACC.rows.push({
+        pageId: p.pageId, docId: p.docId, kind: p.kind, variant, file: p.file,
+        charAcc: accuracy(res.text, p.text, flat),
+        charAccLoose: accuracy(res.text, p.text, loose),
+        bagF1: bagF1(res.text, p.text),
+        lineHit: lines.hit, lines: lines.lines,
+        order: orderScore(res.text, p.text),
+        conf: res.confidence, split: !!res.split, sparse: !!res.sparse,
+        words, truthWords: p.words,
+        material, truthMaterial: p.material,
+        look: {
+          ink: look.inkCoverage, colour: look.colourfulness, spread: look.spread,
+          rowGap: look.rowGap, lum: look.meanLum, sheetInk: look.sheetInk,
+          edges: look.edges, textCover: res.textCover, textSpan: res.textSpan,
+        },
+        flags: O.findPII(res.text).map((f) => f.id),
+        truthPii: p.pii,
+        text: res.text, truth: p.text,
+      });
+    } catch (e) {
+      ACC.rows.push({ pageId: p.pageId, variant, error: String(e) });
+    }
+    ACC.done += 1;
+  }
+  ACC.state = 'done';
+  return ACC.rows.length;
+};
+
+/* Saving and generation over the rows of the last run. */
+window.buildFolder = async () => {
+  const log = { info() {}, warn() {}, error() {}, ok() {}, debug() {} };
+  const rows = ACC.rows.filter((r) => !r.error);
+  const manifest = await (await fetch('/testbed/targets.json')).json();
+  const byId = new Map(manifest.pages.map((p) => [p.pageId, p]));
+  const root = await navigator.storage.getDirectory();
+  const name = 'acc-' + Date.now();
+  const dir = await root.getDirectoryHandle(name, { create: true });
+  const a = new A.Archive(log);
+  a.dir = dir;
+  a.sessionCode = 'ACCTGT';
+  a.collection = {
+    ...A.DEFAULT_COLLECTION,
+    title: 'Typed target pages', source: 'ScanBlitz test bed', rights: 'CC0-1.0',
+    ocrEnabled: true, piiEnabled: true,
+  };
+  for (const r of rows) {
+    const page = byId.get(r.pageId);
+    const blob = await (await fetch('/testbed/' + page.file)).blob();
+    await a.addPage({
+      pageId: r.pageId, docId: r.docId, seq: 1, blob, sha: `sha-${r.pageId}`,
+      stationId: 'accuracy-harness', volunteerName: 'Accuracy harness',
+      material: r.material,
+      inkCoverage: r.look.ink, colourfulness: r.look.colour, spread: r.look.spread,
+      rowGap: r.look.rowGap, meanLum: r.look.lum, sheetInk: r.look.sheetInk, edges: r.look.edges,
+      textCover: r.look.textCover, textSpan: r.look.textSpan,
+    });
+    await a.updatePage(r.pageId, {
+      ocrText: r.text, ocrStatus: 'done', ocrConf: Math.round(r.conf),
+      piiFlags: O.findPII(r.text),
+      reviewCleared: r.flags.length === 0,
+      material: r.material,
+      needsCitation: r.material === 'graphic'
+        && A.readableWords({ ocrText: r.text, ocrStatus: 'done', ocrConf: r.conf }) < 5,
+    });
+  }
+  await a.writeManifest();
+
+  const read = async (n) => (await (await dir.getFileHandle(n)).getFile()).text();
+  const jsonl = (await read('archive.jsonl')).trim().split('\n').map(JSON.parse);
+  const win = {};
+  new Function('window', await read('archive-data.js'))(win);
+  const data = win.__SB_ARCHIVE;
+  const viewer = await read('viewer.html');
+
+  let bytesOk = 0;
+  for (const rec of jsonl) {
+    const parts = rec.relativePath.split('/');
+    const nm = parts.pop();
+    let d = dir;
+    for (const seg of parts) d = await d.getDirectoryHandle(seg);
+    const f = await (await d.getFileHandle(nm)).getFile();
+    if (f.size === rec.bytes) bytesOk++;
+  }
+  const textOk = jsonl.filter((rec) => {
+    const row = rows.find((r) => r.pageId === rec.pageId);
+    return row && rec.ocrText === row.text && rec.ocrConf === Math.round(row.conf);
+  }).length;
+
+  const { files, skipped } = await A.exportPdfs(a, log);
+  const pdfDir = await dir.getDirectoryHandle('pdf');
+  const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+  const pdfs = [];
+  for await (const [nm, fh] of pdfDir.entries()) {
+    const bytes = new Uint8Array(await (await fh.getFile()).arrayBuffer());
+    const pdf = await PDFDocument.load(bytes);
+    pdfs.push({ name: nm, pages: pdf.getPageCount(), bytes: bytes.length });
+  }
+  const expectPages = {};
+  for (const r of rows) expectPages[r.docId] = (expectPages[r.docId] || 0) + 1;
+  const pdfWrong = pdfs.filter((p) => p.pages !== expectPages[p.name.replace(/\.pdf$/, '')]);
+  const pdfPageTotal = pdfs.reduce((s, p) => s + p.pages, 0);
+
+  const csvLines = A.buildDublinCoreCsv(a).split('\r\n').filter(Boolean);
+  const searchable = data.pages.filter((p) => (p.ocrConf || 0) >= 55);
+  const hits = (n) => searchable.filter((p) => (p.ocrText || '').toLowerCase().includes(n)).length;
+
+  window.FOLDER = {
+    folder: name,
+    pages: jsonl.length, bytesOk, textOk, dataPages: data.pages.length,
+    viewerHasSearch: viewer.includes('id="q"'),
+    csvRows: csvLines.length - 1,
+    csvDescribed: csvLines.slice(1).filter((l) => /,"[^"]{20,}"/.test(l)).length,
+    searchablePages: searchable.length,
+    wainwrightHits: hits('wainwright'), junkHits: hits('qxzvbn'),
+    needsCitation: jsonl.filter((r) => r.needsCitation).length,
+    pdfFiles: files, pdfSkipped: skipped, pdfPages: pdfPageTotal, pdfWrong: pdfWrong.length,
+    pdfBytes: pdfs.reduce((s, p) => s + p.bytes, 0),
+    types: jsonl.reduce((m, p) => (m[p.material] = (m[p.material] || 0) + 1, m), {}),
+  };
+  return window.FOLDER;
+};
+
+/* The photographed bed, no transcripts: material, words, confidence, and a false-split check. */
+window.runBooks = async (limit = 10) => {
+  const man = await (await fetch('/testbed/manifest.json')).json();
+  const books = man.documents.filter((d) => d.source === 'books').slice(0, limit);
+  const out = [];
+  for (const d of books) {
+    const blob = await (await fetch('/testbed/' + d.file)).blob();
+    const look = await A.classifyPage(blob);
+    const res = await O.recognize(blob, null);
+    const words = wordsOfText(res.text);
+    const material = A.refineMaterial(look.material, {
+      words, conf: res.confidence, spread: look.spread, rowGap: look.rowGap,
+      inkCoverage: look.inkCoverage, colourfulness: look.colourfulness,
+      edges: look.edges || 0, textCover: res.textCover === undefined ? null : res.textCover,
+      textSpan: res.textSpan || 0, layout: O.lineShape(res.lines),
+    });
+    out.push({
+      id: d.file.split('/').pop(), base: look.material, material,
+      words, conf: Math.round(res.confidence), split: !!res.split,
+      sheetInk: look.sheetInk, edges: look.edges, textCover: res.textCover,
+    });
+  }
+  window.BOOKS = { rows: out, state: 'done' };
+  return out;
+};
+
+window.saveAll = async () => {
+  const res = await fetch('/?path=acc.json', {
+    method: 'POST',
+    body: JSON.stringify({ [ACC.variant || 'auto']: ACC.rows }),
+  });
+  return res.status;
+};
+
+/* A read at one segmentation mode, for measuring a knob instead of guessing it. */
+window.psmRead = async (id, psm) => {
+  const manifest = await (await fetch('/testbed/targets.json')).json();
+  const p = manifest.pages.find((q) => q.pageId === id);
+  const blob = await (await fetch('/testbed/' + p.file)).blob();
+  const res = await recognizePsm(blob, String(psm));
+  return { pageId: id, psm, conf: Math.round(res.confidence), words: wordsOfText(res.text), text: res.text };
+};
+
+window.SBACC = { A, O, ready: true };
+say('modules loaded. Run the bed, then "Save results" for score.py.');
+
+document.getElementById('run').onclick = async () => {
+  await window.runTargets({ variant: 'auto' });
+  say(`bed done: ${ACC.rows.length} pages, ${ACC.rows.filter((r) => r.split).length} split`);
+};
+document.getElementById('folder').onclick = async () => {
+  const f = await window.buildFolder();
+  say('folder: ' + JSON.stringify(f));
+};
+document.getElementById('books').onclick = async () => {
+  const rows = await window.runBooks(10);
+  say('books: ' + rows.map((r) => `${r.id.slice(0, 18)} ${r.material} w${r.words} c${r.conf} split:${r.split}`).join('\n'));
+};
+document.getElementById('save').onclick = async () => {
+  say('saved: ' + await window.saveAll());
+};
+</script>
+</body>
+</html>

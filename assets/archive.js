@@ -190,7 +190,7 @@ export async function classifyPage(blob) {
  */
 export function refineMaterial(base, {
   words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0, layout = null,
-  edges = 0,
+  edges = 0, textCover = null, textSpan = 0,
 } = {}) {
   const score = words * Math.max(0, Math.min(1, conf / 100));
   if (base === 'blank') {
@@ -245,6 +245,15 @@ export function refineMaterial(base, {
     if (rowGap >= 0.3 && words >= 5) return 'text';
     return base;
   }
+  /* A picture with a caption is a picture. The caption is a few short lines under a drawing,
+     and every word-shaped test calls it a page of writing; where the ink lies says otherwise —
+     most of the page's ink is outside the lines that were read, and those lines cover only a
+     strip of the page. `textCover` and `textSpan` come from the reader's own line boxes;
+     measured on the rendered bed a plate reads 0.07–0.18 cover over a 0.06–0.14 span, a title
+     page 1.0 over 0.55 once its display type is read. Only a `graphic` base can be kept this
+     way, so a text page cannot become a picture by it. */
+  if (base === 'graphic' && words < 80 && textCover !== null && textCover < 0.45
+      && textSpan > 0 && textSpan < 0.25) return 'graphic';
   /* Ink confined to a block with white around it is a letter, however dense.
      Measured on fixtures: typed 0.64 spread / 0.68 row gap, dense typed 1.0 / 0.445,
      thin-line map 0.84 / 0.008, line drawing 0.56 / 0.922. */
@@ -985,6 +994,10 @@ export class Archive {
       sheetInk: capture.sheetInk || 0,
       /* Share of sharp pixel steps: a shadow is smooth, a mark is not. */
       edges: capture.edges || 0,
+      /* Share of the ink that lies inside the text lines read on this page, and how much of
+         the page's height those lines span. */
+      textCover: capture.textCover === undefined ? null : capture.textCover,
+      textSpan: capture.textSpan || 0,
       colourfulness: capture.colourfulness || 0,
       spread: capture.spread || 0,
       rowGap: capture.rowGap || 0,

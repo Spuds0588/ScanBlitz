@@ -6,6 +6,10 @@ JPEG q0.86). Every image is a
 **photograph** of a sheet, not a scanner output — that is the point. The pages the
 volunteers shoot sit on tables under bad light, at an angle, sometimes held in a hand.
 
+`harness.html` drives the rendered set through the real modules in a browser (serve the repo
+root, open `/testbed/harness.html`, "Run the bed", "Save results", then `python3
+testbed/score.py` on the saved file); it is dev-only and imports nothing from a build.
+
 A second, rendered set — **26 pages of 13 typed documents with exact transcripts**
 (`targets.py`, `targets.json`, `targets/` gitignored) — exists because none of the four
 photographed sources has ground truth, so OCR accuracy had no score. These are the kinds of

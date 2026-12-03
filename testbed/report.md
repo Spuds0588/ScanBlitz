@@ -795,3 +795,78 @@ sensor. The photographed bed still has no transcripts, so the 95% number is a ty
 number; ten book photographs re-read after these changes fired no split and kept their material
 on nine (the tenth, a page that had read as six words, now reads 139 and files `text`).
 A real phone, a real two-page spread and a rotated index remain unmeasured.
+
+---
+
+## Clearing 95% on every axis (2026-12-03, second run)
+
+The owner's bar was 95% on every measured axis, with no page left in the twenties. Three
+defects stood in the way, each fixed as a defect and re-measured on the whole bed
+(`results-2026-12-03f.json`, printed by `score.py`).
+
+**The rotated index was a frame problem, not a file problem.** The band test profiled the page
+upright; at 1.3 degrees of tilt no column is empty at all, so a two-column page had no gutter to
+find. `columnSplit` now profiles the 400 px sample at half-degree steps from -4 to +4 and keeps
+the angle whose widest empty vertical band sits near the middle, then cuts the halves from the
+page deskewed to that angle. Measured: the upright index has its widest band at -0.5 degrees
+(14.8% of the sheet), the tilted capture at +1.5 (12.4%); the ledger's widest gap is 3–4% at every
+angle and a close-up of a book page 0.3%, so the restored 6% floor keeps both whole. Index:
+**0.282 → 0.996** on the tilted capture, 0.983 on the upright one (0.985 before; it is read at
+-0.5 degrees now and loses 0.2 points, inside the same band).
+
+**Display type needed the other segmentation mode.** A 150 px title page read 15 of its 17
+words: `THE` and `WAINWRIGHT` were dropped by the default layout guess (0.887 character
+accuracy, both captures). Sparse text (PSM 11) finds isolated words as isolated words. It runs in
+a **separate worker** — re-parameterising the page worker left its line boxes collapsed to the
+whole page for every page after it, which then filed a plate as text — and only for pages that
+read under 30 words, keeping the sparse read only when it yields more words at confidence 60 or
+more. Title: **0.887 → 1.000**, 17 of 17 words on both captures; the plate's 15-word caption and
+a drawing's five fragments come back no longer, so the better read is kept. Unlike PSM 6 earlier,
+this knob changes the output, so the numbers above are evidence.
+
+**A caption under a picture is not a page of writing.** The plate's ink coverage, colourfulness
+and confidence are those of a title page. What separates them is where the ink lies relative to
+the lines that were read: the plate reads 0.07–0.17 of its ink inside its caption's line boxes,
+covering a 0.06–0.14 strip of the page; a title page after its display type is read covers 0.38
+over 0.53, and a letter 0.93. That measurement (`textCover`, `textSpan`) is taken inside
+`recognize` from the reader's own line boxes against a per-block ink level, so a shadow is not
+ink. `refineMaterial` keeps a `graphic` base when the cover is under 0.45 and the span under
+0.25. Plates: **`text` → `graphic`**, both captures.
+
+**Metadata.** Material **26/26** (24/26 before). PII recall **1.000**, precision **1.000** (was
+recall 0.833, precision 1.0 against a wrong expectation): the harsh capture read
+`Routing number 01 1000015`, one space inside the number, and the rule demanded nine adjacent
+digits; digit groups separated by a single space or hyphen are now one number. The privacy
+letter's fixture also expected no account number although the page carries `Account No.
+44-2189-77` — the expectation was corrected, not the rule relaxed.
+
+**The whole bed, one run.**
+
+| | before | now |
+|---|---|---|
+| character accuracy (20 transcript pages) | 94.9% | **99.62%** |
+| bag-of-words F1 | 98.5% | **99.37%** |
+| whole-line coverage | 96.6% | **97.0%** |
+| reading order, exact | 20/20 | **20/20** |
+| worst page | 76.1% | **98.3%** |
+| material | 24/26 | **26/26** |
+| PII recall / precision | 1.0 / 0.875 | **1.0 / 1.0** |
+
+**Saving and generation, same run.** 26/26 archive files at the recorded size, 26/26 JSONL rows
+byte-equal in text and confidence, `archive-data.js` 26 pages, viewer search present, 22 pages
+searchable at confidence 55+, `wainwright` finds 12 pages, junk finds 0, CSV 26 rows with 18
+descriptions, 13 PDFs holding 26 pages with 0 skipped and no wrong page count, `needsCitation` on
+the two drawings only.
+
+**The book photographs.** Ten re-read: no false split, and the same ten material verdicts as the
+recorded run (seven text, three graphic). One is a close-up photographed at about 75 degrees;
+the angle search finds a 0.3% band on it at best, under the 6% floor, so it is read whole — which
+is the behaviour wanted, though it still reads 177 words at confidence 29 because a sideways
+camera is not something this reader recovers.
+
+**What was tried and dropped.** A row-ladder gate (empty rows / sheet rows) before trusting a
+rotated gutter: it rejected the tilted index (the ladder reads 0.0 under its shadow while the
+band is the thing that works) and was removed. The real bug behind the one false split seen
+mid-round was that a patch had deleted the 6% width floor; restoring the floor fixed it without
+the gate. Nothing else was traded away: every page either held or improved.
+

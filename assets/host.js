@@ -1974,6 +1974,8 @@ async function pumpOcr() {
         inkCoverage: rec.inkCoverage,
         colourfulness: rec.colourfulness,
         edges: rec.edges || 0,
+        textCover: res.textCover === undefined ? null : res.textCover,
+        textSpan: res.textSpan || 0,
         layout: res.layout,
       });
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */

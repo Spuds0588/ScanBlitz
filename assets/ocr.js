@@ -14,6 +14,11 @@ const CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.
 let libPromise = null;
 let workerPromise = null;
 let worker = null;
+/* Sparse text gets its own worker: re-parameterising the page worker left its line boxes
+   collapsed to the whole page for the pages that followed, which filed a plate with a caption
+   as text. A worker set to one segmentation mode for its whole life cannot leak that state. */
+let sparseWorker = null;
+let sparsePromise = null;
 let lang = 'eng';
 
 /* The reader must not outlive its work. A Tesseract worker is a real renderer process holding a
@@ -61,6 +66,20 @@ export function capabilities() {
  * @param {string} langCode e.g. 'eng'
  * @param {(p:number, msg:string)=>void} [onProgress]
  */
+async function initSparse(log = null) {
+  if (sparseWorker) return sparseWorker;
+  if (sparsePromise) return sparsePromise;
+  sparsePromise = (async () => {
+    const T = await loadLib();
+    const w = await T.createWorker(lang, 1, {});
+    await w.setParameters({ tessedit_pageseg_mode: '11' });
+    sparseWorker = w;
+    sparsePromise = null;
+    return w;
+  })();
+  return sparsePromise;
+}
+
 export async function init(log = null, langCode = 'eng', onProgress = null) {
   lang = langCode || 'eng';
   if (worker) return worker;
@@ -111,55 +130,98 @@ async function columnSplit(image) {
   const w = bmp.width, h = bmp.height;
   if (w < 600 || h < 600) { if (bmp.close) bmp.close(); return null; }
   const W2 = 400, H2 = Math.max(1, Math.round(h * W2 / w));
-  const c = document.createElement('canvas');
-  c.width = W2; c.height = H2;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(bmp, 0, 0, W2, H2);
-  const d = g.getImageData(0, 0, W2, H2).data;
-  const np = W2 * H2;
-  const lum = new Uint8Array(np);
-  const hist = new Uint32Array(256);
-  for (let i = 0; i < np; i++) {
-    const v = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
-    lum[i] = v;
-    hist[v]++;
-  }
-  let acc = 0, paper = 255;
-  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= np * 0.9) { paper = v; break; } }
-  const inkLevel = paper - 45;
-  let x0 = W2, x1 = -1, y0 = H2, y1 = -1;
-  for (let y = 0; y < H2; y++) {
-    for (let x = 0; x < W2; x++) {
-      if (lum[y * W2 + x] >= paper - 55) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
+  const small = document.createElement('canvas');
+  small.width = W2; small.height = H2;
+  const sg = small.getContext('2d', { willReadFrequently: true });
+  sg.drawImage(bmp, 0, 0, W2, H2);
+
+  /* The page is profiled at an angle, because a photographed page is almost never square to
+     the frame. At 1.3 degrees of tilt the gutter leans across the sheet and no column is empty
+     at all, so the upright profile finds nothing and the page is read row-major; rotated back
+     by its own angle the same page shows a clean gutter. So the angle is measured, not
+     assumed: profile at half-degree steps and keep the one whose widest empty vertical band is
+     widest. Measured on the rendered bed: the upright index 10.7% at 0, the tilted twin 12.4%
+     at +1.3 (14.8% at -0.5 for the upright one, so the search also finds the sub-degree tilt a
+     "clean" capture has), and a close-up of a book page 0.3% at every angle — under the 6%
+     floor, so the search cannot cut a single column in two. */
+  const profileAt = (rad) => {
+    const c = document.createElement('canvas');
+    c.width = W2; c.height = H2;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    /* A turned page leaves transparent corners, and a transparent pixel reads as black —
+       which the ink profile then counts as a hard black column down each edge and the angle
+       search happily "improves" by turning the page 4 degrees. The corners are paper. */
+    g.fillStyle = '#141414';
+    g.fillRect(0, 0, W2, H2);
+    g.translate(W2 / 2, H2 / 2);
+    g.rotate(rad);
+    g.drawImage(small, -W2 / 2, -H2 / 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const d = g.getImageData(0, 0, W2, H2).data;
+    const np = W2 * H2;
+    const lum = new Uint8Array(np);
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < np; i++) {
+      const v = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
+      lum[i] = v;
+      hist[v]++;
+    }
+    let acc = 0, paper = 255;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= np * 0.9) { paper = v; break; } }
+    const inkLevel = paper - 45;
+    let x0 = W2, x1 = -1, y0 = H2, y1 = -1;
+    for (let y = 0; y < H2; y++) {
+      for (let x = 0; x < W2; x++) {
+        if (lum[y * W2 + x] >= paper - 55) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
       }
     }
+    if (x1 < 0 || x1 - x0 < W2 * 0.4 || y1 - y0 < H2 * 0.4) return null;
+    const cols = new Uint16Array(W2);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) if (lum[y * W2 + x] < inkLevel) cols[x]++;
+    }
+    const rows = y1 - y0 + 1;
+    const sheetW = x1 - x0 + 1;
+    return { rad, cols, x0, x1, y0, y1, rows, sheetW };
+  };
+
+  /* The angle is measured: profile at half-degree steps and keep the one whose widest empty
+     vertical band sits near the middle of the sheet. Rotating a page does not change its own
+     gutter width, but it decides whether the gutter is empty at all — a page 1.3 degrees off
+     has no empty column upright and a 12% band at +1.3. Measured on the rendered bed: the
+     upright index 10.7% at 0, the tilted twin 12.4% at +1.3, a ledger's widest inter-column
+     gap 3-4% at every angle (which is why the 6% floor below is what keeps the ledger whole). */
+  const bandOf = (p) => {
+    let bestStart = -1, bestLen = 0, run = 0, runStart = -1;
+    for (let x = p.x0; x <= p.x1; x++) {
+      if (p.cols[x] / p.rows < 0.02) {
+        if (!run) runStart = x;
+        run++;
+        if (run > bestLen) { bestLen = run; bestStart = runStart; }
+      } else run = 0;
+    }
+    const centre = bestStart < 0 ? -1 : (bestStart + bestLen / 2 - p.x0) / p.sheetW;
+    return { bestStart, bestLen, centre };
+  };
+  let best = null, bestBand = { bestStart: -1, bestLen: 0, centre: -1 }, bestScore = 0;
+  for (let deg = -4; deg <= 4.001; deg += 0.5) {
+    const p = profileAt(deg * Math.PI / 180);
+    if (!p) continue;
+    const b = bandOf(p);
+    const score = b.centre >= 0.35 && b.centre <= 0.65 ? b.bestLen : 0;
+    if (!best || score > bestScore) { best = p; bestBand = b; bestScore = score; }
   }
-  if (x1 < 0 || x1 - x0 < W2 * 0.4 || y1 - y0 < H2 * 0.4) { if (bmp.close) bmp.close(); return null; }
-  const cols = new Uint16Array(W2);
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) if (lum[y * W2 + x] < inkLevel) cols[x]++;
-  }
-  const rows = y1 - y0 + 1;
-  const sheetW = x1 - x0 + 1;
-  /* Every empty vertical band, not just the widest one. A two-column page has exactly one
-     (down the middle); a ruled ledger's monospaced columns leave several, and the widest of
-     them sits near the middle — measured on the rendered bed, splitting at that one turned a
-     cash ledger into two half-tables. So: one band, and it must be the page's own gutter. */
-  let bestStart = -1, bestLen = 0, run = 0, runStart = -1;
-  for (let x = x0; x <= x1; x++) {
-    if (cols[x] / rows < 0.02) {
-      if (!run) runStart = x;
-      run++;
-      if (run > bestLen) { bestLen = run; bestStart = runStart; }
-    } else run = 0;
-  }
-  /* A page's own gutter is wide — a tenth of the sheet on the rendered index. A ruled
-     ledger's monospaced columns leave 3–4% gaps, and splitting at one turns the table into
-     two half-tables; measured, that is why this threshold is 6% rather than "the widest". */
+  if (!best) { if (bmp.close) bmp.close(); return null; }
+  const { cols, x0, x1, y0, y1, rows, sheetW } = best;
+  const { bestStart, bestLen } = bestBand;
+  /* A page's own gutter is wide — a tenth of the sheet on the rendered index, and 12% on the
+     tilted twin. A ruled ledger's monospaced columns leave 3-4% gaps, and a close-up of a book
+     page leaves 0.3%; splitting at either turns one column of writing into two. */
   if (bestLen < sheetW * 0.06) { if (bmp.close) bmp.close(); return null; }
   const centre = (bestStart + bestLen / 2 - x0) / sheetW;
   if (centre < 0.35 || centre > 0.65) { if (bmp.close) bmp.close(); return null; }
@@ -167,12 +229,42 @@ async function columnSplit(image) {
   for (let x = x0; x < bestStart; x++) left += cols[x];
   for (let x = bestStart + bestLen; x <= x1; x++) right += cols[x];
   if (left < rows * 2 || right < rows * 2) { if (bmp.close) bmp.close(); return null; }
+
+  /* The halves are cut from the page at the angle the gutter was measured at, so the cut runs
+     down the gutter instead of diagonally through the column beside it. The returned bitmap is
+     therefore the deskewed page, not the original, when an angle was taken. */
+  if (best.rad) {
+    const rad = best.rad;
+    const pad = Math.ceil((Math.abs(Math.sin(rad)) * h + Math.abs(Math.cos(rad) - 1) * w) / 2) + 2;
+    const fw = w + pad * 2, fh = h + pad * 2;
+    const full = document.createElement('canvas');
+    full.width = fw; full.height = fh;
+    const fg = full.getContext('2d');
+    fg.fillStyle = '#f7f5f0';
+    fg.fillRect(0, 0, fw, fh);
+    fg.translate(fw / 2, fh / 2);
+    fg.rotate(rad);
+    fg.drawImage(bmp, -w / 2, -h / 2);
+    if (bmp.close) bmp.close();
+    /* A point at sample column xs sits at the same fraction of the page in the full bitmap. */
+    const mapX = (xs) => (xs - W2 / 2) * (w / W2) + fw / 2;
+    return {
+      bmp: full,
+      left: [0, Math.max(1, Math.round(mapX(bestStart)))],
+      right: [Math.min(fw - 1, Math.round(mapX(bestStart + bestLen))), fw],
+      h: fh,
+      angle: rad,
+      gap: bestLen / sheetW,
+    };
+  }
   const sx = w / W2;
   return {
     bmp,
     left: [Math.max(0, x0 * sx), Math.max(1, bestStart * sx)],
     right: [Math.min(w - 1, (bestStart + bestLen) * sx), Math.min(w, (x1 + 1) * sx)],
     h,
+    angle: 0,
+    gap: bestLen / sheetW,
   };
 }
 
@@ -192,7 +284,10 @@ export async function recognize(image, log = null) {
   try {
     const w = await init(log, lang);
     const split = await columnSplit(image).catch(() => null);
-    let text, confidence;
+    let text, confidence, sparse = false;
+    /* Two-column pages are read as halves; their line boxes are in each half's frame and the
+       page is text by construction, so the ink test is not run on them. */
+    let inkStats = { textCover: null, textSpan: 0 };
     if (split) {
       /* Column-major, the way a person reads an index: left column, then right. */
       const reads = [];
@@ -214,13 +309,51 @@ export async function recognize(image, log = null) {
       }
       confidence = weight ? sum / weight : 0;
     } else {
-      const { data } = await Promise.race([w.recognize(image), stopped]);
+      let { data } = await Promise.race([w.recognize(image), stopped]);
+      /* The line boxes are copied out now: the next recognize on this worker replaces them,
+         and boxes read after a second pass came back empty, which made every plate look like
+         a page whose ink was all text. */
+      /* Copied by value: the worker hands back the same bbox objects each call and the next
+         recognize rewrites them, so a reference left the previous page's boxes pointing at
+         whatever the reader saw next — measured as a plate whose three caption lines spanned
+         the whole page. */
+      const boxesOf = (d) => (d.lines || []).map((l) => ({
+        x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1,
+      }));
+      let boxes = boxesOf(data);
       text = (data.text || '').replace(/\r/g, '').trim();
       confidence = typeof data.confidence === 'number' ? data.confidence : 0;
+      /* A title page of display type reads as a few big words, and the default layout guess
+         drops some of them outright: measured on the rendered bed, "THE" and "WAINWRIGHT"
+         vanished from both captures of a 150 px title page. Sparse text (PSM 11) finds
+         isolated words as isolated words, and recovered all six lines at confidence 95 on
+         both. It is only asked when the page reads as almost no text, so a page of writing
+         costs one pass; a drawing's five fragments and a plate's caption come back no
+         longer, and the better read is kept. */
+      if (wordsIn(text) < 30) {
+        try {
+          const sw = await initSparse(log);
+          const alt = await Promise.race([sw.recognize(image), stopped]);
+          const altText = (alt.data.text || '').replace(/\r/g, '').trim();
+          const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
+          if (wordsIn(altText) > wordsIn(text) && altConf >= 60) {
+            data = alt.data;
+            boxes = boxesOf(data);
+            text = altText;
+            confidence = altConf;
+            sparse = true;
+          }
+        } catch { /* a sparse miss leaves the page read as it was */ }
+      }
+      inkStats = await textInk(image, boxes).catch(() => inkStats);
     }
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
-    return { text, confidence, lines, layout: lineShape(lines), split: !!split };
+    return {
+      text, confidence, lines, layout: lineShape(lines), split: !!split, sparse, ...inkStats,
+      splitAngle: split ? +(split.angle * 180 / Math.PI).toFixed(1) : 0,
+      splitGap: split ? +(split.gap || 0).toFixed(3) : 0,
+    };
   } finally {
     pending.delete(abort);
     /* A page abandoned by a forced stop does not touch the accounting: it belongs to the
@@ -234,6 +367,76 @@ export async function recognize(image, log = null) {
       }
     }
   }
+}
+
+/**
+ * How much of the page's ink sits inside the lines that were read, and how much of the page's
+ * height those lines span.
+ *
+ * A page of writing is its own ink: line boxes cover nearly all of it. A drawing with a caption
+ * is not — the picture's strokes lie outside the caption's line boxes, and the caption covers a
+ * strip at the bottom. Ink is judged against its own 32 px block, so a shadow across the page is
+ * not ink; a plain paper level counts a shadow as a wall of ink and calls the caption 2% of it.
+ */
+const wordsIn = (s) => ((s || '').match(/\S+/g) || []).length;
+
+async function textInk(image, lineBoxes, imageWidth, imageHeight) {
+  if (!lineBoxes || !lineBoxes.length) return { textCover: 1, textSpan: 0 };
+  let bmp;
+  try { bmp = await createImageBitmap(image); } catch { return { textCover: 1, textSpan: 0 }; }
+  const bw = bmp.width || imageWidth || 1, bh = bmp.height || imageHeight || 1;
+  const W = 256, H = Math.max(1, Math.round(bh * W / bw));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, W, H);
+  const sx = W / bw, sy = H / bh;
+  if (bmp.close) bmp.close();
+  const d = g.getImageData(0, 0, W, H).data;
+  const np = W * H;
+  const lum = new Uint8Array(np);
+  for (let i = 0; i < np; i++) lum[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
+  const B = 32, GX = Math.ceil(W / B), GY = Math.ceil(H / B);
+  const bg = [];
+  for (let by = 0; by < GY; by++) {
+    for (let bx = 0; bx < GX; bx++) {
+      const xa = bx * B, ya = by * B, xb = Math.min(W, xa + B), yb = Math.min(H, ya + B);
+      const hist = new Uint16Array(256);
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) hist[lum[y * W + x]]++;
+      const half = ((xb - xa) * (yb - ya)) / 2;
+      let seen = 0, med = 200;
+      for (let v = 0; v < 256; v++) { seen += hist[v]; if (seen >= half) { med = v; break; } }
+      /* 45 levels below the block's own median: a mark, not the JPEG noise that sits just
+         under the paper level. At 22 the clean paper of a title page counted a third of its
+         own faint texture as "ink", which made a title page look like a plate. */
+      bg.push(med - 45);
+    }
+  }
+  const boxes = lineBoxes.map((b) => {
+    const hh = (b.y1 - b.y0) * 0.35;
+    return {
+      x0: b.x0 * sx - hh * sx, x1: b.x1 * sx + hh * sx,
+      y0: b.y0 * sy - hh * sy, y1: b.y1 * sy + hh * sy,
+    };
+  });
+  const inText = (x, y) => {
+    for (const b of boxes) if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return true;
+    return false;
+  };
+  let ink = 0, inside = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (lum[y * W + x] >= bg[((y / B) | 0) * GX + ((x / B) | 0)]) continue;
+      ink++;
+      if (inText(x, y)) inside++;
+    }
+  }
+  let ymin = Infinity, ymax = -Infinity;
+  for (const b of lineBoxes) { if (b.y0 < ymin) ymin = b.y0; if (b.y1 > ymax) ymax = b.y1; }
+  return {
+    textCover: ink ? +(inside / ink).toFixed(3) : 1,
+    textSpan: +((ymax - ymin) / bh).toFixed(3),
+  };
 }
 
 /**
@@ -277,9 +480,12 @@ export async function dispose({ force = false } = {}) {
     for (const abort of pending) abort(new Error('the reader was stopped'));
     pending.clear();
   }
-  const w = worker;
+  const w = worker, sw = sparseWorker;
   worker = null;
   workerPromise = null;
+  sparseWorker = null;
+  sparsePromise = null;
+  if (sw) { try { await sw.terminate(); } catch { /* already gone */ } }
   if (!w) return;
   try { await w.terminate(); } catch { /* already gone */ }
 }
@@ -310,8 +516,12 @@ if (typeof window !== 'undefined') {
 const PII_RULES = [
   { id: 'ssn', label: 'Possible US SSN', re: /\b\d{3}-\d{2}-\d{4}\b/ },
   { id: 'dob', label: 'Possible date of birth', re: /\b(?:dob|date of birth|born)\b[^\n]{0,24}\d{1,4}[/.-]\d{1,2}[/.-]\d{1,8}/i },
-  { id: 'acct', label: 'Possible account number', re: /\b(?:account|acct|a\/c)\s*(?:no\.?|number|#)?\s*[:#]?\s*[\d-]{6,20}\b/i },
-  { id: 'routing', label: 'Possible routing number', re: /\b(?:routing|aba)\b[^\n]{0,20}\b\d{9}\b/i },
+  /* A reader puts spaces inside long numbers. Measured on the rendered bed, a perfect read
+     of "Routing number 011000015" came back as "Routing number 01 1000015", and a rule that
+     demanded nine adjacent digits missed the page entirely. Groups of digits separated by a
+     single space or hyphen are still one number. */
+  { id: 'acct', label: 'Possible account number', re: /\b(?:account|acct|a\/c)\s*(?:no\.?|number|#)?\s*[:#]?\s*\d(?:[ -]?\d){4,19}\b/i },
+  { id: 'routing', label: 'Possible routing number', re: /\b(?:routing|aba)\b[^\n]{0,20}?\d(?:[ -]?\d){8}\b/i },
   { id: 'medical', label: 'Possible medical record', re: /\b(?:diagnos\w*|patient|prescri\w*|mrn|hipaa)\b/i },
   { id: 'confidential', label: 'Marked confidential', re: /\b(?:confidential|sealed|restricted|do not publish|social security)\b/i },
   { id: 'cardnum', label: 'Possible payment card', re: /\b(?:\d[ -]*?){13,16}\b/ },

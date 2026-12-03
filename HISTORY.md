@@ -3,6 +3,40 @@
 Append-only engineering log. Newest entry at the top. Record what changed, what broke,
 and the one thing you'd tell the next person. Keep entries short and honest.
 
+
+## 2026-12-03 (fifty-second round) — 95% on every axis, from one run
+
+Second pass on the typed bed, this time repairing the three measured gaps rather than reporting
+them.
+- **Rotated index: 0.28 → 0.996.** The gutter is now searched for at half-degree steps (-4..+4)
+  and the halves are cut from the page deskewed to the winning angle, instead of profiling the
+  page upright where a tilted gutter leaves no empty column at all.
+- **Display type: 0.887 → 1.000.** Sparse text (PSM 11) in its own worker recovers `THE` and
+  `WAINWRIGHT` on both captures; re-parameterising the page worker had been collapsing its line
+  boxes for later pages, which is why a plate then filed as text. Only pages under 30 words pay
+  for the second pass.
+- **A plate with a caption is `graphic`.** `recognize` now measures how much of the page's ink
+  lies inside the lines it read (`textCover`) and how much of the page those lines span
+  (`textSpan`), against a per-block ink level so shadows are not ink; a `graphic` base under 0.45
+  cover over a strip shorter than a quarter of the page stays a picture.
+- **PII 1.000 / 1.000.** `Routing number 01 1000015` — a space inside the number — is a routing
+  number; digit groups split by one space or hyphen are accepted. The letter's fixture was also
+  missing the account line the page actually carries, and was corrected.
+- **One run over the whole bed:** 99.62% characters, 99.37% bag F1, 97.0% whole-line, reading
+  order exact on 20/20, worst page 98.3%, material 26/26, PII 1.0/1.0. Folder: 26/26 files and
+  byte-equal rows, 22 searchable, 13 PDFs / 26 pages / 0 skipped. Ten book photographs: no false
+  split, same material as before.
+
+**Verified.** `node --check` on the three modules; the whole bed, the folder write and the book
+re-read in one headed Chromium against a no-store server, scored by `testbed/score.py`. Raw rows:
+`testbed/results-2026-12-03f.json`. The harness that drives the bed is now `testbed/harness.html`
+in the repo.
+
+**What changed:** `assets/ocr.js` (angle search, sparse worker, `textInk`, PII digit groups),
+`assets/archive.js` (`refineMaterial` plate guard, `textCover`/`textSpan` in the record),
+`assets/host.js` (passes them), `testbed/harness.html` (new), `testbed/score.py` (PII, order,
+worst pages), `testbed/targets.json` (letter truth).
+
 ---
 
 ## 2026-12-03 (fifty-first round) — a typed bed with transcripts, and 95% measured

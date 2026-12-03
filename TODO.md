@@ -266,16 +266,25 @@ metadata towards 95%. Result: `testbed/report.md`, rows in `results-2026-12-03e.
       nothing else
 - [x] **Folder write of the 26 pages:** 26/26 bytes and texts, 22 searchable at confidence 55+,
       13 PDFs / 26 pages / 0 skipped
-- [ ] **A rotated two-column page is still read row-major** (1.3° tilt: 28.2%). A deskewed
-      profile or a line vote has to beat the band test before the splitter trusts itself there
-- [ ] **A plate with a caption is filed `text`.** No measured field separates a caption from a
-      short title page; the largest-connected-blob share is the next candidate to measure
-- [ ] **Display type is read only in part** (a 150 px title page lost two lines). Try a
-      sparse-text pass (PSM 11/12): `setParameters({tessedit_pageseg_mode: 6})` came back
-      byte-identical to the default in Tesseract.js 5.1.1, so the knob needs the worker-option
-      form before any PSM number is real
-- [ ] **A real phone scan of these document types.** The 95% is a rendered-page number; the
-      photographed bed still has no transcripts
+- [x] **The rotated two-column page reads column-major**: the gutter is searched at
+      half-degree steps (-4..+4) and the halves are cut from the deskewed page — 0.282 → 0.996
+      on the tilted capture, reading order exact on all 20 transcript pages
+- [x] **A plate with a caption files `graphic`**, and so do the drawings; the blanks were
+      already right. The separator is `textCover`/`textSpan`: how much of the page's ink lies in
+      the lines the reader found (plate 0.07–0.17, title page 0.38, letter 0.93), against a
+      per-block ink level so a shadow is not ink
+- [x] **Display type is recovered**: sparse text (PSM 11) in its own worker, asked only for
+      pages under 30 words — the title page went 0.887 → 1.000 on both captures. Its own worker
+      because re-parameterising the page worker collapsed its line boxes for later pages
+- [x] **PII 1.000 recall / 1.000 precision** — `Routing number 01 1000015` (a space inside the
+      number) counts, and the letter's fixture now lists the account line the page carries
+- [ ] **A real phone scan of these document types.** Every number above is a rendered-page
+      number; the photographed bed still has no transcripts
+- [ ] **A page photographed sideways is not recovered.** A book close-up at ~75° still reads
+      177 words at confidence 29 (it is not split — the gutter floor keeps it whole). Deskewing
+      display text beyond ±4° is the next experiment, not a promise
+- [ ] **The sparse pass costs a second worker** (~40 MB) that is created on the first page under
+      30 words and disposed with the page worker. Worth revisiting if memory on a phone bites
 
 Result: `testbed/report.md` (sixth pass); rows: `testbed/results-2026-12-03.json`,
 `results-2026-12-03b.json`. 36 photographs of open books and book pages from Commons

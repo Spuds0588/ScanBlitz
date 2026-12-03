@@ -38,10 +38,33 @@ def main():
                   f"  order {mean(text, 'order'):.3f}  conf {mean(text, 'conf'):.1f}")
         mats = sum(1 for r in rows if r['material'] == r['truthMaterial'])
         print(f"   material {mats}/{len(rows)}  splits {sum(1 for r in rows if r.get('split'))}")
+        tp = fp = fn = 0
         for r in rows:
-            print(f"   {r['pageId']:26s} char {r['charAcc']:.3f} bag {r['bagF1']:.3f}"
+            got = set(r.get('flags') or [])
+            want = set(r.get('truthPii') or [])
+            tp += len(got & want)
+            fp += len(got - want)
+            fn += len(want - got)
+        recall = tp / (tp + fn) if tp + fn else 1.0
+        precision = tp / (tp + fp) if tp + fp else 1.0
+        print(f"   pii recall {recall:.3f}  precision {precision:.3f}"
+              f"  (found {tp}, wrong {fp}, missed {fn})")
+        order_ok = sum(1 for r in text if r['order'] >= 0.999)
+        print(f"   order exact {order_ok}/{len(text)}"
+              f"  sparse passes {sum(1 for r in rows if r.get('sparse'))}")
+        for r in rows:
+            if r['material'] != r['truthMaterial']:
+                print(f"   material miss: {r['pageId']} got {r['material']} want {r['truthMaterial']}")
+        worst = sorted(text, key=lambda r: r['charAcc'])[:3]
+        print("   worst: " + ", ".join(f"{r['pageId']} {r['charAcc']:.3f}" for r in worst))
+        for r in rows:
+            shown = f"{r['charAcc']:.3f}" if r['truthWords'] else "    —"
+            print(f"   {r['pageId']:26s} char {shown} bag {r['bagF1']:.3f}"
                   f" line {r['lineHit']:.2f} order {r['order']:.2f} conf {r['conf']:3.0f}"
-                  f" words {r['words']:4d}/{r['truthWords']:4d} mat {r['material']}/{r['truthMaterial']}")
+                  f" words {r['words']:4d}/{r['truthWords']:4d} mat {r['material']}/{r['truthMaterial']}"
+                  f" pii {','.join(r.get('flags') or []) or '-'}"
+                  f" want {','.join(r.get('truthPii') or []) or '-'}"
+                  f"{' split' if r.get('split') else ''}{' sparse' if r.get('sparse') else ''}")
         print()
 
 
