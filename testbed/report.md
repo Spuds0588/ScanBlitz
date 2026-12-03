@@ -1076,7 +1076,7 @@ A real phone or camera, `host.html`'s sweep on the edited reader, and the 230-ph
 the change only touches a split page and only a line already under 60.
 
 
-# Eighth pass — 2026-12-03: all 230 photographs, and the blank rule that swallowed eleven
+# Photographs — fifth pass, 2026-12-03: all 230 pages, and the blank rule that swallowed eleven
 
 The fifty-fifth round reads each split half twice. Photographs are rarely two-column, so the one
 thing nobody had measured was whether that second read ever fires on a phone photo. Two full runs
