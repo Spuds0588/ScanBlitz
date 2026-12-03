@@ -271,6 +271,11 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
   of silence (a page read never needs this: it is seconds, not minutes). Phones get no ping
   from the Host here; `scan.js` has its own heartbeat. A lending page re-loads both engines
   from cache on the next join, so stopping costs a second and never a download.
+  A forced stop must also settle its own bookkeeping: measured 2026-12-03 in production,
+  **Tesseract's `recognize()` promise never settles after a `terminate()`**, so `ocr.js`
+  keeps a generation counter (`gen`) and a set of aborts — a forced stop rejects every page
+  in flight, clears `inFlight`, and the abandoned page's `finally` leaves the count alone.
+  Without that, a stopped reader looked busy forever and the idle unload never re-armed.
 - **A dedicated worker is not a separate process.** Measured 2026-12-03 in production: the OCR
   terminate fires 45 s after the read and on `pagehide`, but `ps` counts the same renderer
   processes before and after, because Chromium hosts a dedicated worker inside the page's own

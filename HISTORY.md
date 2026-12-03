@@ -29,11 +29,19 @@ workload unexpectedly leaves or disconnects, what tells it to stop and terminate
   whose tab is frozen by Energy Saver stops pinging, so lending laptops stop work until it
   resumes (they re-join with the code). A `<video>`-style “tab is gone” signal does not exist.
 
-**Verified.** `node --check` on all five modules; the Node harness grows to 21 checks (new: force
-terminates mid-page, the page rejects with “worker was terminated”, and no idle timer is left
-behind). **Not verified:** `worker.js`/`lend.js` themselves need a live peer link — they were
-checked in production only for wiring (`window.__SB.stopWork`/`stop` exist and run without
-throwing), not with a real Host disconnecting.
+- **The production force test found a real flaw in the first version.** On the live site a
+  forced stop terminated the worker (1 kill, `dispose` returned in 0 ms), but Tesseract's own
+  `recognize()` promise **never settled**: the page stayed “in flight” forever, so a stopped
+  reader counted as busy and the idle unload could never arm again. Fixed with a generation
+  counter: a forced stop rejects every page in flight (`the reader was stopped`), clears
+  `inFlight`, and that abandoned page's `finally` leaves the accounting alone.
+
+**Verified.** `node --check` on all five modules; the Node harness grows to 23 checks (new: force
+terminates mid-page and rejects the page with “the reader was stopped”, force leaves no idle
+timer, and a read after a forced stop still works and re-arms the 45 s clock).
+**Not verified:** `worker.js`/`lend.js` themselves need a live peer link — they were checked in
+production only for wiring (`window.__SB.stopWork`/`stop` exist and run without throwing), not
+with a real Host disconnecting.
 
 ## 2026-12-03 (forty-sixth round) — workers that outlived their work
 

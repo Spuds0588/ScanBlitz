@@ -276,6 +276,9 @@ tells it to stop and terminate?”*
       silence, for a host tab that crashed or lost Wi-Fi without closing the link
 - [x] Documented the three cases in `AGENTS.md` §8, including the one nothing can help: a
       closed or crashed tab is the browser’s to clean up
+- [x] Found on production: a forced stop terminated the worker but Tesseract's `recognize()`
+      never settled, so the reader looked busy forever and the idle clock never re-armed; fixed
+      with a generation counter and aborts (the page rejects “the reader was stopped”)
 - [ ] A real Host disconnect with a real lending laptop: check the model generation actually
       stops mid-description (only wiring was checked in production)
 - [ ] A caption longer than 20 s while the host is *alive* must not be cancelled by the silence

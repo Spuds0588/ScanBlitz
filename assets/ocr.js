@@ -24,6 +24,12 @@ const IDLE_MS = 45 * 1000;
 let idleTimer = null;
 let inFlight = 0;
 let disposeWhenIdle = false;
+/* A forced stop abandons the pages in flight: `gen` makes their `finally` leave the accounting
+   alone, and `pending` lets the stop reject them. Measured in production 2026-12-03: Tesseract's
+   own `recognize()` promise never settled after a `terminate()`, so without this a stopped
+   reader looked busy forever and the idle unload could never arm again. */
+let gen = 0;
+const pending = new Set();
 
 function loadLib() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -90,22 +96,31 @@ export async function init(log = null, langCode = 'eng', onProgress = null) {
 export async function recognize(image, log = null) {
   /* A running page is not an idle process: the timer must not fire under it, and dispose must
      wait for the page instead of failing a page somebody just scanned. */
+  const mine = gen;
   inFlight += 1;
   clearIdle();
+  let abort;
+  const stopped = new Promise((_, reject) => { abort = reject; });
+  pending.add(abort);
   try {
     const w = await init(log, lang);
-    const { data } = await w.recognize(image);
+    const { data } = await Promise.race([w.recognize(image), stopped]);
     const text = (data.text || '').replace(/\r/g, '').trim();
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
     if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
     return { text, confidence, lines, layout: lineShape(lines) };
   } finally {
-    inFlight -= 1;
-    /* only the last page out decides: while one is still running the timer stays off */
-    if (!inFlight) {
-      if (disposeWhenIdle) dispose().catch(() => {});
-      else idleLater();
+    pending.delete(abort);
+    /* A page abandoned by a forced stop does not touch the accounting: it belongs to the
+       generation that was stopped, and that generation's count was already cleared. */
+    if (mine === gen) {
+      inFlight -= 1;
+      /* only the last page out decides: while one is still running the timer stays off */
+      if (!inFlight) {
+        if (disposeWhenIdle) dispose().catch(() => {});
+        else idleLater();
+      }
     }
   }
 }
@@ -143,6 +158,14 @@ export async function dispose({ force = false } = {}) {
     return;
   }
   disposeWhenIdle = false;
+  if (force) {
+    /* The link is gone, so the pages in flight are for nobody: reject them now instead of
+       leaving them waiting on a worker that is about to die. */
+    gen += 1;
+    inFlight = 0;
+    for (const abort of pending) abort(new Error('the reader was stopped'));
+    pending.clear();
+  }
   const w = worker;
   worker = null;
   workerPromise = null;
