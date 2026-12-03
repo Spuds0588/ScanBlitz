@@ -9,8 +9,8 @@ volunteers shoot sit on tables under bad light, at an angle, sometimes held in a
 `images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
 The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
 rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
-`results-2026-12-03.json` (books) and `results-2026-12-03b.json` (page segmentation
-mode). Run the fetcher to rebuild the folder:
+`results-2026-12-03.json` (books), `results-2026-12-03b.json` (page segmentation mode)
+and `results-2026-12-03c.json` (rotation, measured and rejected). Run the fetcher to rebuild the folder:
 
 ```bash
 python3 testbed/fetch.py            # needs Pillow; fetches what is missing

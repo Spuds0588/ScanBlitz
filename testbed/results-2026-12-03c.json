@@ -1,0 +1,597 @@
+{
+ "run": "2026-12-03c rotation pass",
+ "what": "Twelve bed pages and the two pages that read, each read twice through the production modules: the page as stored, and the same page re-drawn by renderCorrected at the angle estimateAngle found (projection-profile energy on a 320 px sample). On the first six book pages the reader was also run at every whole degree from -4 to +4, which is the best a whole-degree turn could buy.",
+ "rule": "an angle is only worth turning when it moves confidence across READ_CONF 55; a page whose best and second-best angle are within 1% of the same energy is a flat page",
+ "rows": [
+  {
+   "id": "book-1526-gersdorff-wechtlin-libro-de-cirug-a-de-campa-a",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 6060275,
+    "second": 99
+   },
+   "frame": {
+    "words": 550,
+    "conf": 31,
+    "ms": 8682,
+    "head": "[| i\n[-\n* \u00a3 i! >, ;\nUh NL \" S yr\nAY \u00ae \u201c3 re oo r=\nB= pr \u00bb AR\n11 1 i a | nN ~ prs =\nRy. TL "
+   },
+   "straightened": {
+    "words": 559,
+    "conf": 30,
+    "ms": 8285,
+    "head": "[| i\n[-\ns \u00a3 i! >, ;\nUh NL \" S yr\n: | A \u00ae \u201c3 o oo r=\nB= pr \u00bb AR\ndf NN An gC =\n17 \u00a7 i \\ | - "
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 36,
+     "conf": 28
+    },
+    {
+     "a": -3,
+     "words": 382,
+     "conf": 28
+    },
+    {
+     "a": -2,
+     "words": 453,
+     "conf": 29
+    },
+    {
+     "a": -1,
+     "words": 408,
+     "conf": 28
+    },
+    {
+     "a": 0,
+     "words": 559,
+     "conf": 30
+    },
+    {
+     "a": 1,
+     "words": 603,
+     "conf": 30
+    },
+    {
+     "a": 2,
+     "words": 442,
+     "conf": 29
+    },
+    {
+     "a": 3,
+     "words": 343,
+     "conf": 32
+    },
+    {
+     "a": 4,
+     "words": 42,
+     "conf": 36
+    }
+   ]
+  },
+  {
+   "id": "book-a-book",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 1990039,
+    "second": 99
+   },
+   "frame": {
+    "words": 913,
+    "conf": 34,
+    "ms": 13108,
+    "head": "1 4 NY \\ \\\n: 4 <! N necian at LEA vw\n: ARO ne facia py Ln fhe Y\n2 / terra, Lact on Io nub,"
+   },
+   "straightened": {
+    "words": 1014,
+    "conf": 35,
+    "ms": 14856,
+    "head": "3 fl a A : \\ ns \\ 5\no 1 <1 N NURS Figs % A Ts ate Na ki >\n5 | terra, | ranac da casa tragR"
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 972,
+     "conf": 31
+    },
+    {
+     "a": -3,
+     "words": 920,
+     "conf": 34
+    },
+    {
+     "a": -2,
+     "words": 1066,
+     "conf": 38
+    },
+    {
+     "a": -1,
+     "words": 911,
+     "conf": 37
+    },
+    {
+     "a": 0,
+     "words": 1014,
+     "conf": 35
+    },
+    {
+     "a": 1,
+     "words": 1000,
+     "conf": 40
+    },
+    {
+     "a": 2,
+     "words": 1028,
+     "conf": 39
+    },
+    {
+     "a": 3,
+     "words": 990,
+     "conf": 41
+    },
+    {
+     "a": 4,
+     "words": 902,
+     "conf": 39
+    }
+   ]
+  },
+  {
+   "id": "book-basel-2012-08-mattes-1-198",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 5134892,
+    "second": 100
+   },
+   "frame": {
+    "words": 484,
+    "conf": 27,
+    "ms": 7969,
+    "head": "Paty = kK 3 A b JH Joe 4, s a ls 1\ni : Eo if 3X 8 iN 2 I 3 po \" q pn \u2019\n; BAAN Rad : / FR N"
+   },
+   "straightened": {
+    "words": 532,
+    "conf": 28,
+    "ms": 8711,
+    "head": "oy\nSHE SRT\nCA UNIAN 5 oie\nJ N\\ Ww, Gil 4 78 <r\n: N \\ Rich Hii \u00a2 i \u00a2 1 & m\u2014\u2014 a Wo\n: - ARON "
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 237,
+     "conf": 30
+    },
+    {
+     "a": -3,
+     "words": 291,
+     "conf": 30
+    },
+    {
+     "a": -2,
+     "words": 302,
+     "conf": 34
+    },
+    {
+     "a": -1,
+     "words": 412,
+     "conf": 32
+    },
+    {
+     "a": 0,
+     "words": 532,
+     "conf": 28
+    },
+    {
+     "a": 1,
+     "words": 357,
+     "conf": 33
+    },
+    {
+     "a": 2,
+     "words": 283,
+     "conf": 33
+    },
+    {
+     "a": 3,
+     "words": 292,
+     "conf": 34
+    },
+    {
+     "a": 4,
+     "words": 187,
+     "conf": 31
+    }
+   ]
+  },
+  {
+   "id": "book-censored-section-of-green-illusions-by-ozzie-zehner",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 4028403,
+    "second": 99
+   },
+   "frame": {
+    "words": 139,
+    "conf": 30,
+    "ms": 1881,
+    "head": "aT\ngia\nTn Vs\n= A ; 4\na Ser, . Ra Re sts ov ch EB\na a tee = d\n<>. Bn (Ered\neRe =\nre aco fos"
+   },
+   "straightened": {
+    "words": 139,
+    "conf": 31,
+    "ms": 1873,
+    "head": "aT\ngia\nTn Vs\n= A ; 4\na Ser, . Ra Re sts ov ch EB\na a tee = d\n<>. Bn (Ered\neRe =\nre aco Sr\n"
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 2,
+     "conf": 57
+    },
+    {
+     "a": -3,
+     "words": 3,
+     "conf": 12
+    },
+    {
+     "a": -2,
+     "words": 93,
+     "conf": 35
+    },
+    {
+     "a": -1,
+     "words": 130,
+     "conf": 32
+    },
+    {
+     "a": 0,
+     "words": 139,
+     "conf": 31
+    },
+    {
+     "a": 1,
+     "words": 128,
+     "conf": 30
+    },
+    {
+     "a": 2,
+     "words": 72,
+     "conf": 27
+    },
+    {
+     "a": 3,
+     "words": 14,
+     "conf": 45
+    },
+    {
+     "a": 4,
+     "words": 0,
+     "conf": 0
+    }
+   ]
+  },
+  {
+   "id": "book-corte-dei-mercanti-di-lucca",
+   "source": "books",
+   "kind": "Book pages",
+   "estimate": {
+    "angle": 11,
+    "peak": 4372674,
+    "second": 99
+   },
+   "frame": {
+    "words": 247,
+    "conf": 31,
+    "ms": 4907,
+    "head": "BE BHR Lr gger. or Ta Wy TA. - ad pe.\nEET\noa \u00a344 ws_ of NT\n(Dl) 65 [s, eth (3 :\nEE) 0d We "
+   },
+   "straightened": {
+    "words": 192,
+    "conf": 25,
+    "ms": 3581,
+    "head": "ais Br\n\"5 CS\nA A 7 7 y/ 5 == dp 4 Na\n0 & HOS INGY, Ue 0\nSN es Pi (PA LL, Sid 4\nSTG SA ON |"
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 219,
+     "conf": 30
+    },
+    {
+     "a": -3,
+     "words": 222,
+     "conf": 30
+    },
+    {
+     "a": -2,
+     "words": 120,
+     "conf": 30
+    },
+    {
+     "a": -1,
+     "words": 178,
+     "conf": 31
+    },
+    {
+     "a": 0,
+     "words": 222,
+     "conf": 30
+    },
+    {
+     "a": 1,
+     "words": 190,
+     "conf": 28
+    },
+    {
+     "a": 2,
+     "words": 196,
+     "conf": 31
+    },
+    {
+     "a": 3,
+     "words": 191,
+     "conf": 28
+    },
+    {
+     "a": 4,
+     "words": 168,
+     "conf": 27
+    }
+   ]
+  },
+  {
+   "id": "book-eglise-saint-gervais-saint-protais-paris-30894251173",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 6198984,
+    "second": 100
+   },
+   "frame": {
+    "words": 334,
+    "conf": 39,
+    "ms": 4288,
+    "head": "4\n|\n\u00a7 4 bs |\n4 J \\ \\\n[ G Tf 8 -) Sl \\ \\ !\nial 2: 2) -~ Sh , 4 3 3\na ON V2 AE\n/ BI 1 o \\\n/ "
+   },
+   "straightened": {
+    "words": 358,
+    "conf": 39,
+    "ms": 4308,
+    "head": "4\n|\n\u00a7 4 \\\n4 J \\ \\\n[ G Tf 8 -) Sl \\ \\ !\nWi: 9 & Sh % i 3 %\nA ON \"= \\%\n/ I 1 o \\\n/ (=) Ss n "
+   },
+   "oracle": [
+    {
+     "a": -4,
+     "words": 251,
+     "conf": 29
+    },
+    {
+     "a": -3,
+     "words": 272,
+     "conf": 33
+    },
+    {
+     "a": -2,
+     "words": 327,
+     "conf": 34
+    },
+    {
+     "a": -1,
+     "words": 353,
+     "conf": 34
+    },
+    {
+     "a": 0,
+     "words": 358,
+     "conf": 39
+    },
+    {
+     "a": 1,
+     "words": 342,
+     "conf": 32
+    },
+    {
+     "a": 2,
+     "words": 317,
+     "conf": 33
+    },
+    {
+     "a": 3,
+     "words": 282,
+     "conf": 33
+    },
+    {
+     "a": 4,
+     "words": 268,
+     "conf": 35
+    }
+   ]
+  },
+  {
+   "id": "book-exkurze-wikipedist-v-v-deck-knihovn-olomouc-6",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 4174677,
+    "second": 100
+   },
+   "frame": {
+    "words": 100,
+    "conf": 36,
+    "ms": 1491,
+    "head": "& 4 =\n! et \\ a a { ) fan.\ny SN =r 8 E | J \u2014\n= Lu \\ & N= = \u2014_\u2014\n4 AN fl ny \u2014\nEE ww _\u2014 Te A -"
+   },
+   "straightened": {
+    "words": 89,
+    "conf": 36,
+    "ms": 1190,
+    "head": "- id =\n! a \\ a A w{ \u2018 WE=\n; = : 44 EN y Fy\n; \\ PS ny \u2014\nEEE ww _\u2014 Te A -_ i ~ +\n: y \u00a7 { ; 7"
+   }
+  },
+  {
+   "id": "book-ger-by-regensburg-donaumarkt-1-museum-der-bayerischen-geschichte-vertr",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 3433332,
+    "second": 100
+   },
+   "frame": {
+    "words": 143,
+    "conf": 26,
+    "ms": 2210,
+    "head": "Gh\nB, / i\n\n1 / i\n\n43 fl I, \"ath, I t by 2 i.\n\ni | Sima == E\n\n\" \u2014\u2014 ed Son aly ug\na 5 Md ri "
+   },
+   "straightened": {
+    "words": 163,
+    "conf": 30,
+    "ms": 2348,
+    "head": "2\nLo\nEN I ge\n43 fl I, \"ath, I i b 2 i.\ni [HACE w= El\n, \u2014\u2014 ed RN El\nEe FONT a : 1\nas Fy The"
+   }
+  },
+  {
+   "id": "book-kalender-regiomontanus",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 5862998,
+    "second": 99
+   },
+   "frame": {
+    "words": 453,
+    "conf": 34,
+    "ms": 7347,
+    "head": "INC) I rg oi EA 480\n\u2014 Finfferocc Svonen__|_ Finiterdes monpes | Finlterdes mondes 1483 I V"
+   },
+   "straightened": {
+    "words": 450,
+    "conf": 35,
+    "ms": 7673,
+    "head": "TN 4) CANO Ls 17g) ea Ae 1480\n\u2014 Finfferocc Syonen__|_ Finiterdes monpes | Finlterdes monde"
+   }
+  },
+  {
+   "id": "book-ma-oneria-a-barcelona-catalonia-panoramio",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": 0,
+    "peak": 4280450,
+    "second": 99
+   },
+   "frame": {
+    "words": 1003,
+    "conf": 29,
+    "ms": 19278,
+    "head": "A\ni A SO AS ARETE Rep ATV\nph eZ he EAE Len { :\nPe EC ORR Se i\nEi aside Si . i iL\njp se ras"
+   },
+   "straightened": {
+    "words": 1013,
+    "conf": 28,
+    "ms": 19765,
+    "head": "RR \u2014\nCr A Aa RR FT 7 VT\npra Soi frit EA IE Aste\n; oe Ca ee i CE eS he BE 3 ;\nLE sera i Ty "
+   }
+  },
+  {
+   "id": "book-old-books-placed-on-an-old-wooden-office-table",
+   "source": "books",
+   "kind": "Old books",
+   "estimate": {
+    "angle": 0,
+    "peak": 4776656,
+    "second": 99
+   },
+   "frame": {
+    "words": 65,
+    "conf": 37,
+    "ms": 994,
+    "head": "\u2014 Ty | > a .\n3 \"\n/\n= I wm\nLE _- . = i = : A\n_\u2014 = \u2014\nly\na\npe oe <$ 5\n\u00bb CSE\n\\ J \\ wal RR !\n\\ "
+   },
+   "straightened": {
+    "words": 65,
+    "conf": 36,
+    "ms": 995,
+    "head": "\u2014\u2014 | > a :\n3 \"\n/ TK\n= I wm\nLE _- . = i = : A\n_\u2014 = \u2014\nly\na\npe oe <$ 5\n\u00bb CSE\n\\ J \\ wal RR !\n\\"
+   }
+  },
+  {
+   "id": "book-st-george-68048327",
+   "source": "books",
+   "kind": "Open books",
+   "estimate": {
+    "angle": -6.5,
+    "peak": 4667923,
+    "second": 100
+   },
+   "frame": {
+    "words": 324,
+    "conf": 26,
+    "ms": 5424,
+    "head": "=\nEe Ta\n= .\nLi Sil\nih E\ndi FE\na 0 p i 0\na a) . : rena (\na fh 4 < pr epg\nae E 2 egy or\nfi >"
+   },
+   "straightened": {
+    "words": 341,
+    "conf": 28,
+    "ms": 5223,
+    "head": "ie\n\u2014 EE\np\u2014 og i\n: y a =\nFE pr\ni Sil wii. Col\ni pr 4 \u201ca 5 aca\nLi nr - ho 1 ii\ni Na I Prd\nUE"
+   }
+  },
+  {
+   "id": "commons-deed-poll-of-change-of-name",
+   "source": "commons",
+   "kind": "Deeds",
+   "estimate": {
+    "angle": 0,
+    "peak": 2024890,
+    "second": 95
+   },
+   "frame": {
+    "words": 355,
+    "conf": 84,
+    "ms": 3665,
+    "head": "f - -\n=r TEER B <\nJE UK DEED POLL OFFICE LONDON\nPRS: gr\nANGE OF NAME DEED made by me the u"
+   },
+   "straightened": {
+    "words": 354,
+    "conf": 84,
+    "ms": 3662,
+    "head": "f - -\n=r TEER B <\nJE UK DEED POLL OFFICE LONDON\nPRS: gr\nANGE OF NAME DEED made by me the u"
+   }
+  },
+  {
+   "id": "docptbench-newspaper-d4ed0f39df940849b16439f49873ff5c-1-1",
+   "source": "docptbench",
+   "kind": "newspaper",
+   "estimate": {
+    "angle": 0,
+    "peak": 914723,
+    "second": 98
+   },
+   "frame": {
+    "words": 961,
+    "conf": 82,
+    "ms": 13746,
+    "head": "\u00bb Individual vessel owners must bofore February 2, 2015 to be assured of based interface b"
+   },
+   "straightened": {
+    "words": 965,
+    "conf": 82,
+    "ms": 13716,
+    "head": "\u00ae Individual vessol owners must before February 2, 2015 to be assured of based interface b"
+   }
+  }
+ ]
+}

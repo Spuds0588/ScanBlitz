@@ -268,6 +268,28 @@ Result: `testbed/report.md` (sixth pass); rows: `testbed/results-2026-12-03.json
       independent capture that reads at 31, so the next real scan is the measurement that decides
       whether `openCamera`/`grabJpeg` changed anything
 
+## The reading follows the page (2026-12-03)
+Owner: *"refine the approach to increase accuracy of OCR text as well as metadata being tied to it."*
+
+- [x] `correctionPatch()` in `archive.js`: a corrected page re-measures its pixels and, if it
+      had been read, re-queues the reading and clears the old text/confidence/PII/repeat
+      candidate; a manual `material` answer and a repeat page keep what they had
+- [x] `applyAdjust` calls it after `rewritePage`, then `enqueueOcr()`, and the toast says the
+      page is being read again; 15 checks in a browser harness
+- [x] **Automatic straightening measured and rejected.** 14 pages read twice: 9/12 books and
+      both controls flat, the two turns it made cost confidence (−6, +2), and the whole-degree
+      oracle (−4°…+4°, six pages) never crosses `READ_CONF` — `testbed/report.md`
+- [ ] **The angle estimator cannot say how sure it is.** Best and second angle sit 99–100% on
+      the same energy for a flat page, so its own confidence number is not usable. A different
+      measure (a Hough-style line vote) would have to beat this data before a "Straighten"
+      button is offered, and the Fix dialog already has the slider
+- [ ] **The VLM is a caption model and nothing more.** It never sees geometry; a prompt asking
+      it for rotation/crop/kind would be a second output, and there is no measurement for it.
+      Do not describe it as "the model fixing the page"
+- [ ] **The OCR accuracies are still capture-limited.** The book set reads at confidence 31 with
+      2 pages read; the next real phone run is the measurement that decides whether
+      `openCamera`/`grabJpeg` changed anything
+
 ## Workers must not outlive their work  (2026-12-03)
 Owner: *“we aren't closing the worker processes when jobs finish… add aggressive worker handling.”*
 

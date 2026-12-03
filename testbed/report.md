@@ -625,3 +625,68 @@ lazy `loading` paints 15 at first screen. Nothing is missing or broken.
 the 36 photographs with their measured ink and colour. **No threshold moved**: the material
 fix is confirmed on a new source, the page-mode idea was measured and rejected, and the
 cut's word cost is recorded as the next measurement to make rather than guessed at.
+
+---
+
+# Seventh pass — 2026-12-03: is rotation the reader's problem?
+
+The owner asked whether the model that looks at a page (the VLM) is also straightening it. It is
+not, and this pass asked the obvious follow-up: would anything be gained if it were? Fourteen
+pages (twelve from the book set, plus the deed poll and the Federal Register page that read) were
+read twice through the production modules — as stored, then re-drawn by `renderCorrected` at the
+angle a projection-profile estimate found. The first six book pages were also read at every whole
+degree from −4° to +4°.
+
+## The answer: nine of twelve pages are already flat
+
+| | pages |
+| --- | --- |
+| estimate 0°, and the runner-up angle within **1%** of the same energy | 9 of 12 books, both controls |
+| the estimator asked for a turn | 2 of 12 (`book-st-george` −6.5°, `book-corte-dei-mercanti` +11°) |
+
+A flat page's best and second-best angle sit 99–100% on the same energy, so the estimator's own
+"how sure am I" number cannot tell a confident angle from a flat page — that is why it reported 0°
+for `book-st-george`, which then turned out to want −6.5°, and it is the estimator's limit, not a
+threshold to nudge.
+
+## What turning the page bought
+
+On the twelve book pages: confidence −6 to +2 (median **0**), words −55 to +101 (median +9, and
+that is the JPEG re-encode, not the turn). The two pages it did turn:
+
+| page | as stored | at the estimate | |
+| --- | --- | --- | --- |
+| `book-st-george-68048327` | 26 / 324 | 28 / 341 | +2 confidence |
+| `book-corte-dei-mercanti-di-lucca` | 31 / 247 | 25 / 192 | −6 confidence, −55 words |
+
+The controls moved not at all (84 / 355 → 84 / 354, 82 / 961 → 82 / 965). So the estimator can be
+wrong in both directions and the turn is worth nothing.
+
+## The best a whole-degree turn could buy
+
+Every whole degree from −4° to +4° on the first six pages, confidence / words:
+
+| page | as stored | best turn | at the best turn |
+| --- | --- | --- | --- |
+| `book-1526-gersdorff-wechtlin` | 31 / 550 | +1° | 29 / 603 |
+| `book-a-book` | 34 / 913 | +3° | **41** / 990 |
+| `book-basel-2012-08-mattes-1-198` | 27 / 484 | −2° | **34** / 302 |
+| `book-censored-section-of-green-illusions` | 30 / 139 | −4° | 57 / **2 words** (and 0 confidence on 0 words at +4°) |
+| `book-corte-dei-mercanti-di-lucca` | 31 / 247 | +2° | 31 / 196 |
+| `book-eglise-saint-gervais-saint-protais` | 39 / 334 | 0° | 39 / 358 |
+
+Even the best whole-degree turn buys at most **+7 confidence** (two pages) and never moves a page
+across `READ_CONF`; the two 57s are a 2-word and a 14-word read, which is the reader being sure
+of nothing. So no automatic straightening was shipped: the angle is a person's call in the Fix
+dialog, where they can see the page.
+
+## What did change: a correction now re-arms the reading
+
+The defect this exposed is the metadata tie the owner asked about. `applyAdjust` replaced the page
+image and set `correctedAt` — and left `ocrText`/`ocrConf` exactly as they were, read from the
+crooked image. So the CSV and the folder's search described a picture that no longer existed on
+disk. Now a correction re-measures the pixels (`classifyPage` on the new image) and, when the page
+had been read, puts it back in the queue and clears the old text, confidence, PII flags and repeat
+candidate; the next pass writes the text for *this* image. A person's own `material` answer
+(`materialSource: 'manual'`) is kept, and a repeat page (`repeatOf`) stays set aside. Metrics are
+`correctionPatch()` in `assets/archive.js`; its checks (15) are a browser harness, not a repo file.

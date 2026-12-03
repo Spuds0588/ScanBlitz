@@ -781,6 +781,14 @@ white page with lines of type — so the failures to avoid are all downstream.
   −70 to +4, and it dropped both good reads by 5 and 9. Single column (PSM 4) moved nothing.
   Two pages that read *nothing* at auto layout reported confidence 95 on zero words — a
   confidence is only evidence beside a word count (`testbed/report.md`, 2026-12-03).
+- **A correction changes the page, so it changes the reading.** A straightened or
+  light-evened page is a different image: `correctionPatch()` re-arms `ocrStatus` and
+  clears the text, confidence, PII flags and repeat candidate once the pixels are
+  re-measured, because the CSV and the folder's search must describe the page that is on
+  disk. A person's `material` answer and a repeat page keep what they had. And no automatic
+  straightening: measured on fourteen pages (nine flat, two wrong turns, −6…+2 confidence,
+  whole-degree oracle +7 at best), nothing crosses `READ_CONF`.
+
 - **OCR refines the verdict, it does not get to ignore it.** `refineMaterial` rules, in
   order: fewer than 5 words is `graphic` (a line drawing); a saturated sheet (colour ≥ 0.5)
   with fewer than 200 words is `graphic` — the poster and map case, where 40 street names

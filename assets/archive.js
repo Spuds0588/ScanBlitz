@@ -206,6 +206,53 @@ export function readableWords(p) {
   return readableText(p).split(/\s+/).filter(Boolean).length;
 }
 
+/**
+ * The patch a corrected page needs so its metadata follows the page.
+ *
+ * A correction redraws the page on disk from the kept frame, so everything derived from
+ * the pixels is out of date: the words read before it came from a crooked, dim or colour-cast
+ * image, and so did ink, colour, spread and row gap. The patch re-arms the reading
+ * (`ocrStatus: 'pending'`, empty text) and re-measures the pixel fields; OCR then decides
+ * text-vs-graphic again on the corrected page.
+ *
+ * Two things are deliberately kept. A person's own `material` answer wins (audit.js) —
+ * otherwise a correction would quietly take back what somebody decided. And a repeat page
+ * (`repeatOf`) was never read: it stays set aside.
+ */
+export function correctionPatch(rec, look = null) {
+  if (!rec) return null;
+  const patch = {
+    ocrText: '',
+    ocrConf: 0,
+    piiFlags: [],
+    reviewCleared: true,
+    needsCitation: false,
+    repeatCandidateOf: null,
+    repeatScore: null,
+    repeatNumbers: null,
+    repeatWords: null,
+  };
+  if (look) {
+    patch.inkCoverage = look.inkCoverage || 0;
+    patch.colourfulness = look.colourfulness || 0;
+    patch.spread = look.spread || 0;
+    patch.rowGap = look.rowGap || 0;
+    patch.meanLum = look.meanLum || 0;
+    if (rec.materialSource !== 'manual') {
+      patch.material = look.material;
+      patch.materialSource = 'auto';
+      patch.materialBy = '';
+      patch.materialAt = null;
+    }
+  }
+  /* `done` and `error` both go back in the queue; `off` (OCR switched off for this
+     session) and a repeat page have nothing to re-read. */
+  if (!rec.repeatOf && (rec.ocrStatus === 'done' || rec.ocrStatus === 'error')) {
+    patch.ocrStatus = 'pending';
+  }
+  return patch;
+}
+
 /** Dublin Core `type`, from what the sheet looks like. */
 export function dcmiType(material) {
   if (material === 'graphic') return 'Still Image';

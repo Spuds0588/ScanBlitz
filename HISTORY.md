@@ -5,6 +5,32 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (forty-ninth round) — a correction now re-arms its reading, and straightening was measured
+
+The owner asked to refine OCR accuracy and to keep the metadata tied to the text.
+- **The tie was broken, and that was the defect.** `applyAdjust` replaced the page image
+  (straighten, even the light, contrast) and left `ocrText`/`ocrConf` read from the crooked
+  image, so the CSV and the folder's search described a picture that was no longer on disk.
+  Now a correction re-measures the pixels (`classifyPage` on the new image) and, if the page had
+  been read, sets `ocrStatus: 'pending'` and clears the old text, confidence, PII flags and
+  repeat candidate; the next pass writes the text for *this* image. A person's `material`
+  answer (`materialSource: 'manual'`) is kept and a repeat page (`repeatOf`) stays aside.
+  `correctionPatch()` in `assets/archive.js`; 15 checks in a browser harness.
+- **Straightening is not the accuracy fix, measured.** Fourteen pages read twice (as stored,
+  re-drawn at a projection-profile estimate): 9 of 12 books and both controls are flat (best and
+  second angle within 1% of the same energy), the estimator turned two pages wrongly, and the
+  turn moved confidence −6 to +2. Even the best whole degree (−4°…+4° on six pages) buys at most
+  +7 confidence and never crosses `READ_CONF`; a 57-confidence page read 2 words. Not shipped.
+- **The VLM does not see geometry, and nothing asks it to.** `assets/vlm.js` is a caption
+  prompt and `captionBlob` only; crop is a pixel pass (`crop.js` at capture, on the host),
+  rotation is a person's slider in the Fix dialog, and the only automatic pass is `classifyPage`.
+  A VLM "is this rotated/where is the sheet" answer would be a new, unmeasured model output.
+
+**Verified.** `node --check` on `archive.js`/`host.js`; 15 browser checks for
+`correctionPatch`; `host.html` boots with zero console errors; the straightening run is
+`testbed/results-2026-12-03c.json`. **Not tested:** the Fix dialog end to end with a real folder
+(the pure patch and the page boot are what ran).
+
 ## 2026-12-03 (forty-eighth round) — thirty-six photographs of books, and the reader still cannot read them
 
 The owner asked for more book images in the test bed and for them to be run through. A book is

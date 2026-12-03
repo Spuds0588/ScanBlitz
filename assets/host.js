@@ -10,7 +10,7 @@ import {
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
-  classifyPage, refineMaterial, photoLike, READ_CONF,
+  classifyPage, refineMaterial, photoLike, READ_CONF, correctionPatch,
 } from './archive.js';
 import { correctPage, renderCorrected, isDefaultCorrection, DEFAULT_CORRECTION } from './enhance.js';
 import {
@@ -2785,13 +2785,27 @@ async function applyAdjust() {
       if (old) URL.revokeObjectURL(old);
       thumbUrls.set(rec.pageId, URL.createObjectURL(thumb));
     } catch (e) { log.warn('new thumbnail failed', e && e.message); }
+    /* The text beside the page was read from the page the reader was given, not this one:
+       a straightened page reads in a different place, and the CSV would export words the
+       reader is no longer standing behind. So the page is re-measured, and if it had been
+       read it goes back in the queue; the next pass writes the text for *this* image. */
+    const look = await classifyPage(blob).catch(() => null);
+    const patch = correctionPatch(rec, look) || {};
+    await archive.updatePage(rec.pageId, patch);
+    const requeued = !!patch.ocrStatus;
+    log.info('page metadata follows the correction', rec.pageId,
+      look ? `${look.material} (ink ${look.inkCoverage})` : 'pixels not re-measured',
+      requeued ? 'text to be read again' : 'nothing to re-read');
     log.ok('page corrected', rec.pageId, clean ? 'reset to the frame as sent' : JSON.stringify(c),
       blob.size, 'bytes');
-    toast(clean ? 'Page put back as it arrived.' : 'Page corrected.');
+    toast(clean ? 'Page put back as it arrived.' : 'Page corrected.'
+      + (requeued ? ' Reading it again for the new image.' : ''));
     destinations.enqueue(rec);
     $('#adjust-dialog').close();
+    if (requeued) enqueueOcr();
     paintStats();
     paintGallery();
+    paintOcrLine();
   } catch (err) {
     log.error('page correction failed', err);
     toast('Could not correct that page. It is unchanged.');
