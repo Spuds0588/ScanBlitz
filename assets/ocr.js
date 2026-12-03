@@ -289,7 +289,16 @@ export async function recognize(image, log = null) {
        page is text by construction, so the ink test is not run on them. */
     let inkStats = { textCover: null, textSpan: 0 };
     if (split) {
-      /* Column-major, the way a person reads an index: left column, then right. */
+      /* Column-major, the way a person reads an index: left column, then right. Each half gets a
+         second, sharpened read, and a line the reader itself scored under 60 is replaced by the
+         sharpened line in the same place when that one is sure of itself. Measured on the bed:
+         the half's deskewing blur is enough to lose the first digit of a right-aligned value
+         (`Bonds 17, 23` read as `7, 2¢` at line confidence 42, `3` as `&)` at 49), and the
+         sharpened read finds both at 88 and 90. Only weak lines are replaced: a sharpen also
+         makes a faint printed rule legible (`SCTE Re`, 16) and can drop the space after a comma
+         on lines the plain read already had right, so a whole-half swap loses as much as it
+         gains. */
+      const weakConf = 60;
       const reads = [];
       for (const [a, b] of [split.left, split.right]) {
         const c = document.createElement('canvas');
@@ -297,10 +306,61 @@ export async function recognize(image, log = null) {
         c.height = split.h;
         c.getContext('2d').drawImage(split.bmp, a, 0, b - a, split.h, 0, 0, c.width, split.h);
         const { data } = await Promise.race([w.recognize(c), stopped]);
-        reads.push(data);
+        const plain = (data.lines || []).map((l) => ({
+          text: (l.text || '').trim(),
+          confidence: l.confidence || 0,
+          y: l.bbox ? (l.bbox.y0 + l.bbox.y1) / 2 : -1,
+        }));
+        const lines = plain.map((l) => ({ text: l.text, confidence: l.confidence }));
+        try {
+          const alt = await Promise.race([w.recognize(sharpenCanvas(c)), stopped]);
+          const sharp = (alt.data.lines || []).map((l) => ({
+            text: (l.text || '').trim(),
+            confidence: l.confidence || 0,
+            y: l.bbox ? (l.bbox.y0 + l.bbox.y1) / 2 : -1,
+          }));
+          for (let i = 0; i < lines.length; i++) {
+            const have = lines[i];
+            if (!have.text || have.confidence >= weakConf) continue;
+            const y = plain[i].y;
+            let best = null;
+            for (const s of sharp) {
+              if (!s.text || s.y < 0 || y < 0 || Math.abs(s.y - y) > 14) continue;
+              if (!best || s.confidence > best.confidence) best = s;
+            }
+            if (best && best.confidence >= weakConf && best.confidence > have.confidence) {
+              lines[i] = { text: best.text, confidence: best.confidence };
+            }
+          }
+        } catch { /* a failed second look leaves the half read as it was */ }
+        reads.push({
+          text: lines.map((l) => l.text).filter(Boolean).join('\n'),
+          confidence: data.confidence,
+          lines,
+        });
       }
       if (split.bmp.close) split.bmp.close();
       text = reads.map((r) => (r.text || '').replace(/\r/g, '').trim()).filter(Boolean).join('\n');
+      /* A turned-on dump for a page that reads worse than it did: the angle the gutter
+         was measured at, its width, and every line each half read with its confidence.
+         Off unless a harness sets `globalThis.__SB_SPLIT_DEBUG`; it logs no page bytes. */
+      if (globalThis.__SB_SPLIT_DEBUG) {
+        const lines = (r) => (r && r.lines ? r.lines.map((l) => [(l.text || '').trim(), Math.round(l.confidence)]) : null);
+        const half = (a, b) => {
+          const hc = document.createElement('canvas');
+          hc.width = Math.max(1, Math.round(b - a));
+          hc.height = split.h;
+          hc.getContext('2d').drawImage(split.bmp, a, 0, b - a, split.h, 0, 0, hc.width, split.h);
+          return hc;
+        };
+        globalThis.__SB_SPLIT_HALVES = [half(split.left[0], split.left[1]), half(split.right[0], split.right[1])];
+        console.log('[SCANBLITZ][OCR] split ' + JSON.stringify({
+          angle: +(split.angle * 180 / Math.PI).toFixed(2),
+          gap: +(split.gap || 0).toFixed(3),
+          cuts: [split.left, split.right], full: [split.bmp.width, split.h],
+          left: lines(reads[0]), right: lines(reads[1]),
+        }));
+      }
       let weight = 0, sum = 0;
       for (const r of reads) {
         const n = ((r.text || '').match(/\S+/g) || []).length || 1;
@@ -376,6 +436,36 @@ export async function recognize(image, log = null) {
       }
     }
   }
+}
+
+/**
+ * A light 3×3 sharpen of a canvas, for the second look at one column of a two-column page.
+ *
+ * The untouched plus four neighbours (5c − u − d − l − r) is enough to restore a faint stem
+ * without the ringing a stronger kernel puts around serifs. Never used on the page itself: a
+ * whole-page sharpen also turns a printed rule into something the reader tries to read.
+ */
+function sharpenCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  const w = c.width, h = c.height;
+  const out = new Uint8ClampedArray(d);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        out[i + k] = 5 * d[i + k] - d[i - w * 4 + k] - d[i + w * 4 + k] - d[i - 4 + k] - d[i + 4 + k];
+      }
+    }
+  }
+  img.data.set(out);
+  g.putImageData(img, 0, 0);
+  return c;
 }
 
 /**

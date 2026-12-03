@@ -1003,3 +1003,74 @@ A real phone or camera, a collection written through the OS folder picker, `host
 sweep on the edited reader (the harness calls the same `recognize`, not the host pump), and the
 230-photograph bed (the change only moves adoption on a sparse read). No face or caption work
 was re-run — neither module changed.
+
+## The two-column page that slipped, and a second look at each half (2026-12-03, fourth pass)
+
+One page of the typed bed sat below its own recorded score after the previous round:
+`target-index-01-a`, 0.9847 → 0.9828. The sparse-adoption rule was the obvious suspect and was
+not it — the page is two-column, so `recognize` takes the split branch and never reaches that
+rule — and `results-2026-12-03g.json` already held 0.9828, so it was not run variance either.
+The dip arrived with the deskew rotation.
+
+### What the per-line dump said
+
+`recognize` now carries an opt-in dump (`globalThis.__SB_SPLIT_DEBUG`) that logs the measured
+gutter, its width, the cuts and every line each half read with its confidence. For this page:
+angle −0.5°, band 0.148 of the sheet, halves 787 and 823 px wide, and on the left half
+
+| line | read | confidence |
+| --- | --- | --- |
+| `Bonds 17, 23` | `Bonds 7, 2¢` | 42 |
+| `Letters 3` (right half) | `Letters &)` | 49 |
+
+The same lines on the harsh `-b` capture (angle 1.5°) read at 91–97. At 1:1 the glyphs are
+clean — the index's values are right-aligned serif digits — so what costs the thin stem of a
+first digit is the half's own rotation resample, not the cut position, not the band, and not the
+page's photography.
+
+### The fix
+
+Each half is read twice: plain, and through a 3×3 sharpen (`5c − u − d − l − r`). A line the
+plain read scored under 60 is replaced by the sharpened line in the same place (matched by its
+vertical centre, within 14 px) when the sharpened one is at or above 60 and surer. On this page
+that recovers `Bonds 17,23` at 88 and `Letters 3` at 90, while `Harbor Point 117` at 82 loses to
+the plain `Harbor Point 17` at 96 and `Accounts 12,48, 91` at 76 keeps the plain version's comma
+space.
+
+### What was measured and dropped
+
+- **Swapping the whole half when the sharpened read looked better.** It gains the recovered
+  digits but also reads a faint printed rule as text (`SCTE Re`, 16) and drops the space after
+  a comma on lines the plain read already had right, so the page moved to 0.9866 and bag F1
+  fell — worse than the line-by-line rule on both measures.
+- **Cutting down the middle of the empty band,** to give each half a paper margin. It did not
+  move the digits and it added junk from the gutter rule (`a`, `en`), so the cut stays at the
+  band's edges.
+- **Reading each half at 2×** (plain and sharpened). The right half came back perfect, the left
+  half produced `Bonds 157,523` and `Cargo manifests DO`; 2× sharpen was worse again.
+
+### The complete bed, after the fix
+
+| stage | realistic | typed | all |
+|---|---|---|---|
+| OCR characters | **1.0000** | 0.9958 | 0.9974 |
+| OCR words (bag F1) | **1.0000** | 0.9955 | 0.9973 |
+| metadata: material | **14/14** | 26/26 | 40/40 |
+| metadata: privacy flags | **1.000 / 1.000** | 1.000 / 1.000 | 1.000 / 1.000 |
+| metadata: citation | 1.000 | 1.000 | 1.000 |
+| saving: folder naming | 1.000 | 1.000 | 1.000 |
+| saving: file identity | 1.000 | 1.000 | 1.000 |
+| docs: PDF | 1.000 | 1.000 | 1.000 |
+| docs: CSV | 1.000 | 1.000 | 1.000 |
+| docs: viewer + description | 1.000 | 1.000 | 1.000 |
+
+40 cases, 40 pages, 19 PDFs, 40/40 files at their recorded bytes and 40/40 JSONL rows, reading
+order exact 36/36, privacy 1.000/1.000, `score.py` exits 0. `target-index-01-a` is **0.9885 /
+0.9783** (was 0.9828 / 0.9508), `-b` stays 0.9962 / 1.000, whole-line coverage is 1.000
+realistic / 0.974 typed, and no page in either family regressed against
+`results-2026-12-03h.json`. Rows: `results-2026-12-03i.json`.
+
+### Not tested
+
+A real phone or camera, `host.html`'s sweep on the edited reader, and the 230-photograph bed —
+the change only touches a split page and only a line already under 60.

@@ -4,6 +4,47 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-03 (fifty-fifth round) — a split half is read twice, and the faint digit comes back
+
+The complete bed left one page under its own recorded score: `target-index-01-a` had gone
+0.9847 → 0.9828 when the sparse-adoption rule changed. Finding out why is now a switch in the
+reader (`globalThis.__SB_SPLIT_DEBUG`), and the answer was not the rule.
+
+- **Not the sparse rule, and not variance.** The page is two-column, so `recognize` takes the
+  split branch and never reaches sparse adoption; `results-2026-12-03g.json` already held
+  0.9828 before that round's change. The dip came with the deskew rotation.
+- **The per-line dump named it.** Angle −0.5°, band 0.148 of the sheet, left half 787 px wide:
+  `Bonds 17, 23` came back `7, 2¢` at line confidence **42** and `Letters 3` came back `&)` at
+  **49**, while the same lines on the `-b` capture (angle 1.5°) read 91–97. At 1:1 the glyphs
+  are clean, so it is the half's own rotation resample that costs the thin stem of a first
+  digit.
+- **The fix, in the reader:** each half is read twice — plain, and through a 3×3 sharpen
+  (`5c − u − d − l − r`) — and a line the reader scored under 60 is replaced by the sharpened
+  line in the same place (matched by its vertical centre, within 14 px) when that one is sure of
+  itself. The sharpened read finds `Bonds 17,23` at 88 and `Letters 3` at 90. Whole-half swaps
+  were measured and dropped: a sharpen also makes a faint printed rule legible (`SCTE Re`, 16)
+  and drops the space after a comma on lines the plain read had right, and `Harbor Point 117`
+  at 82 must lose to the plain `Harbor Point 17` at 96.
+- **Cut position tried and reverted.** Cutting at the middle of the empty band, to give each
+  half a paper margin, added junk lines from the gutter rule (`a`, `en`) and did not move the
+  digits; the cut stays at the band's edges.
+- **Result:** `target-index-01-a` **0.9885 characters / 0.9783 bag** (was 0.9828/0.9508, and
+  0.9847 before the deskew), `-b` unchanged at 0.9962/1.000; typed **0.9958/0.9955**, realistic
+  **1.0000/1.0000**, every other stage 1.000 over 40/40 cases, `score.py` exit 0, and no page in
+  the bed regressed. Rows: `testbed/results-2026-12-03i.json`.
+
+**Verified.** `ast.parse` on `targets.py`, `realistic.py`, `score.py`; `node --check` on
+`assets/archive.js` and `assets/ocr.js`; one full harness run (bed → folder → save) and
+`score.py` exit 0; headed browser, no console errors beyond Tesseract's resolution warnings.
+
+**Not tested:** a real phone or camera, the 230-photograph bed (the change only touches a split
+page, and only a line already under 60), and `host.html`'s sweep on the edited reader.
+
+**Gotcha for the next person:** a second read of the same half is only worth taking line by
+line. Swapping the whole half on a confidence tie was worse on both halves — one for a rule
+read as text, the other for a lost comma space.
+
+
 ## 2026-12-03 (fifty-fourth round) — the bed the audience actually hands over
 
 The typed bed measures the reader on a flat page; it cannot say whether a volunteer's phone
