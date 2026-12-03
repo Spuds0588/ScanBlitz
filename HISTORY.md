@@ -4,6 +4,51 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-03 (fifty-sixth round) — the photographs, end to end, and the eleven the blank rule swallowed
+
+The last change reads each split half twice. Photographs are rarely two-column, so whether that
+second look ever fires on a phone photo had never been measured — and it never does. Two runs of
+all 230 photographs through the app's own modules (`classifyPage` + `recognize`), plus the folder
+the app writes, found a real defect on the way.
+
+- **The split branch never fires on a photograph.** 0 of 230 pages took the split branch and
+  0 adopted the sparse read, in both runs, so the sharpened second look changes no photograph's
+  result — it is unreachable there. A 30-page sample read by the previous build's `ocr.js`
+  (274cdee) came back identical on text, words and confidence, 30/30.
+- **The blank rule called 11 real photographs blank.** The first run
+  (`results-2026-12-03j.json`) had 230/230 pages, 0 errors and a complete folder, but
+  `classifyPage` filed 11 SmartDoc-QA captures as `blank`: ink 0.92–0.97, colourfulness
+  0.90–0.95, and `sheetInk` measured **0**. Those are the harshest captures — the skewed photo
+  fills the frame, so the sheet's own ink is out of reach of a 128 px sample, and the absolute
+  0.012 floor fires on nothing.
+- **The fix, in `classifyPage`:** a page is blank only when `sheetInk < 0.012` **and**
+  `colourfulness < 0.1`. Blank sheets measured 0.002–0.006, these photographs 0.90–0.95.
+- **The second run** (`results-2026-12-03k.json`): 230/230, 0 errors, 0 splits, 0 sparse;
+  a complete folder at 230/230 on every stage (naming, bytes, JSONL, CSV, viewer pages, PDFs,
+  viewer search); text identical to the first run on all 230 pages; material changed only on
+  the 11 pages (`blank` → `graphic`/`text`); `classifyPage` labels 230/230 as the recorded
+  runs had them. Word and confidence medians equal the recorded runs per family except books
+  (259.5 vs 215.5 words, 30.5 vs 31 confidence), where the recorded run read a cropped page.
+- **Still blank, honestly, one page:** `smartdocqa-…-d20-l2-r35-a-5-b10-mb2` reads 2 words at
+  confidence 32 with text coverage 0.07, and `refineMaterial` keeps it blank — a page with
+  almost nothing on it, not a mis-measured sheet.
+
+**New scorer:** `testbed/score_photos.py` compares the current `base` with the recorded runs'
+`look.material` (not their `refined`, which predates the word/blank rules), the read with a
+second build's rows, the medians, the folder and the split flag; it exits 0 here.
+
+**Verified.** `node --check` on `assets/archive.js`; `python3 -m py_compile` on
+`testbed/score_photos.py`; two full photograph runs; `python3 testbed/score_photos.py` exit 0;
+the typed + realistic bed re-run earlier at 0.9958/0.9955 and 1.0000/1.0000.
+
+**Not tested:** the photograph bed has no transcripts, so OCR characters and words on a
+photograph still cannot be scored into an accuracy number; a real phone (still); the recorded
+books run's crop.
+
+**Gotcha for the next person:** a dark photograph can measure zero "sheet ink". Never build a
+blank test out of one absolute number from a 128 px sample — pair it with colourfulness.
+
+
 ## 2026-12-03 (fifty-fifth round) — a split half is read twice, and the faint digit comes back
 
 The complete bed left one page under its own recorded score: `target-index-01-a` had gone

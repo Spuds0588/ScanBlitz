@@ -169,8 +169,13 @@ export async function classifyPage(blob) {
   for (const r of rows) if (r / 128 < 0.01) emptyRows++;
   const rowGap = +(emptyRows / 128).toFixed(3);
 
+  /* Blank is a colourless sheet, not a page the paper finder lost. An under-exposed or heavily
+     distorted photograph has no paper level to measure (the 90th percentile of luminance can be
+     as dark as the ink), so `sheetInk` alone called 11 SmartDoc-QA photographs `blank` — and a
+     blank sheet is colourless (0.002–0.006 on the bed, whatever its paper). Those 11 measured
+     colour 0.90–0.95. Both tests are required now. */
   let material = 'text';
-  if (sheetInkCoverage < 0.012) material = 'blank';
+  if (sheetInkCoverage < 0.012 && colourfulness < 0.1) material = 'blank';
   else if (colourfulness >= 0.18) material = 'graphic';
   else if (inkCoverage >= 0.34) material = 'graphic';
   /* Pixel-only verdict, so a job with OCR switched off still files a map as an image. */

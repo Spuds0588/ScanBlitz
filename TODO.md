@@ -345,14 +345,42 @@ and hold every stage at 95%. Result: `testbed/report.md` (third and fourth passe
       1.0000/0.9955, material 14/14 and 26/26, privacy, citation, naming, identity, PDF,
       CSV and viewer 1.000; `score.py` exits 0
 - [ ] **A real phone photograph of these documents** — every realistic page is still rendered
-- [ ] **The 230-photograph bed re-run on the edited reader** — the change only moves adoption
-      on a sparse read, so it is unmeasured there
+- [x] **The 230-photograph bed re-run on the edited reader** — 230/230 pages, 0 splits,
+      0 sparse in both runs; the second look never fires on a photograph, and 30 pages read by
+      the previous build came back identical (`results-2026-12-03j.json`, `…k.json`, fifty-sixth
+      round)
 - [x] **The two-column page that slipped** (`target-index-01-a` 0.9847 → 0.9828) is back at
       **0.9885 characters / 0.9783 bag**: not the sparse rule (a split page never reaches it) and
       not variance — the half's deskew resample lost the first digit of a right-aligned value
       (`Bonds 17, 23` → `7, 2¢` at line confidence 42, `3` → `&)` at 49), so each half is now
       read twice and a line already under 60 is replaced by the sharpened line in its place
       (fifty-fifth round, `results-2026-12-03i.json`)
+
+## The photograph bed, end to end (2026-12-03)
+Mission: prove the split change never fires on a photograph, and hold the app's material
+labels over all 230. Result: fifth pass in `testbed/report.md`, scorer `testbed/score_photos.py`,
+rows `results-2026-12-03j.json` (before the blank fix) and `results-2026-12-03k.json`.
+
+- [x] **All 230 photographs through `classifyPage` + `recognize`** — 230/230 pages, 0 errors,
+      0 splits, 0 sparse passes in both runs
+- [x] **The split change changes no photograph** — the branch is unreachable on these pages,
+      and 30 pages read by the previous build (`ocr.js` at 274cdee) are identical 30/30 on text,
+      words and confidence
+- [x] **Fixed: 11 harsh SmartDoc-QA captures filed `blank`** — `sheetInk` measured 0 on a photo
+      that fills the frame; blank now also needs `colourfulness < 0.1`
+- [x] **The app's folder over all 230 photographs** — naming, bytes, JSONL text+conf, CSV rows,
+      viewer pages, PDFs and the viewer search all 230/230
+- [x] **`classifyPage` labels 230/230 as the recorded runs**; words and confidence medians equal
+      per family except books (259.5 vs 215.5 words, 30.5 vs 31 confidence)
+- [ ] **Book photographs: the recorded run read a cropped page.** Its rows carry `cut`/`frame`, so
+      its words and labels are a different page from the frame the app now writes; the books
+      family needs a re-record or a transcript before its numbers can be compared
+- [ ] **One page is still `blank` on purpose** — `smartdocqa-…-d20` reads 2 words at confidence
+      32 with text coverage 0.07. Decide whether `graphic` is the honest answer before any
+      threshold moves; there is no truth label for it
+- [ ] **Photographs still have no transcripts,** so no OCR accuracy number exists for the 230:
+      hand-label a dozen (or use a set that ships ground truth) to turn the read into a score
+- [ ] **A real phone photograph** — still nothing from a real camera since the capture fixes
 
 ## The reading follows the page (2026-12-03)
 Owner: *"refine the approach to increase accuracy of OCR text as well as metadata being tied to it."*

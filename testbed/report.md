@@ -1074,3 +1074,86 @@ realistic / 0.974 typed, and no page in either family regressed against
 
 A real phone or camera, `host.html`'s sweep on the edited reader, and the 230-photograph bed —
 the change only touches a split page and only a line already under 60.
+
+
+# Eighth pass — 2026-12-03: all 230 photographs, and the blank rule that swallowed eleven
+
+The fifty-fifth round reads each split half twice. Photographs are rarely two-column, so the one
+thing nobody had measured was whether that second read ever fires on a phone photo. Two full runs
+of the photographed bed — all 230 pages through the app's own `classifyPage` and `recognize`,
+then a folder written by `Archive` — answered that, and found a real defect while doing it.
+
+### The split branch never fires on a photograph
+
+0 of 230 pages took the split branch, and 0 adopted the sparse read, in both runs; the
+sharpened second look is unreachable on these pages, so it changes no photograph's result. A
+30-page sample across all four families (including the books pages) read by the **previous
+build's `ocr.js`** (274cdee, `window.runPhotosWith`) came back identical on text, words and
+confidence, 30/30, with no splits.
+
+### The blank rule called eleven real photographs blank
+
+The first run on the committed reader (`results-2026-12-03j.json`) had 230/230 pages, 0 errors,
+0 splits and a complete folder — but `classifyPage` filed 11 SmartDoc-QA captures as `blank`:
+
+| page | ink | colourfulness | `sheetInk` | edges |
+| --- | --- | --- | --- | --- |
+| `smartdocqa-s-img-android-d23-l1-r35-a0-b0` | 0.944 | **0.935** | **0** | 0.023 |
+| `smartdocqa-s-img-android-d24-l1-r35-a0-b0` | 0.957 | **0.953** | **0** | 0.015 |
+| `smartdocqa-m-img-android-d28-l2-r35-a-5-b10-mb2` | 0.916 | **0.904** | **0** | 0.024 |
+| …8 more (all `-s`/`-m` d23–d29) | 0.91–0.97 | 0.90–0.95 | **0** | 0.015–0.024 |
+
+Those are the harshest captures of the set. The blank test was `sheetInk < 0.012` alone, and on
+a strongly skewed photograph the sheet's own ink is out of reach of a 128 px sample: `sheetInk`
+measured zero, so a dark page (ink 0.92–0.97) was called an empty one. The blank controls in
+the realistic bed measured 0.002–0.006 with colourfulness 0.002–0.006; these photographs
+measured 0.90–0.95.
+
+**The fix, in `classifyPage`:** a page is blank only when `sheetInk < 0.012` **and**
+`colourfulness < 0.1`. One page remains `blank` afterwards and is not this defect:
+`smartdocqa-m-img-android-d20-l2-r35-a-5-b10-mb2` reads 2 words at confidence 32 with text
+coverage 0.07 and edges 0.044 — a page with almost nothing on it.
+
+### The second run, over all 230
+
+| family | pages | `classifyPage` label as recorded | median words (recorded) | median confidence (recorded) |
+| --- | --- | --- | --- | --- |
+| DocPTBench | 102 | **102/102** | 1153 (1153) | 24 (24) |
+| SmartDoc-QA | 60 | **60/60** | 403 (403) | 29 (29) |
+| Commons | 32 | **32/32** | 437.5 (437.5) | 28 (28) |
+| Commons books | 36 | **36/36** | 259.5 (215.5) | 30.5 (31) |
+| **all** | **230** | **230/230** | — | — |
+
+The books row is the known caveat: the recorded books run read a *cropped* page (its rows carry
+`cut`/`frame`), so its words and confidence are a different page from the frame the app now
+writes. Against the first run, this run's text is identical on all 230 pages and material
+changed only on the 11 pages above (`blank` → `graphic`/`text`).
+
+The current `material` is **not** compared against the recorded runs' `refined`: that value was
+written before the word/material test and the blank rule changed, so it says `graphic` on pages
+the current `refineMaterial` calls `text` (102 of 102 DocPTBench pages). `score_photos.py`
+compares `base` with the recorded `look.material` and reports the refined label separately.
+
+### The folder the app wrote over all 230 photographs
+
+| stage | ratio |
+| --- | --- |
+| saving: folder naming | 230/230 |
+| saving: file bytes | 230/230 |
+| saving: JSONL text + confidence | 230/230 |
+| docs: CSV rows | 230/230 |
+| docs: viewer pages | 230/230 |
+| docs: PDFs | 230/230 |
+| docs: viewer search box | present |
+
+230 PDFs, one page each, 230 JSONL rows, and `score_photos.py` exits 0: no case failed or
+skipped, the read matches the other build on all 30 compared pages, the recorded labels are
+held, the medians are at or above the recorded runs, the split branch never fired, and the
+folder is complete. Rows: `results-2026-12-03k.json` (this run), `results-2026-12-03j.json`
+(first run, before the fix).
+
+### Not tested
+
+A real phone or camera; the recorded books run's crop; and OCR accuracy on a photograph at
+all — the bed has no transcripts, so characters and words are compared only against the
+recorded runs' own numbers, not against truth.

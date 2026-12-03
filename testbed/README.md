@@ -46,9 +46,11 @@ rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
 `results-2026-12-03.json` (books), `results-2026-12-03b.json` (page segmentation mode)
 `results-2026-12-03c.json` (rotation, measured and rejected), `results-2026-12-03g.json`
 (the caption-model round; scores unchanged), `results-2026-12-03h.json` (the complete bed,
-both families, with the saving and end-document stages) and `results-2026-12-03i.json` (the
-same bed after each split half was given a second, sharpened read). Run the fetcher to rebuild
-the folder:
+both families, with the saving and end-document stages), `results-2026-12-03i.json` (the same
+bed after each split half was given a second, sharpened read), `results-2026-12-03j.json` (the
+230 photographs on that reader, before the blank-paper fix) and `results-2026-12-03k.json` (the
+same 230 after it, with the folder the app wrote; scored by `score_photos.py`). Run the fetcher
+to rebuild the folder:
 
 ```bash
 python3 testbed/fetch.py            # needs Pillow; fetches what is missing

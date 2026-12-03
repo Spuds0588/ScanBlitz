@@ -28,8 +28,8 @@ Serve the repo root over http and open <code>/testbed/harness.html</code>.</p>
 <script type="module">
 /* Versioned URLs: Chrome keeps a module in memory for the tab, and an edit to an app
    module would then never reach a run. Bump both numbers whenever a module changes. */
-import * as A from '../assets/archive.js?v=8';
-import * as O from '../assets/ocr.js?v=8';
+import * as A from '../assets/archive.js?v=9';
+import * as O from '../assets/ocr.js?v=9';
 
 const logEl = document.getElementById('log');
 const say = (s) => { logEl.textContent += '\n' + s; };
@@ -443,6 +443,143 @@ window.runBooks = async (limit = 10) => {
   }
   window.BOOKS = { rows: out, state: 'done' };
   return out;
+};
+
+/* The photographed bed, all 230 pages, end to end: the same classifyPage + recognize the host
+   runs, then the same Archive folder the saving stages are scored from. Photographs have no
+   transcript, so the OCR scores here are the recorded run's own numbers per page (words,
+   confidence, material) and the split/sparse flags the reader returned — that is what shows
+   whether the split branch, and the sharpened second look inside it, ever fires on a photo. */
+window.PHOTO = { state: 'idle', rows: [], done: 0, total: 0, folder: null };
+
+window.runPhotos = async ({ limit = 0, only = null, checkpoint = 8 } = {}) => {
+  const man = await (await fetch('/testbed/manifest.json')).json();
+  let docs = man.documents.slice();
+  if (only) docs = docs.filter((d) => only.includes(d.id));
+  if (limit) docs = docs.slice(0, limit);
+  PHOTO.state = 'running'; PHOTO.rows = []; PHOTO.done = 0; PHOTO.total = docs.length;
+  PHOTO.folder = null;
+  for (const d of docs) {
+    const t0 = performance.now();
+    const row = {
+      pageId: d.id, docId: d.id, family: d.source, kind: d.kind, age: d.age, year: d.year,
+      file: d.file, bytes: d.bytes, seq: 1,
+      expected: {
+        path: `images/${d.id}/p0001_${d.id}.jpg`,
+        pdfName: `${d.id}.pdf`, pdfPages: 1, title: d.id,
+      },
+    };
+    try {
+      const blob = await (await fetch('/testbed/' + d.file)).blob();
+      const bmp = await createImageBitmap(blob);
+      row.pageSize = [bmp.width, bmp.height];
+      bmp.close && bmp.close();
+      const look = await A.classifyPage(blob);
+      const res = await O.recognize(blob, null);
+      const words = wordsOfText(res.text);
+      const material = A.refineMaterial(look.material, {
+        words, conf: res.confidence, spread: look.spread, rowGap: look.rowGap,
+        inkCoverage: look.inkCoverage, colourfulness: look.colourfulness,
+        edges: look.edges || 0, textCover: res.textCover === undefined ? null : res.textCover,
+        textSpan: res.textSpan || 0, layout: O.lineShape(res.lines),
+      });
+      Object.assign(row, {
+        conf: Math.round(res.confidence), words, base: look.material, material,
+        split: !!res.split, sparse: !!res.sparse,
+        look: {
+          ink: look.inkCoverage, colour: look.colourfulness, spread: look.spread,
+          rowGap: look.rowGap, lum: look.meanLum, sheetInk: look.sheetInk,
+          edges: look.edges, textCover: res.textCover, textSpan: res.textSpan,
+        },
+        flags: O.findPII(res.text).map((f) => f.id),
+        truthMaterial: material,
+        text: res.text,
+        head: res.text.replace(/\s+/g, ' ').trim().slice(0, 160),
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) { row.error = String(e); }
+    PHOTO.rows.push(row);
+    PHOTO.done += 1;
+    if (checkpoint && PHOTO.done % checkpoint === 0) {
+      await fetch('/?path=photos-progress.json', {
+        method: 'POST',
+        body: JSON.stringify({ done: PHOTO.done, total: PHOTO.total, rows: PHOTO.rows }),
+      }).catch(() => null);
+    }
+  }
+  PHOTO.state = 'done';
+  return PHOTO.rows.length;
+};
+
+window.buildPhotoFolder = async () => {
+  ACC.rows = PHOTO.rows.filter((r) => !r.error);
+  if (!ACC.rows.length) return { error: 'run the photograph bed first' };
+  PHOTO.folder = await window.buildFolder();
+  return PHOTO.folder;
+};
+
+window.savePhotos = async () => {
+  const body = {
+    run: 'photos',
+    rows: PHOTO.rows,
+    folder: PHOTO.folder || null,
+    bed: {
+      total: PHOTO.total,
+      sources: PHOTO.rows.reduce((m, r) => (m[r.family] = (m[r.family] || 0) + 1, m), {}),
+      splits: PHOTO.rows.filter((r) => r.split).map((r) => r.pageId),
+      sparse: PHOTO.rows.filter((r) => r.sparse).map((r) => r.pageId),
+    },
+  };
+  const res = await fetch('/?path=photos.json', { method: 'POST', body: JSON.stringify(body) });
+  return res.status;
+};
+
+/* The same photographed bed read by another build of the reader, for a like-for-like
+   comparison. Used to attribute a changed photograph to the code that changed, instead of
+   guessing from the version numbers. */
+window.PHOTO_B = { state: 'idle', rows: [], done: 0, total: 0 };
+
+window.runPhotosWith = async ({ moduleUrl, checkpoint = 20 } = {}) => {
+  const mod = await import(moduleUrl);
+  const man = await (await fetch('/testbed/manifest.json')).json();
+  PHOTO_B.state = 'running'; PHOTO_B.rows = []; PHOTO_B.done = 0; PHOTO_B.total = man.documents.length;
+  for (const d of man.documents) {
+    const t0 = performance.now();
+    const row = { pageId: d.id, family: d.source };
+    try {
+      const blob = await (await fetch('/testbed/' + d.file)).blob();
+      const look = await A.classifyPage(blob);
+      const res = await mod.recognize(blob, null);
+      const words = wordsOfText(res.text);
+      row.base = look.material;
+      row.material = A.refineMaterial(look.material, {
+        words, conf: res.confidence, spread: look.spread, rowGap: look.rowGap,
+        inkCoverage: look.inkCoverage, colourfulness: look.colourfulness,
+        edges: look.edges || 0, textCover: res.textCover === undefined ? null : res.textCover,
+        textSpan: res.textSpan || 0, layout: mod.lineShape(res.lines),
+      });
+      Object.assign(row, {
+        words, conf: Math.round(res.confidence), split: !!res.split, sparse: !!res.sparse,
+        text: res.text, ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) { row.error = String(e); }
+    PHOTO_B.rows.push(row);
+    PHOTO_B.done += 1;
+    if (checkpoint && PHOTO_B.done % checkpoint === 0) {
+      await fetch('/?path=photos-prev-progress.json', {
+        method: 'POST',
+        body: JSON.stringify({ done: PHOTO_B.done, total: PHOTO_B.total, rows: PHOTO_B.rows }),
+      }).catch(() => null);
+    }
+  }
+  PHOTO_B.state = 'done';
+  return PHOTO_B.rows.length;
+};
+
+window.savePhotosPrev = async () => {
+  const body = { run: 'photos-prev', rows: PHOTO_B.rows, module: window.__PHOTO_B_MODULE || null };
+  const res = await fetch('/?path=photos-prev.json', { method: 'POST', body: JSON.stringify(body) });
+  return res.status;
 };
 
 window.saveAll = async () => {
