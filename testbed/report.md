@@ -488,3 +488,140 @@ nothing was read: search quality cannot be evaluated until a page reads.
 page (torch, remembered, hidden where unsupported); the gate measures paper level and asks for light
 below 190; the CSV stops exporting unread text. All four are in the phone/host code path, none has
 been tried on a real phone yet.
+
+---
+
+# Sixth pass — 2026-12-03: thirty-six photographs of books
+
+The owner asked for more book photographs in the bed. A book is the case the app is built
+for and the case the bed did not have: the fifth pass measured 20 pages of two real books
+(2026-12-02d/e) and both read as noise. `testbed/fetch.py` now has a fourth source,
+`books`, and this pass runs its 36 pages through the same production modules in one headed
+Chromium served from the repo over `127.0.0.1`.
+
+## The set
+
+`--only books`: three Commons categories, a fixed shuffle of each, then filters — camera
+EXIF (no scanner software), a licence that allows reuse, a 900 px long edge, no painting,
+shelf, spine or stack in the title, and the same 128 px ink/colour test the first pass used.
+48 candidates were downloaded; 12 were dropped as "not a page" by that pixel test.
+
+| | |
+| --- | --- |
+| photographs | **36** (22 Open books, 10 Book pages, 4 Old books) |
+| licences | CC BY-SA 4.0 ×16, CC BY-SA 3.0 ×7, public domain ×4, CC BY 2.0 ×3, CC BY-SA 2.0 ×2, CC0 ×2, CC BY 2.0 de, CC BY 3.0 |
+| age | 32 modern, 4 historic (1526, 1582, 1830, 1864) |
+| stored size | long edge 960–2400 px, 21.2 MB together |
+| bed after this pass | **230 photographs, 149 documents, 1324–2025** (20 historic) |
+
+Each entry carries its measured `ink`/`colour` at selection in the manifest, so the set can
+be re-judged without re-downloading it.
+
+## Material — 30 of 36 pages of a book are filed as writing
+
+| | pages |
+| --- | --- |
+| pixel verdict `graphic` | **36 / 36** |
+| after OCR `text` | **30** |
+| after OCR `graphic` | 6 (words 5, 6, 57, 65, 75, 77) |
+
+That is the fix from the second pass holding on a source that is not a document at all: a
+spread photographed with the page filling the frame is still `graphic` at 128 px, and the
+shape rule (25+ words over 4+ lines of 20+ characters) is what files those pages as
+writing. The six that stay `graphic` are frames where the book is small in the picture, or
+a plate rather than a page.
+
+## OCR — median confidence 31, and two pages read
+
+| | |
+| --- | --- |
+| confidence | median **31**, range 23–84 |
+| pages under the `READ_CONF` gate (55) | 34 |
+| pages that read | **2** |
+| raw "words" | 10,364 |
+| words the folder's search can see | **784 — 7.6%** |
+| time | median 3.8 s, **2.8 min** for 36 pages |
+
+The two that read are the two that are flat print filling the frame:
+
+| page | conf | words | what it says |
+| --- | --- | --- | --- |
+| `book-excerpt-1-tab-i-nasiri` | **84** | 147 | "Bricus, vol. i. Pp. 171—173 … In the year $87, he [Makomed Ghoory] marched again to Hindustan" |
+| `book-flesh-and-wonder` | **75** | 637 | "WHO'S WHO IN THE COMPANY … Coulda Been a Kennedy (2006 Fringe …)" |
+
+That is the result the two live books gave (confidence 23–32) and the result a flat fixture
+page gave in the same tab (confidence 95). **The capture is the wall** — and this is a
+different camera, room and decade of book, which makes "one bad phone" less likely, not
+more. The median time is 3.8 s rather than the bed's 16.4 s because most of these reads
+are short junk strings.
+
+## Crop — on a book the cut costs words
+
+17 of 36 frames were cut (median 25.5% of the frame, range 5–68%), 10 were "box not
+filled", 8 "fills the frame", one "nothing to remove"; about **2.4 MB of 21.2 MB (11%)** is
+not stored.
+
+The frame and the cut were read one after the other on the first eight pages:
+
+| page | frame | cut | |
+| --- | --- | --- | --- |
+| `book-237-copy` | 748 words | **285** | −463 words from a 12% cut |
+| `book-basel-2012-08-mattes-1-198` | 484 | **294** | −190 words, +5 confidence |
+| `book-bali-shanti-1` | 52 (conf 36) | 75 (conf 25) | +23 words, −11 confidence |
+| five more | — | — | unchanged |
+
+3,193 words on the eight frames against 2,563 on the eight cuts: **the cut takes 20% of the
+words on this set**. Nothing is shipped for it — the guard has to judge a cut by what it
+removes, and that is already an open item, not a threshold to nudge here.
+
+## Page segmentation mode — measured, not shipped
+
+The reader runs at Tesseract's default (auto layout). A page of a book is one uniform block
+of text, so the mode was tried through the same worker on the six unreadable pages with the
+most words and on the two bed pages that read:
+
+| page | auto (PSM 3) | single block (PSM 6) | single column (PSM 4) |
+| --- | --- | --- | --- |
+| `book-mona-ejo-hagharcin-57` | 25 / 287 | 29 / 1,026 | 25 / 288 |
+| `book-a-book` | 40 / 614 | 34 / 913 | 41 / 631 |
+| `book-de-rudimentis-hebraicis` | 47 / 127 | 30 / 672 | 49 / 126 |
+| `book-1526-gersdorff-wechtlin` | **95 / 0** | 31 / 550 | 95 / 0 |
+| `book-stadtmuseum-steyr-annales` | **95 / 0** | 25 / 455 | 95 / 0 |
+| `book-flickr-cyclonebill-kaffe-32` | 67 / 54 | 43 / 222 | 66 / 56 |
+| control: deed poll | 89 / 304 | 84 / 355 | 89 / 301 |
+| control: Federal Register page | 91 / 935 | 82 / 961 | 84 / 929 |
+
+Single block moves words by +26 to +739 and confidence by −70 to +4; on the two pages that
+read it drops confidence 5 and 9. Two pages read *nothing at all* at auto layout —
+confidence 95 on zero words, which is the reader being sure about an empty page — and
+455–550 words at single block, still under the gate. Not shipped: it does not carry a
+capture across `READ_CONF`, and it costs the good reads confidence. Also worth knowing
+before trusting a confidence: those two pages report 95 while reading nothing, so a
+confidence is only evidence next to a word count.
+
+## Searchable — 784 of 10,364 tokens, and the junk stays out
+
+`buildViewerHtml()` was run over the 36 records, and the real generated page was loaded and
+searched in the browser:
+
+- 36 pages, header "35 documents · 36 pages · testbed · 6 image pages" (the harness sliced
+  `docId` off the file name, so two pages of one event merged; the app uses the record's own).
+- `BVSDRAGHI`, which *is* in the stored text at confidence 31 — **0 pages**.
+- `Hindustan`, from a page read at 84 — **1 page**.
+- an empty box → 36 pages.
+
+So the gate works on a book too: 7.6% of the raw tokens are searchable and none of the
+noise is.
+
+## Viewable — 36 of 36 pages
+
+Every page renders in the generated folder viewer: 36 of 36 images load (2400 px on the
+first), all 36 thumbnails were made (median 6.9 KB, range 4.0–26.6 KB), and the viewer's
+lazy `loading` paints 15 at first screen. Nothing is missing or broken.
+
+## What changed because of this pass
+
+`testbed/fetch.py` gained the `books` source and `--only`; `testbed/manifest.json` gained
+the 36 photographs with their measured ink and colour. **No threshold moved**: the material
+fix is confirmed on a new source, the page-mode idea was measured and rejected, and the
+cut's word cost is recorded as the next measurement to make rather than guessed at.

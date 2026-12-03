@@ -1,0 +1,198 @@
+{
+ "run": "2026-12-03b page segmentation mode",
+ "what": "The same stored frames read at Tesseract's auto layout (PSM 3), single uniform block (PSM 6) and single column (PSM 4) through the production ocr.js worker, six book pages with no readable text and the two bed pages that read.",
+ "rows": [
+  {
+   "id": "book-mona-ejo-hagharcin-57",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 287,
+     "conf": 25,
+     "ms": 5417,
+     "head": "tp | 5 ad |  | ps py Seine |  | 12\" peep - |  | fm re glosy | Lp fF ply |  | sayp LA\" | puis"
+    },
+    "psm6": {
+     "words": 1026,
+     "conf": 29,
+     "ms": 16898,
+     "head": "\u2014 | pes : RAS raha oe | 3 o 3 KD EY | Tw P fe ; | iui ea ff \u00a5 B YA COANE 0"
+    },
+    "psm4": {
+     "words": 288,
+     "conf": 25,
+     "ms": 5304,
+     "head": "Orv fafus, ay | ~~ | wl gy |  | Sil] Sei) | He Lops rp |  | Vpn fy; |  | Spel ting |  | CE A"
+    }
+   }
+  },
+  {
+   "id": "book-a-book",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 614,
+     "conf": 40,
+     "ms": 9306,
+     "head": "or | : mente 1c | PP atrare Camm Ae) 1600 monds us | penal ta. Guindl in mes"
+    },
+    "psm6": {
+     "words": 913,
+     "conf": 34,
+     "ms": 13162,
+     "head": "1 4 NY \\ \\ | : 4 <! N necian at LEA vw | : ARO ne facia py Ln fhe Y | 2 / te"
+    },
+    "psm4": {
+     "words": 631,
+     "conf": 41,
+     "ms": 9104,
+     "head": "NT |  | (rada per |  | | tras interno del 10ro mon | | Birectamente Sint Tn macn"
+    }
+   }
+  },
+  {
+   "id": "book-de-rudimentis-hebraicis-reuchlin-simler-anshelm",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 127,
+     "conf": 47,
+     "ms": 1848,
+     "head": "3 menfe fue ac hof ith 0. = = | \u2018 $ p! tfjfocius, Ange upolitiantr. Marf"
+    },
+    "psm6": {
+     "words": 672,
+     "conf": 30,
+     "ms": 10203,
+     "head": "To Cy | | a a SA ad | d\u00e9 TAD \u00a9 yin 239 Wan | cal yt) LS : | j Ty Bi RY Peri | = "
+    },
+    "psm4": {
+     "words": 126,
+     "conf": 49,
+     "ms": 1978,
+     "head": "pd ay AA men 2p vy | O30qRY apa SIRaqeuwr sy |  | = Oa | fabor! | . nabreus ee 1"
+    }
+   }
+  },
+  {
+   "id": "book-1526-gersdorff-wechtlin-libro-de-cirug-a-de-campa-a",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 0,
+     "conf": 95,
+     "ms": 490,
+     "head": ""
+    },
+    "psm6": {
+     "words": 550,
+     "conf": 31,
+     "ms": 8043,
+     "head": "[| i | [- | * \u00a3 i! >, ; | Uh NL \" S yr | AY \u00ae \u201c3 re oo r= | B= pr \u00bb AR | 11 1 i a "
+    },
+    "psm4": {
+     "words": 0,
+     "conf": 95,
+     "ms": 471,
+     "head": ""
+    }
+   }
+  },
+  {
+   "id": "book-flickr-cyclonebill-kaffe-32",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 54,
+     "conf": 67,
+     "ms": 671,
+     "head": "Hvad de |  | erhverysli | modstrid |  | nemlig at nati |  | herskende. |  | ukkelse fra "
+    },
+    "psm6": {
+     "words": 222,
+     "conf": 43,
+     "ms": 2103,
+     "head": "-\u2014 | \u00bb . Hvad der gor kat, Cia 5 | er erhvervsliv endn, F | modstrd med en c"
+    },
+    "psm4": {
+     "words": 56,
+     "conf": 66,
+     "ms": 673,
+     "head": "Hvad de |  | erhverysli | modstrid |  | nemlig at nati |  | herskende. | ukkelse fra p"
+    }
+   }
+  },
+  {
+   "id": "book-stadtmuseum-steyr-annales-styrenses-1",
+   "source": "books",
+   "trials": {
+    "psm3": {
+     "words": 0,
+     "conf": 95,
+     "ms": 445,
+     "head": ""
+    },
+    "psm6": {
+     "words": 455,
+     "conf": 25,
+     "ms": 8370,
+     "head": "= = - - re T\u2014 yt a aa | TNC: BE  \u2014\u2014\u2014\u2014\u2014\u2014\u2014 ia OE BN | \u2014 / RE Foci Jo la Ee E"
+    },
+    "psm4": {
+     "words": 0,
+     "conf": 95,
+     "ms": 452,
+     "head": ""
+    }
+   }
+  },
+  {
+   "id": "commons-deed-poll-of-change-of-name",
+   "source": "commons",
+   "trials": {
+    "psm3": {
+     "words": 304,
+     "conf": 89,
+     "ms": 3024,
+     "head": "anda |  | : by | \u2018lately known as Angela |  | S AND IT IS HEREBY DECLARED as fol"
+    },
+    "psm6": {
+     "words": 355,
+     "conf": 84,
+     "ms": 3662,
+     "head": "f - - | =r TEER B < | JE UK DEED POLL OFFICE LONDON | PRS: gr | ANGE OF NAME D"
+    },
+    "psm4": {
+     "words": 301,
+     "conf": 89,
+     "ms": 2974,
+     "head": "by | \u2018lately known as Angela anda |  | S AND IT IS HEREBY DECLARED as follow"
+    }
+   }
+  },
+  {
+   "id": "docptbench-newspaper-d4ed0f39df940849b16439f49873ff5c-1-1",
+   "source": "docptbench",
+   "trials": {
+    "psm3": {
+     "words": 935,
+     "conf": 91,
+     "ms": 14168,
+     "head": "71984 Federal Register/Vol, 79, No. |  | bofore February 2, 2015 to be ass"
+    },
+    "psm6": {
+     "words": 961,
+     "conf": 82,
+     "ms": 13645,
+     "head": "\u00bb Individual vessel owners must bofore February 2, 2015 to be assured "
+    },
+    "psm4": {
+     "words": 929,
+     "conf": 84,
+     "ms": 13644,
+     "head": "71984 Federal Register/Vol, 79, No. |  | 3 / Thursday, December 4, 2014 / "
+    }
+   }
+  }
+ ]
+}

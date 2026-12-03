@@ -404,12 +404,120 @@ def commons_jobs(plan):
     return jobs
 
 
+# ---------------------------------------------------------------- books
+
+BOOK_QUOTA = {'Open books': 22, 'Book pages': 10, 'Old books': 4}
+BOOK_CATS = list(BOOK_QUOTA)
+BOOK_PAUSE = 1.5        # seconds between downloads; Wikimedia rate-limits bots
+BOOK_LICENCES = ('cc0', 'public domain', 'pd', 'no restrictions', 'cc by')
+BOOK_SKIP = re.compile(
+    r'(stillleben|still life|gemälde|painting|portrait of|statue|sculpture|flea market|'
+    r'bookshop|bookstore|library|shelf|shelves|monument|grave|bust|caricature|'
+    r'\bstacks?\b|\bspines?\b|\bcovers?\b)', re.I)
+
+
+def book_jobs(plan):
+    """Photographs of books, open at a page — the case the bed was missing.
+
+    Three Commons categories hold volunteer photographs of books: an open book on a
+    table, one page filling the frame, a hand holding the other half. That is what a
+    person scanning a book actually shoots, and the live runs of 2026-12-02d/e showed
+    the bed had none of it: 20 photographs of two books read as noise while a flat
+    fixture page in the same folder read at confidence 95 (`report.md`).
+
+    Kept only when the camera EXIF says a camera took it (no scanner software), the
+    licence allows reuse, and the frame looks like paper carrying ink — not a painting
+    or a shelf of spines."""
+    import random
+    import time
+    jobs = []
+    for cat in BOOK_CATS:
+        quota = BOOK_QUOTA[cat]
+        d = commons_api({'action': 'query', 'list': 'categorymembers',
+                         'cmtitle': 'Category:' + cat, 'cmtype': 'file',
+                         'cmlimit': '500', 'format': 'json'})
+        titles = sorted(m['title'] for m in d.get('query', {}).get('categorymembers', []))
+        # A fixed shuffle, so the bed is spread over the category instead of being the
+        # alphabet's first 22 files, and the same run rebuilds the same folder.
+        random.Random('books-' + cat).shuffle(titles)
+        taken = 0
+        for i in range(0, len(titles), 25):
+            if taken >= quota:
+                break
+            d = commons_api({'action': 'query', 'titles': '|'.join(titles[i:i + 25]),
+                             'prop': 'imageinfo',
+                             'iiprop': 'url|size|mime|extmetadata|metadata',
+                             'format': 'json'})
+            pages = sorted(d.get('query', {}).get('pages', {}).values(),
+                           key=lambda p: p.get('title', ''))
+            for page in pages:
+                if taken >= quota:
+                    break
+                title = page.get('title', '')
+                ii = (page.get('imageinfo') or [{}])[0]
+                if not ii.get('url') or 'image' not in (ii.get('mime') or ''):
+                    continue
+                if max(ii.get('width') or 0, ii.get('height') or 0) < 900:
+                    continue
+                if BOOK_SKIP.search(title):
+                    continue
+                meta = ii.get('extmetadata') or {}
+                lic = (meta.get('LicenseShortName', {}).get('value') or '').strip()
+                if not lic.lower().startswith(BOOK_LICENCES):
+                    continue
+                exif = {m.get('name'): m.get('value') for m in (ii.get('metadata') or [])
+                        if isinstance(m, dict)}
+                make = (exif.get('Make') or '').strip()
+                software = (exif.get('Software') or '').lower()
+                if not make or 'scan' in software or 'vuepoint' in software:
+                    continue                              # a scan, not a photograph
+                raw = None
+                if not plan:
+                    try:
+                        raw = get(ii['url'])
+                    except Exception as e:
+                        print('  ! fetch failed', title, e)
+                        continue
+                    time.sleep(BOOK_PAUSE)
+                    ink, colour = look(raw)
+                    # A page of a book is paper with ink on it. A photograph of a person
+                    # reading, or of a bookcase, is a colourful scene where the page is a
+                    # small part of the frame, and it does not tune the reader.
+                    if ink < 0.02 or colour > 0.40 or (colour > 0.20 and ink < 0.10):
+                        print('  - not a page (ink %.3f colour %.3f): %s' % (ink, colour, title))
+                        continue
+                dated = re.sub('<[^>]+>', '', (meta.get('DateTimeOriginal', {}).get('value') or ''))
+                year = year_of(title) or year_of(dated)
+                name = 'book-' + slug(title.replace('File:', '').rsplit('.', 1)[0], 70)
+                jobs.append((name, raw or ii['url'], {
+                    'id': name,
+                    'source': 'books',
+                    'licence': lic,
+                    'credit': (re.sub('<[^>]+>', '', (meta.get('Artist', {}).get('value') or ''))
+                               .strip() or 'Wikimedia Commons contributor') + ' — ' + title,
+                    'sourceUrl': 'https://commons.wikimedia.org/wiki/'
+                                 + urllib.parse.quote(title.replace(' ', '_')),
+                    'document': title,
+                    'kind': cat,
+                    'age': ('historic' if year < 1950 else 'modern') if year else 'unknown',
+                    'year': year,
+                    'capture': 'photograph (' + make + ')',
+                    'look': {'ink': round(ink, 3), 'colour': round(colour, 3)} if not plan else None,
+                }))
+                taken += 1
+    return jobs
+
+
 # ---------------------------------------------------------------- main
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--plan', action='store_true')
+    ap.add_argument('--only', action='append',
+                    choices=['docptbench', 'smartdocqa', 'commons', 'books'],
+                    help='fetch only this source; repeat it for more than one')
     args = ap.parse_args()
+    want = set(args.only or ['docptbench', 'smartdocqa', 'commons', 'books'])
     os.makedirs(IMAGES, exist_ok=True)
 
     entries, by_id = [], {}
@@ -432,25 +540,33 @@ def main():
         except Exception as e:
             print('  ! failed', name, e)
 
-    print('docptbench…')
-    for name, url, entry in docptbench_jobs():
-        add(name, entry, lambda url=url: get(url))
+    if 'docptbench' in want:
+        print('docptbench…')
+        for name, url, entry in docptbench_jobs():
+            add(name, entry, lambda url=url: get(url))
 
-    print('smartdocqa…')
-    f, index, jobs = smartdoc_jobs()
-    if args.plan:
-        for name, (kind, zipname), entry in jobs:
-            add(name, entry, None)
-    else:
-        for name, (kind, zipname), entry in jobs:
-            add(name, entry, lambda zipname=zipname: zip_read(f, index[zipname]))
+    if 'smartdocqa' in want:
+        print('smartdocqa…')
+        f, index, jobs = smartdoc_jobs()
+        if args.plan:
+            for name, (kind, zipname), entry in jobs:
+                add(name, entry, None)
+        else:
+            for name, (kind, zipname), entry in jobs:
+                add(name, entry, lambda zipname=zipname: zip_read(f, index[zipname]))
 
-    print('commons…')
-    for name, payload, entry in commons_jobs(args.plan):
-        add(name, entry, lambda payload=payload: payload if isinstance(payload, bytes) else get(payload))
-        if not args.plan:
-            import time
-            time.sleep(COMMONS_PAUSE)
+    if 'commons' in want:
+        print('commons…')
+        for name, payload, entry in commons_jobs(args.plan):
+            add(name, entry, lambda payload=payload: payload if isinstance(payload, bytes) else get(payload))
+            if not args.plan:
+                import time
+                time.sleep(COMMONS_PAUSE)
+
+    if 'books' in want:
+        print('books…')
+        for name, payload, entry in book_jobs(args.plan):
+            add(name, entry, lambda payload=payload: payload if isinstance(payload, bytes) else get(payload))
 
     if args.plan:
         return
@@ -470,6 +586,7 @@ def main():
             'licences': {
                 'docptbench': 'Apache-2.0',
                 'smartdocqa': 'CC-BY-4.0 — cite Nayef et al., CBDAR 2015',
+                'books': 'per file, CC0, public domain or CC BY',
                 'commons': 'per file, CC0 or public domain',
             },
             'summary': {

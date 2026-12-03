@@ -48,7 +48,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Host-side duplicate detection: SHA-256 for a re-sent capture, OCR-text similarity proposes a re-shot page
 - [x] Repeat candidates need a human: "Same page" / "Keep both" in the gallery; nothing leaves the exports until clicked
 - [x] Boilerplate guard: number tokens (dates, amounts, case numbers) must match, so two contracts off one template are not flagged
-- [ ] Thresholds checked against real volunteer captures — `testbed/` now carries 113 photographed documents (1504–2018) to tune against, but no page from an actual scanning party yet
+- [ ] Thresholds checked against real volunteer captures — `testbed/` now carries 149 photographed documents (1324–2025) to tune against, but no page from an actual scanning party yet
 - [x] Photographed-document test bed: 194 photos of 113 documents from three openly licensed sources (`testbed/`)
 - [x] Find faces in photographs (MediaPipe BlazeFace, off by default) — detection only; names come from a person
 - [x] Person records + face links persisted: `persons.json`, `archive.jsonl`, `archive-data.js`, CSV `subject`
@@ -239,6 +239,34 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).
 - [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.
+
+## Book photographs — the subject the app is for (2026-12-03)
+
+Result: `testbed/report.md` (sixth pass); rows: `testbed/results-2026-12-03.json`,
+`results-2026-12-03b.json`. 36 photographs of open books and book pages from Commons
+(Open books 22, Book pages 10, Old books 4), added to the bed as its fourth source.
+
+- [x] `testbed/fetch.py --only books`: camera EXIF, reuse licence, 900 px, no painting or
+      shelf in the title, then the 128 px ink/colour test (12 of 48 candidates dropped)
+- [x] **30 of 36 pages of a book are filed `text`** after OCR — the second pass's shape rule
+      holds on a source that is not a document, while 36 of 36 still read `graphic` at 128 px
+- [x] **Searchable = 784 of 10,364 tokens (7.6%).** The generated folder viewer was built over
+      the 36 records and searched: a junk token in the stored text (`BVSDRAGHI`) returns 0 pages,
+      a word from a page read at 84 (`Hindustan`) returns 1; 36 of 36 images load, all 36
+      thumbnails made
+- [ ] **Judge a cut by the words it costs.** On the eight pages read twice, frames held 3,193
+      words and cuts 2,563 (−20%); the same open item as "judge a cut by what it removes"
+- [x] **Page segmentation mode measured and rejected** (PSM 6/4). Words up, confidence down
+      (24 on one page, 5 and 9 on the two that read); nothing crosses `READ_CONF`
+- [ ] **A confidence with no words is not evidence.** Two book pages reported confidence 95 on
+      zero words at auto layout. Decide whether a record with no words should store 0 confidence
+      rather than 95, so a later pass is not misled by the number alone
+- [ ] **Book photographs still have no ground truth.** Every read here was judged by reading it.
+      Six hand-labelled book pages (or SmartDoc-QA's transcripts) would make an OCR score
+      possible instead of an opinion
+- [ ] **Still nothing on a real phone since the capture fixes** — the book set is a third
+      independent capture that reads at 31, so the next real scan is the measurement that decides
+      whether `openCamera`/`grabJpeg` changed anything
 
 ## Workers must not outlive their work  (2026-12-03)
 Owner: *“we aren't closing the worker processes when jobs finish… add aggressive worker handling.”*

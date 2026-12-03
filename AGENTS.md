@@ -209,8 +209,8 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
 4. Test the scanner at **390×844** (phone) and **1280×800** (host). Check both colour schemes.
 5. Re-read the console log array from the page (`window.__SB_LOGS`) and assert zero `error`
    level entries before calling anything done.
-6. **Tune against photographs, not drawings.** `testbed/` holds 194 camera photographs of
-   113 documents (1324–1987) with their capture details in `manifest.json`; `testbed/fetch.py`
+6. **Tune against photographs, not drawings.** `testbed/` holds 230 camera photographs of
+   149 documents (1324–2025) with their capture details in `manifest.json`; `testbed/fetch.py`
    rebuilds it. Read those files through the real modules before changing a threshold in
    `classifyPage`, `refineMaterial`, `photoLike` or the caption prompt — a drawn fixture
    cannot show a colour cast, a hand on the page or a curved binding.
@@ -218,6 +218,11 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    confidence median 26, 4 of 13 sampled captions invented content — `testbed/report.md`
    says which thresholds miss and why. The 61-words-at-confidence-95 carbon copy below was a
    drawn fixture; it does not predict a photograph.
+   The book set (**2026-12-03**, 36 photographs of open books and book pages — the subject
+   the app exists for): 36 of 36 read `graphic` at 128 px, 30 of 36 were filed `text` by the
+   shape rule after OCR, confidence median 31, and **2 pages read** (84 and 75) — the same
+   wall the two live books hit. No threshold moved; the page segmentation mode was measured
+   there and rejected (`testbed/report.md`, sixth pass).
 
 ---
 
@@ -771,6 +776,11 @@ white page with lines of type — so the failures to avoid are all downstream.
   on the 35° pages in both a ±12° and a ±40° window. Tesseract 5 already binarises. If prep is ever
   added, it must beat that measurement on the same pages, and it belongs in the reading path behind
   a measurement — never as a default that costs every page 3 s.
+- **Page segmentation mode is not the fix either, measured.** Single uniform block (PSM 6) on
+  six unreadable book pages and the two bed pages that read: words +26 to +739, confidence
+  −70 to +4, and it dropped both good reads by 5 and 9. Single column (PSM 4) moved nothing.
+  Two pages that read *nothing* at auto layout reported confidence 95 on zero words — a
+  confidence is only evidence beside a word count (`testbed/report.md`, 2026-12-03).
 - **OCR refines the verdict, it does not get to ignore it.** `refineMaterial` rules, in
   order: fewer than 5 words is `graphic` (a line drawing); a saturated sheet (colour ≥ 0.5)
   with fewer than 200 words is `graphic` — the poster and map case, where 40 street names
@@ -843,6 +853,10 @@ white page with lines of type — so the failures to avoid are all downstream.
     tight cut and 288 from the cut with a margin; `d9` 463 → 25 → 291; `s-d1` 1325 → 638 →
     1070. Fill it light, not with the sheet's own corner colour (a corner sample came out dark
     on a red-table photo and cost nine tenths of the words).
+  - **On a book the cut costs words, measured 2026-12-03.** Of the first eight book
+    photographs read from the frame and from the cut, the eight frames held 3,193 words and
+    the eight cuts 2,563 — **20% gone**, `book-237-copy` 748 → 285 from a 12% cut. So a cut
+    is not free on a spread, and a guard must judge it by what it removes.
   - **Two guards for bad cuts were written, measured and dropped.** "The strip inside the cut
     has ink, so it crossed writing" measured 0.29–0.95 on ordinary pages — it reads the
     sheet's own shadow — and rejected 36 of 36. "The sheet runs out of the frame" rejected 6

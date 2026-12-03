@@ -1,0 +1,1536 @@
+{
+ "run": "2026-12-03 books pass",
+ "what": "36 photographs of books (Commons: Open books, Book pages, Old books) through the production modules in one headed Chromium served from the repo over 127.0.0.1: classifyPage, findPageBox/cropToBox, recognize on the cut, refineMaterial, makeThumb. The first eight pages were also read from the uncut frame.",
+ "labelRule": "No page in this set is hand-labelled: every one is a photograph of a book, so the question is not text-vs-picture but whether the reader read it. `readable` is readableWords at READ_CONF 55; `words`/`conf` are the reader's own.",
+ "viewer": {
+  "pages": 36,
+  "documents": 35,
+  "note": "docId was sliced from the file name by the harness, so two pages of one event merged; the app uses the record's own docId",
+  "header": "35 documents \u00b7 36 pages \u00b7 testbed \u00b7 6 image pages",
+  "imagesLoaded": 36,
+  "imagesTotal": 36,
+  "search": {
+   "BVSDRAGHI": 0,
+   "Hindustan": 1,
+   "": 36
+  }
+ },
+ "search": {
+  "rawTokens": 10364,
+  "readableTokens": 784
+ },
+ "extra": {
+  "phase": "done",
+  "at": 36,
+  "captions": 0,
+  "done": true
+ },
+ "rows": [
+  {
+   "id": "book-1526-gersdorff-wechtlin-libro-de-cirug-a-de-campa-a",
+   "source": "books",
+   "kind": "Open books",
+   "age": "historic",
+   "year": 1526,
+   "file": "images/book-1526-gersdorff-wechtlin-libro-de-cirug-a-de-campa-a.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 696760,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 1,
+    "colourfulness": 0.043,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 69
+   },
+   "matMs": 22,
+   "ocrMs": 8625,
+   "words": 550,
+   "conf": 31,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 49,
+    "meanChars": 31,
+    "maxChars": 63,
+    "longLines": 38
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 7143,
+   "head": "[| i | [- | * \u00a3 i! >, ; | Uh NL \" S yr | AY \u00ae \u201c3 re oo r= | B= pr \u00bb AR | 11 1 i a | nN ~ prs = | Ry. TL pp 7 z | i AA TEA N NY \u00a9 pr 7 iA"
+  },
+  {
+   "id": "book-2014-02-09-godnatl-sning-12621890845",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2014,
+   "file": "images/book-2014-02-09-godnatl-sning-12621890845.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 524745,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.474,
+    "colourfulness": 0,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 182
+   },
+   "matMs": 25,
+   "ocrMs": 4207,
+   "words": 177,
+   "conf": 29,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 25,
+    "meanChars": 18,
+    "maxChars": 30,
+    "longLines": 9
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 7512,
+   "head": "a 5 | se pe i 9 o | wo 8 8 8 - Ba 2 & = | -\u201c 0 yh | \u00a7 T Be a gt Pr Gu Ad | : 8 0 ARC = ga | 3 @ Eee | fF & 2 \u00a9 gl Ee a Vv. =u | og 9 \""
+  },
+  {
+   "id": "book-237-copy",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2013,
+   "file": "images/book-237-copy.jpg",
+   "size": [
+    1800,
+    2400
+   ],
+   "bytes": 801820,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.984,
+    "colourfulness": 0.017,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 114
+   },
+   "matMs": 23,
+   "ocrMs": 4839,
+   "words": 285,
+   "conf": 29,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 43,
+    "meanChars": 18,
+    "maxChars": 39,
+    "longLines": 19
+   },
+   "cut": {
+    "x": 0,
+    "y": 0,
+    "w": 0.9823,
+    "h": 0.8912,
+    "removed": 0.125
+   },
+   "cutReject": "",
+   "cutBytes": 739978,
+   "frame": null,
+   "thumbBytes": 10152,
+   "head": "59 \u00e9 | wy A | i 1 \u00bb | Ng. / bh) ty | us Hy | 3 &- ey o he a | JV SP i | i - \u00bb - | ; 3 ~ nl : \u00a3 | i Th /; i h 4 r | Er, TINY v0 74 > | 1 7 \u00a3 0)"
+  },
+  {
+   "id": "book-a-book",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2020,
+   "file": "images/book-a-book.jpg",
+   "size": [
+    2400,
+    1350
+   ],
+   "bytes": 684249,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.418,
+    "colourfulness": 0.142,
+    "spread": 0.922,
+    "rowGap": 0,
+    "meanLum": 168
+   },
+   "matMs": 19,
+   "ocrMs": 14564,
+   "words": 913,
+   "conf": 34,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 56,
+    "meanChars": 67,
+    "maxChars": 115,
+    "longLines": 49
+   },
+   "cut": null,
+   "cutReject": "nothing to remove",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 5727,
+   "head": "1 4 NY \\ \\ | : 4 <! N necian at LEA vw | : ARO ne facia py Ln fhe Y | 2 / terra, Lact on Io nub, parting tines nSAREHE a | 4 \u00a5"
+  },
+  {
+   "id": "book-a-child-is-focused-on-reading",
+   "source": "books",
+   "kind": "Old books",
+   "age": "modern",
+   "year": 2021,
+   "file": "images/book-a-child-is-focused-on-reading.jpg",
+   "size": [
+    2400,
+    1602
+   ],
+   "bytes": 395839,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.969,
+    "colourfulness": 0.316,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 78
+   },
+   "matMs": 18,
+   "ocrMs": 883,
+   "words": 57,
+   "conf": 23,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 18,
+    "meanChars": 8,
+    "maxChars": 15,
+    "longLines": 0
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 3963,
+   "head": "E THER AE | 7 _ i hb | Te 5 Bet aa 1 1 | fe ee 4 | pL EEN Ea HH | Ta od - on A | 3 pe | | ; Re A Sale. | ALF % - | 5 i A? | og a | or x ie | i S"
+  },
+  {
+   "id": "book-bali-shanti-1",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2021,
+   "file": "images/book-bali-shanti-1.jpg",
+   "size": [
+    1661,
+    2400
+   ],
+   "bytes": 500021,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.895,
+    "colourfulness": 0.023,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 120
+   },
+   "matMs": 21,
+   "ocrMs": 1281,
+   "words": 75,
+   "conf": 25,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 20,
+    "meanChars": 9,
+    "maxChars": 38,
+    "longLines": 2
+   },
+   "cut": {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 0.6542,
+    "removed": 0.346
+   },
+   "cutReject": "",
+   "cutBytes": 320078,
+   "frame": null,
+   "thumbBytes": 9375,
+   "head": "Ca Hae. | oo : | kes ; | CE | a | | : es | a | | GEDE PRAMA | oer | So 3 ? | a | Es | ge > F ; . | EIR GEE Gs o | iis oe \u2014\u2014 Lo bi. 7:2 es \" Ls\u2014 Se \u2014"
+  },
+  {
+   "id": "book-basel-2012-08-mattes-1-198",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2012,
+   "file": "images/book-basel-2012-08-mattes-1-198.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 591412,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.966,
+    "colourfulness": 0.024,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 119
+   },
+   "matMs": 18,
+   "ocrMs": 4297,
+   "words": 294,
+   "conf": 32,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 38,
+    "meanChars": 20,
+    "maxChars": 35,
+    "longLines": 21
+   },
+   "cut": {
+    "x": 0,
+    "y": 0,
+    "w": 0.7454,
+    "h": 1,
+    "removed": 0.255
+   },
+   "cutReject": "",
+   "cutBytes": 521964,
+   "frame": null,
+   "thumbBytes": 5154,
+   "head": "7 oN | \\ / \\, | | apr . 1 Ny | a : | R ra a tiie, br b : ; | | | 3 ee Pe \u2014- Ant of in I i ii | : Ny > - : Se gar OE HD | 3 hE TL mes i"
+  },
+  {
+   "id": "book-book-of-specimens-produced-from-dies-of-the-continental-and-national-b",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "historic",
+   "year": 1864,
+   "file": "images/book-book-of-specimens-produced-from-dies-of-the-continental-and-national-b.jpg",
+   "size": [
+    1770,
+    2400
+   ],
+   "bytes": 682238,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.239,
+    "colourfulness": 0.057,
+    "spread": 0.875,
+    "rowGap": 0.016,
+    "meanLum": 197
+   },
+   "matMs": 19,
+   "ocrMs": 3786,
+   "words": 212,
+   "conf": 39,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 48,
+    "meanChars": 17,
+    "maxChars": 38,
+    "longLines": 19
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 10364,
+   "head": "|\" on eBanks:| | LU arcwevonnes | | | atonal Eagle Bank. E\u2014 | N a : 2) EFTTA DTS i | National Bank: ER EAST IAM TON | IE | HastC"
+  },
+  {
+   "id": "book-buchbl-tter-003",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2013,
+   "file": "images/book-buchbl-tter-003.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 650041,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.934,
+    "colourfulness": 0.091,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 116
+   },
+   "matMs": 23,
+   "ocrMs": 711,
+   "words": 5,
+   "conf": 29,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 2,
+    "meanChars": 4,
+    "maxChars": 4,
+    "longLines": 0
+   },
+   "cut": {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 0.8296,
+    "removed": 0.17
+   },
+   "cutReject": "",
+   "cutBytes": 603418,
+   "frame": null,
+   "thumbBytes": 7083,
+   "head": "\u2014 \u201d | w | 8 em"
+  },
+  {
+   "id": "book-censored-section-of-green-illusions-by-ozzie-zehner",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2012,
+   "file": "images/book-censored-section-of-green-illusions-by-ozzie-zehner.jpg",
+   "size": [
+    960,
+    720
+   ],
+   "bytes": 119150,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.985,
+    "colourfulness": 0.053,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 120
+   },
+   "matMs": 5,
+   "ocrMs": 177,
+   "words": 6,
+   "conf": 32,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 4,
+    "meanChars": 3,
+    "maxChars": 4,
+    "longLines": 0
+   },
+   "cut": {
+    "x": 0.1156,
+    "y": 0,
+    "w": 0.8844,
+    "h": 1,
+    "removed": 0.116
+   },
+   "cutReject": "",
+   "cutBytes": 116570,
+   "frame": null,
+   "thumbBytes": 5099,
+   "head": "\u2014 | \u2014\u2014 | \u2014\u2014\u2014 | \u2014\u2014\u2014\u2014 | \u2014 a"
+  },
+  {
+   "id": "book-chaitanya-smaran-2013",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2013,
+   "file": "images/book-chaitanya-smaran-2013.jpg",
+   "size": [
+    1512,
+    2016
+   ],
+   "bytes": 624163,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.689,
+    "colourfulness": 0.196,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 152
+   },
+   "matMs": 16,
+   "ocrMs": 2893,
+   "words": 182,
+   "conf": 25,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 30,
+    "meanChars": 20,
+    "maxChars": 49,
+    "longLines": 13
+   },
+   "cut": {
+    "x": 0.1338,
+    "y": 0,
+    "w": 0.8434,
+    "h": 1,
+    "removed": 0.157
+   },
+   "cutReject": "",
+   "cutBytes": 569884,
+   "frame": null,
+   "thumbBytes": 13109,
+   "head": "i |  leraindbe | CH a | Sh SE UY des | RK ~\u00a2 \u2018ling fo \u00a2 1 | @ ii le | \u00a30 Ey \u00bb | ho: bib NREL lek o 3, | ' . Me ple \u201cfs h \u2014 bh 18 Leatede"
+  },
+  {
+   "id": "book-coin-collection",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2023,
+   "file": "images/book-coin-collection.jpg",
+   "size": [
+    2400,
+    1939
+   ],
+   "bytes": 450425,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.734,
+    "colourfulness": 0.287,
+    "spread": 0.891,
+    "rowGap": 0.086,
+    "meanLum": 147
+   },
+   "matMs": 18,
+   "ocrMs": 3116,
+   "words": 138,
+   "conf": 32,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 22,
+    "meanChars": 15,
+    "maxChars": 34,
+    "longLines": 6
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 5885,
+   "head": "ee . CL \u2014 | \u2014 | ald | oe bs Le 4 ) | \u2014 WW | ( 2 | = | PE aT = = SS | = Ses A i A ED | \u00a2 a a \u2014 wn a a | it TE, / Ey SW \u2014\u2014 \u2014\u2014\u2014 \u2019 = al NN CS | 3 "
+  },
+  {
+   "id": "book-corte-dei-mercanti-di-lucca",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2009,
+   "file": "images/book-corte-dei-mercanti-di-lucca.jpg",
+   "size": [
+    1024,
+    1539
+   ],
+   "bytes": 536796,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.426,
+    "colourfulness": 0.05,
+    "spread": 0.969,
+    "rowGap": 0.039,
+    "meanLum": 175
+   },
+   "matMs": 13,
+   "ocrMs": 5343,
+   "words": 247,
+   "conf": 31,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 36,
+    "meanChars": 23,
+    "maxChars": 56,
+    "longLines": 23
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 20752,
+   "head": "BE BHR Lr gger. or Ta Wy TA. - ad pe. | EET | oa \u00a344 ws_ of NT | (Dl) 65 [s, eth (3 : | EE) 0d We 5% yaa 4 VY \\ | OF ane? rier | n"
+  },
+  {
+   "id": "book-de-rudimentis-hebraicis-reuchlin-simler-anshelm",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2023,
+   "file": "images/book-de-rudimentis-hebraicis-reuchlin-simler-anshelm.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 1025682,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.572,
+    "colourfulness": 0.03,
+    "spread": 0.953,
+    "rowGap": 0,
+    "meanLum": 169
+   },
+   "matMs": 28,
+   "ocrMs": 11371,
+   "words": 672,
+   "conf": 30,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 63,
+    "meanChars": 47,
+    "maxChars": 116,
+    "longLines": 49
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 8077,
+   "head": "To Cy | | a a SA ad | d\u00e9 TAD \u00a9 yin 239 Wan | cal yt) LS : | j Ty Bi RY Peri | = : \u00a2 BR Sesaen | Va eb; a gg RP SiRaqew sy | \u00b0 St 0 Gy:"
+  },
+  {
+   "id": "book-dublin-made-me-the-hungry-grass-by-donagh-macdonagh-oxford-book-of-20t",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2024,
+   "file": "images/book-dublin-made-me-the-hungry-grass-by-donagh-macdonagh-oxford-book-of-20t.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 686298,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.633,
+    "colourfulness": 0.001,
+    "spread": 0.891,
+    "rowGap": 0.023,
+    "meanLum": 170
+   },
+   "matMs": 24,
+   "ocrMs": 7031,
+   "words": 379,
+   "conf": 32,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 42,
+    "meanChars": 25,
+    "maxChars": 46,
+    "longLines": 29
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 6014,
+   "head": "wo | o \" = 3 | \u00bb A = a so | ES Q \u00a345 \u00a9 \u00a9 = | 0 0 9 | = a 2 0 2 B= | x 255 c r= wn 2 = 5) | 299 8 <d ys B28 Fag | \u00a9) g 52.8 g a Se 9 g "
+  },
+  {
+   "id": "book-eglise-saint-gervais-saint-protais-paris-30894251173",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2016,
+   "file": "images/book-eglise-saint-gervais-saint-protais-paris-30894251173.jpg",
+   "size": [
+    2400,
+    1600
+   ],
+   "bytes": 448360,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.979,
+    "colourfulness": 0.058,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 56
+   },
+   "matMs": 20,
+   "ocrMs": 4202,
+   "words": 246,
+   "conf": 31,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 36,
+    "meanChars": 23,
+    "maxChars": 50,
+    "longLines": 21
+   },
+   "cut": {
+    "x": 0.1833,
+    "y": 0.3942,
+    "w": 0.6568,
+    "h": 0.4928,
+    "removed": 0.676
+   },
+   "cutReject": "",
+   "cutBytes": 232118,
+   "frame": null,
+   "thumbBytes": 5800,
+   "head": "] SE re | ' Ess E&s | ZEAE iY os a | I : wl J | Ld 742 = ri 9 | = == : eta fT alle. notes las | ie anes, mona\u00ae Bee SR FcR NE ey | = ef"
+  },
+  {
+   "id": "book-excerpt-1-tab-i-nasiri",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2011,
+   "file": "images/book-excerpt-1-tab-i-nasiri.jpg",
+   "size": [
+    566,
+    1012
+   ],
+   "bytes": 105138,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 1,
+    "colourfulness": 0,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 115
+   },
+   "matMs": 9,
+   "ocrMs": 1591,
+   "words": 147,
+   "conf": 84,
+   "readable": 147,
+   "refined": "text",
+   "layout": {
+    "lines": 24,
+    "meanChars": 35,
+    "maxChars": 40,
+    "longLines": 24
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 13272,
+   "head": "Bricus, vol. i. Pp. 171\u2014173. |  | \u201cIn the year $87, he [Makomed | Ghoory] marched again to Hindustan, | and, proceeding towards "
+  },
+  {
+   "id": "book-exkurze-wikipedist-v-v-deck-knihovn-olomouc-4",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2017,
+   "file": "images/book-exkurze-wikipedist-v-v-deck-knihovn-olomouc-4.jpg",
+   "size": [
+    2400,
+    1350
+   ],
+   "bytes": 499816,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.758,
+    "colourfulness": 0.042,
+    "spread": 0.938,
+    "rowGap": 0,
+    "meanLum": 124
+   },
+   "matMs": 17,
+   "ocrMs": 1518,
+   "words": 84,
+   "conf": 35,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 10,
+    "meanChars": 21,
+    "maxChars": 46,
+    "longLines": 4
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 6451,
+   "head": "= J rm m\u2014 | SE en (FEE ee CEs] FERRE | \u201d bq ke | wi i ] |  | 3 pe 4 ib | Re bE J aa ry | 3 \\ DY IE | : \u2014\u2014 . |  | | EX 3 Pa n n a S 9"
+  },
+  {
+   "id": "book-exkurze-wikipedist-v-v-deck-knihovn-olomouc-6",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2017,
+   "file": "images/book-exkurze-wikipedist-v-v-deck-knihovn-olomouc-6.jpg",
+   "size": [
+    2400,
+    1350
+   ],
+   "bytes": 587067,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.761,
+    "colourfulness": 0.087,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 120
+   },
+   "matMs": 22,
+   "ocrMs": 3825,
+   "words": 209,
+   "conf": 31,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 26,
+    "meanChars": 22,
+    "maxChars": 33,
+    "longLines": 17
+   },
+   "cut": {
+    "x": 0.1078,
+    "y": 0.3908,
+    "w": 0.8922,
+    "h": 0.6092,
+    "removed": 0.456
+   },
+   "cutReject": "",
+   "cutBytes": 365412,
+   "frame": null,
+   "thumbBytes": 6596,
+   "head": "a n\u2014 | : y 4 | 3 \u201c= = ee, MAB \" Pp | 8 PN > > = Sy A an, 1 A | pr Cal Z Ee Te HS . | Sy oR \u2014 SN | << sa 5 pr PE 5 i | JE c ARE : - | 7 \u201c"
+  },
+  {
+   "id": "book-flesh-and-wonder",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2023,
+   "file": "images/book-flesh-and-wonder.jpg",
+   "size": [
+    1472,
+    2400
+   ],
+   "bytes": 1070244,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.165,
+    "colourfulness": 0,
+    "spread": 1,
+    "rowGap": 0.172,
+    "meanLum": 218
+   },
+   "matMs": 24,
+   "ocrMs": 9953,
+   "words": 637,
+   "conf": 75,
+   "readable": 637,
+   "refined": "text",
+   "layout": {
+    "lines": 58,
+    "meanChars": 64,
+    "maxChars": 87,
+    "longLines": 58
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 26583,
+   "head": "t | i | | | WHO'S WHO IN THE COMPANY | | Coulda Been a Kennedy (2006 Fringe Uncle, The Arabian Nights, The Butcher's | | Festival)"
+  },
+  {
+   "id": "book-flickr-cyclonebill-kaffe-32",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2002,
+   "file": "images/book-flickr-cyclonebill-kaffe-32.jpg",
+   "size": [
+    1600,
+    1200
+   ],
+   "bytes": 320365,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.879,
+    "colourfulness": 0.336,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 101
+   },
+   "matMs": 13,
+   "ocrMs": 5454,
+   "words": 531,
+   "conf": 43,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 42,
+    "meanChars": 65,
+    "maxChars": 97,
+    "longLines": 40
+   },
+   "cut": {
+    "x": 0.1963,
+    "y": 0.2067,
+    "w": 0.8037,
+    "h": 0.7933,
+    "removed": 0.362
+   },
+   "cutReject": "",
+   "cutBytes": 257302,
+   "frame": null,
+   "thumbBytes": 6629,
+   "head": "pu ~~ - | pda gor katolikkemes ringere dei). c af protestantismens verdsliggarcis | SHNENSIV endnu mere. pifaldend;. : none "
+  },
+  {
+   "id": "book-ger-by-regensburg-donaumarkt-1-museum-der-bayerischen-geschichte-vertr",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2019,
+   "file": "images/book-ger-by-regensburg-donaumarkt-1-museum-der-bayerischen-geschichte-vertr.jpg",
+   "size": [
+    2400,
+    1204
+   ],
+   "bytes": 376805,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.687,
+    "colourfulness": 0.202,
+    "spread": 0.969,
+    "rowGap": 0,
+    "meanLum": 128
+   },
+   "matMs": 15,
+   "ocrMs": 1255,
+   "words": 77,
+   "conf": 32,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 15,
+    "meanChars": 14,
+    "maxChars": 34,
+    "longLines": 4
+   },
+   "cut": {
+    "x": 0.0479,
+    "y": 0.045,
+    "w": 0.9094,
+    "h": 0.8064,
+    "removed": 0.267
+   },
+   "cutReject": "",
+   "cutBytes": 292505,
+   "frame": null,
+   "thumbBytes": 4597,
+   "head": "is Bin iS INET -_\u2014 | 3 | Se ON 7 \u201cig ~~ \u2122 | [let oS SON [lg f= J | [EERE NET oe At | Joma iy ee Tee | | | | Snae F\u2122 , ee HC y. \u00e9 /"
+  },
+  {
+   "id": "book-jehovah-3",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2023,
+   "file": "images/book-jehovah-3.jpg",
+   "size": [
+    2400,
+    1603
+   ],
+   "bytes": 808565,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.697,
+    "colourfulness": 0.032,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 165
+   },
+   "matMs": 22,
+   "ocrMs": 3442,
+   "words": 159,
+   "conf": 52,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 21,
+    "meanChars": 45,
+    "maxChars": 60,
+    "longLines": 21
+   },
+   "cut": {
+    "x": 0,
+    "y": 0,
+    "w": 0.9537,
+    "h": 1,
+    "removed": 0.046
+   },
+   "cutReject": "",
+   "cutBytes": 797606,
+   "frame": null,
+   "thumbBytes": 8152,
+   "head": "af xagnda \u00aballa tarafnnan ciorlgon. Ul Beten cir jezens B\u00ae | ~~ raxeotlek kiterrge kilgon. Cir jezeno xaqlsq tudbrucy, #9 | "
+  },
+  {
+   "id": "book-kabriolets-saulain-kr-s",
+   "source": "books",
+   "kind": "Book pages",
+   "age": "modern",
+   "year": 2007,
+   "file": "images/book-kabriolets-saulain-kr-s.jpg",
+   "size": [
+    2400,
+    2038
+   ],
+   "bytes": 781402,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.736,
+    "colourfulness": 0.387,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 134
+   },
+   "matMs": 24,
+   "ocrMs": 1628,
+   "words": 95,
+   "conf": 29,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 14,
+    "meanChars": 18,
+    "maxChars": 39,
+    "longLines": 3
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 8978,
+   "head": "wg pr #4 fd hg , 4\u00b0 | H A SAN wa 4 Xn i A 33 a (2 =< \u00bb = \u00a5 Lr | i LL Log \\ 4 \u00bb | + YEN | =r BS = Si ; <Z | VATA sss 4 \"FE | - ARS "
+  },
+  {
+   "id": "book-kalender-regiomontanus",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2010,
+   "file": "images/book-kalender-regiomontanus.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 788175,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.574,
+    "colourfulness": 0.038,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 136
+   },
+   "matMs": 23,
+   "ocrMs": 7709,
+   "words": 429,
+   "conf": 34,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 55,
+    "meanChars": 27,
+    "maxChars": 109,
+    "longLines": 30
+   },
+   "cut": {
+    "x": 0.0349,
+    "y": 0.0505,
+    "w": 0.9651,
+    "h": 0.8226,
+    "removed": 0.206
+   },
+   "cutReject": "",
+   "cutBytes": 726691,
+   "frame": null,
+   "thumbBytes": 6774,
+   "head": "1 | | i | 1480 \u00a2 | i 1479 | A Fineroes mor \u2014 8 1483 (48 | ; Ses infer oes monoes Eo Pde | SL, 1485 | | re am \u201c5 BLE Tae Finfterd"
+  },
+  {
+   "id": "book-leonard-rauwolf-eigentliche-beschreibung-1582-dhm",
+   "source": "books",
+   "kind": "Open books",
+   "age": "historic",
+   "year": 1582,
+   "file": "images/book-leonard-rauwolf-eigentliche-beschreibung-1582-dhm.jpg",
+   "size": [
+    1632,
+    1224
+   ],
+   "bytes": 397389,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.904,
+    "colourfulness": 0.198,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 131
+   },
+   "matMs": 14,
+   "ocrMs": 1824,
+   "words": 149,
+   "conf": 27,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 28,
+    "meanChars": 15,
+    "maxChars": 29,
+    "longLines": 7
+   },
+   "cut": {
+    "x": 0.1885,
+    "y": 0.0401,
+    "w": 0.6959,
+    "h": 0.7948,
+    "removed": 0.447
+   },
+   "cutReject": "",
+   "cutBytes": 259179,
+   "frame": null,
+   "thumbBytes": 7562,
+   "head": "i 4g | \u00a2 : : F ] Lia | | Bale - ART ptt, VA | ho i g apie h i | 5. 7 (0 IR | i 2 a Din 5 | : g a vie pprers oer flat J | 3 Ny \" y wolf"
+  },
+  {
+   "id": "book-livre-ouvert-hollandais",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2017,
+   "file": "images/book-livre-ouvert-hollandais.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 546447,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.977,
+    "colourfulness": 0,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 113
+   },
+   "matMs": 21,
+   "ocrMs": 3486,
+   "words": 196,
+   "conf": 26,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 22,
+    "meanChars": 29,
+    "maxChars": 41,
+    "longLines": 20
+   },
+   "cut": {
+    "x": 0,
+    "y": 0.2658,
+    "w": 1,
+    "h": 0.7342,
+    "removed": 0.266
+   },
+   "cutReject": "",
+   "cutBytes": 455791,
+   "frame": null,
+   "thumbBytes": 5217,
+   "head": "c mot 1 BEC de i, got? pi or i\u201d AE i \\ | ae NOTE Co Gk POEL APP Ben LE Wy | Eerie in de RI Font $5, Ci Fe \\ | esl Reon SE in a"
+  },
+  {
+   "id": "book-ma-oneria-a-barcelona-catalonia-panoramio",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2012,
+   "file": "images/book-ma-oneria-a-barcelona-catalonia-panoramio.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 785194,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.999,
+    "colourfulness": 0.361,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 90
+   },
+   "matMs": 23,
+   "ocrMs": 3718,
+   "words": 219,
+   "conf": 27,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 28,
+    "meanChars": 26,
+    "maxChars": 62,
+    "longLines": 13
+   },
+   "cut": {
+    "x": 0,
+    "y": 0.172,
+    "w": 0.9823,
+    "h": 0.828,
+    "removed": 0.187
+   },
+   "cutReject": "",
+   "cutBytes": 674981,
+   "frame": null,
+   "thumbBytes": 5105,
+   "head": "ng | FR] : \u00a7 ; | Ps din 3 Ll | \u00a3s 0 & 2a iE | Ta IE i # as | ag T\u00b0 Nic venit in Fh Sen : \" i i | FRAT pn roma ve LR a \\ | 9 : > wommes"
+  },
+  {
+   "id": "book-mona-ejo-hagharcin-57",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2021,
+   "file": "images/book-mona-ejo-hagharcin-57.jpg",
+   "size": [
+    2400,
+    1350
+   ],
+   "bytes": 589970,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.999,
+    "colourfulness": 0.008,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 80
+   },
+   "matMs": 18,
+   "ocrMs": 13786,
+   "words": 1013,
+   "conf": 31,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 80,
+    "meanChars": 40,
+    "maxChars": 83,
+    "longLines": 63
+   },
+   "cut": {
+    "x": 0.0114,
+    "y": 0.0528,
+    "w": 0.6542,
+    "h": 0.8434,
+    "removed": 0.448
+   },
+   "cutReject": "",
+   "cutBytes": 352075,
+   "frame": null,
+   "thumbBytes": 5728,
+   "head": "5 \u00a9 | \u00a7 CA oe \u2014 | \u00a5 A od tl ad | | i Ar Pe 4 Pa | | Li tT i on wri | oo at w= ee, grins . | | 8% de Spiel oe \u201d | ; | ET dansiy frre | "
+  },
+  {
+   "id": "book-nemir-kirdar-book-57",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2017,
+   "file": "images/book-nemir-kirdar-book-57.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 755248,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.639,
+    "colourfulness": 0.115,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 158
+   },
+   "matMs": 22,
+   "ocrMs": 8248,
+   "words": 381,
+   "conf": 29,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 59,
+    "meanChars": 19,
+    "maxChars": 37,
+    "longLines": 29
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 8513,
+   "head": "2 5 a: = i a, | KY \u00b0F ia maa Rent | Te Ss a ys gia | ~~ o\u00a3 a ER Cy | >. a BF as el hy < 5 g eh =) | | > tie | i CR gig = g \u00a9 = | de g "
+  },
+  {
+   "id": "book-old-books-placed-on-an-old-wooden-office-table",
+   "source": "books",
+   "kind": "Old books",
+   "age": "modern",
+   "year": 2020,
+   "file": "images/book-old-books-placed-on-an-old-wooden-office-table.jpg",
+   "size": [
+    2400,
+    1602
+   ],
+   "bytes": 304759,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.946,
+    "colourfulness": 0.152,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 79
+   },
+   "matMs": 16,
+   "ocrMs": 965,
+   "words": 65,
+   "conf": 37,
+   "readable": 0,
+   "refined": "graphic",
+   "layout": {
+    "lines": 12,
+    "meanChars": 12,
+    "maxChars": 32,
+    "longLines": 2
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 4649,
+   "head": "\u2014 Ty | > a . | 3 \" | / | = I wm | LE _- . = i = : A | _\u2014 = \u2014 | ly | a | pe oe <$ 5 | \u00bb CSE | \\ J \\ wal RR ! | \\ wy X \\ LARRY ARR | # LR - ) LR -"
+  },
+  {
+   "id": "book-poland-2025-774-zbydni-w-horody-ski-school",
+   "source": "books",
+   "kind": "Old books",
+   "age": "modern",
+   "year": 2025,
+   "file": "images/book-poland-2025-774-zbydni-w-horody-ski-school.jpg",
+   "size": [
+    2400,
+    1800
+   ],
+   "bytes": 713683,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.493,
+    "colourfulness": 0.205,
+    "spread": 0.906,
+    "rowGap": 0.086,
+    "meanLum": 171
+   },
+   "matMs": 21,
+   "ocrMs": 2808,
+   "words": 219,
+   "conf": 34,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 23,
+    "meanChars": 24,
+    "maxChars": 43,
+    "longLines": 13
+   },
+   "cut": null,
+   "cutReject": "fills the frame",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 7657,
+   "head": "5 \u00ab> \u00a5 : 3 % - = = | \u2019 , . a | BWA NTT be th \u2014 ry hate ror \" ry \u201c . 7 | ed G \u201cnaam \u2019 add any By = oY \u00bb - es .y | | i i 1 =~ Be -"
+  },
+  {
+   "id": "book-potvrda-o-radu-seke-fehervar",
+   "source": "books",
+   "kind": "Old books",
+   "age": "historic",
+   "year": 1830,
+   "file": "images/book-potvrda-o-radu-seke-fehervar.jpg",
+   "size": [
+    1577,
+    1256
+   ],
+   "bytes": 318569,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.477,
+    "colourfulness": 0.046,
+    "spread": 0.922,
+    "rowGap": 0.023,
+    "meanLum": 185
+   },
+   "matMs": 13,
+   "ocrMs": 5781,
+   "words": 373,
+   "conf": 30,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 37,
+    "meanChars": 41,
+    "maxChars": 121,
+    "longLines": 27
+   },
+   "cut": {
+    "x": 0,
+    "y": 0.0795,
+    "w": 1,
+    "h": 0.9205,
+    "removed": 0.08
+   },
+   "cutReject": "",
+   "cutBytes": 425442,
+   "frame": null,
+   "thumbBytes": 9099,
+   "head": "; BHO Ee TNNShrifea FS ec eet | | FR We Ce Eby TLS Ama | TEN Rod \u00a9) Seu Naor AA =P | ON pf A S\\ VUZE of \\F2s=ses oi ) | BR |) |)"
+  },
+  {
+   "id": "book-st-george-68048327",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2014,
+   "file": "images/book-st-george-68048327.jpg",
+   "size": [
+    2048,
+    1365
+   ],
+   "bytes": 485712,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.672,
+    "colourfulness": 0.048,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 153
+   },
+   "matMs": 17,
+   "ocrMs": 5381,
+   "words": 324,
+   "conf": 26,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 57,
+    "meanChars": 16,
+    "maxChars": 45,
+    "longLines": 17
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 5427,
+   "head": "= | Ee Ta | = . | Li Sil | ih E | di FE | a 0 p i 0 | a a) . : rena ( | a fh 4 < pr epg | ae E 2 egy or | fi > Trak 9 | 4 LA | a - pe\u201d % crea | a "
+  },
+  {
+   "id": "book-stadtmuseum-steyr-annales-styrenses-1",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2022,
+   "file": "images/book-stadtmuseum-steyr-annales-styrenses-1.jpg",
+   "size": [
+    2400,
+    1539
+   ],
+   "bytes": 922396,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.856,
+    "colourfulness": 0.04,
+    "spread": 0.875,
+    "rowGap": 0.117,
+    "meanLum": 131
+   },
+   "matMs": 23,
+   "ocrMs": 8364,
+   "words": 455,
+   "conf": 25,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 49,
+    "meanChars": 32,
+    "maxChars": 138,
+    "longLines": 26
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 5014,
+   "head": "= = - - re T\u2014 yt a aa | TNC: BE  \u2014\u2014\u2014\u2014\u2014\u2014\u2014 ia OE BN | \u2014 / RE Foci Jo la Ee EY | I\u2014\u2014\u2014\u2014\u2014\u2014 > a = J GE ~~ J Eien Fes fi he EER LE bi"
+  },
+  {
+   "id": "book-wikim-sto-olomouc-participants-0941",
+   "source": "books",
+   "kind": "Open books",
+   "age": "modern",
+   "year": 2022,
+   "file": "images/book-wikim-sto-olomouc-participants-0941.jpg",
+   "size": [
+    2400,
+    1600
+   ],
+   "bytes": 645025,
+   "look": {
+    "material": "graphic",
+    "inkCoverage": 0.885,
+    "colourfulness": 0.316,
+    "spread": 1,
+    "rowGap": 0,
+    "meanLum": 110
+   },
+   "matMs": 20,
+   "ocrMs": 2514,
+   "words": 164,
+   "conf": 29,
+   "readable": 0,
+   "refined": "text",
+   "layout": {
+    "lines": 22,
+    "meanChars": 19,
+    "maxChars": 50,
+    "longLines": 8
+   },
+   "cut": null,
+   "cutReject": "box not filled",
+   "cutBytes": null,
+   "frame": null,
+   "thumbBytes": 7963,
+   "head": "\u2014 A a | ( F i | 3 S ll i . ] ; | > / [l \\ \u201d ing | 1% i | \u2014\u2014 5 # pm | Vv < By / | > # y/ h % 4 s ALE \"> & \u2014 I J . | , ps x y / = N \\ "
+  }
+ ]
+}

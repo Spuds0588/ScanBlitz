@@ -1,19 +1,21 @@
 # Test bed — photographed documents
 
-Tuning material for ScanBlitz: **194 photographs of 113 different documents**, 1324–1987
-(18 of the 32 old ones carry a date), stored at the size the product keeps (2400 px long
-edge, JPEG q0.86). Every image is a
+Tuning material for ScanBlitz: **230 photographs of 149 different documents**, 1324–2025
+(20 of them older than 1950), stored at the size the product keeps (2400 px long edge,
+JPEG q0.86). Every image is a
 **photograph** of a sheet, not a scanner output — that is the point. The pages the
 volunteers shoot sit on tables under bad light, at an angle, sometimes held in a hand.
 
 `images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
-The first full run over the bed, with per-page numbers and what missed, is
-`report.md`; the raw rows behind it are `results-2026-12-02.json`. Run the
-fetcher to rebuild the folder:
+The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
+rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
+`results-2026-12-03.json` (books) and `results-2026-12-03b.json` (page segmentation
+mode). Run the fetcher to rebuild the folder:
 
 ```bash
 python3 testbed/fetch.py            # needs Pillow; fetches what is missing
 python3 testbed/fetch.py --plan     # lists what it would fetch
+python3 testbed/fetch.py --only books   # one source only; repeat for more
 ```
 
 ## What is in it
@@ -23,10 +25,13 @@ python3 testbed/fetch.py --plan     # lists what it would fetch
 | **DocPTBench** (`topdu/DocPTBench`) | 51 | 102 | Apache-2.0 | Phone photos of newspaper pages and handwritten notes on a desk: perspective, shadow, a hand holding the sheet, crumple. Two captures of each page. |
 | **SmartDoc-QA** (Zenodo 5293201) | 30 | 60 | CC BY 4.0 | Each page shot twice: the mildest single distortion and the harshest multiple one. Lighting, rotation, angle, blur and occlusion are in the filename and in the manifest. |
 | **Wikimedia Commons** | 32 | 32 | CC0 / public domain | Deeds, charters, wills, account books, contracts and diplomas, from a 1324 royal testament to a 1987 will, photographed by people with phones and cameras: colour casts, coloured tables, faded ink, wax seals. |
+| **Commons books** | 36 | 36 | CC0, public domain or CC BY | Open books, book pages and old books photographed by volunteers — the subject the app is built for. 30 of the 36 read as `text` after OCR and 2 read at all (`testbed/report.md`, sixth pass). |
 
 Roles: DocPTBench and SmartDoc-QA are the *photo-quality* axis (controlled and
-uncontrolled capture artefacts on modern print); Commons is the *age* axis (parchment,
-handwriting, faded type, seals). Sixteen photographs are of documents older than 1950.
+uncontrolled capture artefacts on modern print); Commons documents are the *age* axis
+(parchment, handwriting, faded type, seals); Commons books are the *subject* axis —
+the thing a volunteer actually points a phone at. Twenty photographs are of documents
+older than 1950.
 
 ## How it was chosen
 
@@ -39,18 +44,24 @@ handwriting, faded type, seals). Sixteen photographs are of documents older than
   coloured table is *kept* — that is what a real photo looks like.
 - **Two captures where it matters.** Every page has at least two photographs in the two
   research sets, so the same sheet can be compared readable vs badly shot.
+- **A book is kept only if it looks like a page.** The books pass downloads each
+  candidate and keeps it only when the 128 px frame carries paper with ink on it and
+  little colour (12 of 48 were dropped); a person reading in a park, a bookcase or a
+  stack of spines is a scene, not a page.
 
 ## Licences and credit
 
 - DocPTBench — Apache-2.0, https://huggingface.co/datasets/topdu/DocPTBench
 - SmartDoc-QA — CC BY 4.0, Nayef et al., *SmartDoc-QA: A Dataset for Quality Assessment of
   Smartphone Captured Document Images*, CBDAR 2015, doi:10.5281/zenodo.5293201
-- Wikimedia Commons — each file is CC0 or public domain; the author and file page are in
-  the manifest next to it.
+- Wikimedia Commons — each file is CC0 or public domain, and the books pass also keeps
+  CC BY and CC BY-SA files; the licence, author and file page are in the manifest next
+  to it.
 
 `manifest.json` carries, per image: source, licence, credit, source URL, document id, age,
 year, capture details (device, light, rotation, angle, blur, occlusion), original size,
-stored size, bytes and SHA-256.
+stored size, bytes and SHA-256 (and, for the books pass, the measured ink and colour it
+was selected on).
 
 ## What it is not
 
@@ -62,8 +73,10 @@ stored size, bytes and SHA-256.
 - **Not a scan set.** Deliberately no flatbed pages, so it cannot tell you how the
   classifier behaves on scanner output.
 - **Mixed languages.** DocPTBench includes Chinese handwritten notes; Commons includes
-  Russian, Hungarian, Catalan and Latin documents. English OCR quality can only be judged
-  on the English subset.
+  Russian, Hungarian, Catalan, Polish and Latin documents, and books in as many languages.
+  English OCR quality can only be judged on the English subset.
+- **No book has ground truth.** Nothing in the books pass has a transcript, so "did the
+  reader read it" is judged by reading the output, as everywhere else here.
 - **Access grade.** The photographs are downscaled to the 2400 px the product stores; the
   originals are 4–6 MP.
 

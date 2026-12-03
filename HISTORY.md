@@ -5,6 +5,39 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (forty-eighth round) — thirty-six photographs of books, and the reader still cannot read them
+
+The owner asked for more book images in the test bed and for them to be run through. A book is
+the subject the app exists for and the one the bed did not have: the fifth pass had 20 pages of
+two real books and both were noise.
+
+- **`testbed/fetch.py` gained a fourth source, `books`** (and `--only`, so one source can be
+  rebuilt without touching the other three). Three Commons categories, a fixed shuffle, camera
+  EXIF, a reuse licence, a 900 px edge, no painting/shelf/spine/stack in the title, then the
+  128 px ink/colour test the first pass used: 48 candidates downloaded, 12 dropped. 36 pages
+  in the bed, which is now 230 photographs of 149 documents (1324–2025).
+- **The classification fix holds on a subject that is not a document.** 36 of 36 read `graphic`
+  at 128 px; after OCR `refineMaterial` filed 30 of 36 as `text` on shape alone. The 6 that
+  stayed `graphic` (5–77 words) are frames where the book is small, which is right.
+- **The reader did not read them.** Confidence median 31 (range 23–84), 34 under the gate, and
+  only 2 pages read: a 147-word Ottoman excerpt at 84 and a 637-word “Who’s Who” page at 75.
+  10,364 raw tokens, **784 searchable (7.6%)**. That is the two live books’ result on a
+  different camera, room and decade, so the capture — not one phone — is the wall.
+- **The cut costs words on a book.** Of the eight pages read twice, frames gave 3,193 words and
+  cuts 2,563 — 20% gone, one page 748 → 285 from a 12% cut. Recorded, not shipped: the guard
+  has to judge a cut by what it removes.
+- **Page segmentation mode: measured, rejected.** PSM 6 (uniform block) moved words +26 to
+  +739 and confidence −70 to +4, and dropped both good reads by 5 and 9; PSM 4 moved nothing.
+  Two pages read nothing at auto layout with confidence 95 — a confidence is only evidence
+  beside a word count.
+- **The viewer was measured, not assumed.** Built from the 36 records and searched in a headed
+  Chromium: 36/36 images load, 36 thumbnails made, a junk token that is in the stored text
+  returns 0 pages, and `Hindustan` returns 1.
+
+**Not run:** a real phone (still), a real scanning party, and ground truth for any book page.
+
+---
+
 ## 2026-12-03 (forty-seventh round) — when the link leaves before the work does
 
 The owner asked the question the forty-sixth round had not answered: *“when the tab running the AI
