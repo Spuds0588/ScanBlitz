@@ -240,6 +240,24 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).
 - [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.
 
+## Workers must not outlive their work  (2026-12-03)
+Owner: *“we aren't closing the worker processes when jobs finish… add aggressive worker handling.”*
+
+- [x] `assets/ocr.js`: `dispose()` was dead code and nothing called it. Now idle unload after 45 s,
+      plus `pagehide`/`freeze`; an in-flight guard defers a terminate instead of failing a page
+- [x] `assets/vlm.js`: no teardown existed at all. Now `dispose()` (kills the worker, rejects the
+      queue), idle unload after 60 s, `pagehide`/`freeze`, and a reload before the next caption
+- [x] `assets/vlm.js`: the request timeout is cleared when a job settles, so a finished load no
+      longer leaves a 10-minute timer armed
+- [x] `assets/host.js`: the model is handed back when the caption pile is described, not held for a
+      session that is over (`releaseCaptionModel`)
+- [x] Leftover from an earlier round removed: `python3 /tmp/sb-nostore-server.py` (port 8126) had run
+      for 3 h 20 m after its round; §8 now lists it in the finish-a-session block
+- [ ] Headed run: watch the reader and the model actually disappear in the browser's task manager a
+      minute after a batch (the harness stubs both workers; no headed run this round)
+- [ ] Real phone: scan two pages, wait past the idle unload, and confirm the next page still reads
+      (the re-init path is only exercised against the stub)
+
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button
 - [x] Rankings pinned to the top right; the four counts as individual cards

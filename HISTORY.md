@@ -5,6 +5,42 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (forty-sixth round) — workers that outlived their work
+
+Owner: *“we aren't closing the worker processes when jobs finish… add aggressive worker handling.”*
+They were right, and worse than they thought: `assets/ocr.js` had a `dispose()` that **nothing ever
+called**, and `assets/vlm.js` had no teardown at all.
+
+- **OCR reader (`assets/ocr.js`).** Unloads 45 s after the last page, and on `pagehide`/`freeze`,
+  which covers a closed tab, a bfcache navigation and a discarded tab. An in-flight guard means a
+  terminate never lands under a page the host is waiting on: `dispose()` during a read only marks
+  `disposeWhenIdle`, and the last page out does the terminate. The next page re-inits from the
+  cached CDN script, so the cost is a second, never a second download.
+- **Picture model (`assets/vlm.js`).** Added `dispose()`: kills the module worker, resets
+  `modelReady` and rejects any queued page with “the local model was unloaded” rather than leaving it
+  waiting. Unloads after a quiet minute and on `pagehide`/`freeze`. A later page loads the model
+  before it asks for a caption (`load` then `caption`), which the harness checks, because the
+  worker that replaced an unloaded one starts with no weights in it.
+- **A timer leak in the same file.** The request timeout was never cleared when a job settled, so
+  every finished load left a 10-minute timer armed on the page (found by the harness: 2 timers
+  after one `loadModel()`). The timer now goes with the answer.
+- **The host hands the model back.** `releaseCaptionModel()` runs when `pumpCaptions()` finds
+  nothing left to describe, instead of a dashboard sitting on ~300 MB for the rest of a party.
+  A lending laptop is covered by the same idle rule inside `vlm.js`.
+- **PDF worker: checked, not changed.** `bulk.js` already destroys each document in `finally`.
+  pdf.js `PDFDocumentLoadingTask.destroy()` terminates the worker it created (read in
+  `src/display/api.js`; issue #11897 is the case where nobody calls it), so nothing was leaking there.
+- **One abandoned process was real, and mine.** `python3 /tmp/sb-nostore-server.py` from an earlier
+  preview round had been listening on `127.0.0.1:8126` for 3 h 20 m after its round ended. Killed,
+  and §8 now says to take it down when a session ends.
+
+**Verification, honest about the edges.** Headless Node harness with a stubbed Tesseract, a stubbed
+module worker and fake timers: 20 checks pass — idle unload then re-init, `dispose()` waiting for a
+running page, `pagehide` taking both workers, the model reloading before the next caption, and a
+waiting page being rejected. **Not run:** a headed browser or a real phone, so nobody has yet watched
+the worker actually disappear in a task manager, and the re-init path has only been exercised against
+the stub. `vlm-worker.js` was not changed: it is terminated, not asked to shut down politely.
+
 ## 2026-12-02 (forty-fifth round) — the real books, the test bed, and what a page is worth
 
 The owner asked for the two books they scanned and the 194-photograph bed to be run again end to end:

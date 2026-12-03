@@ -21,7 +21,7 @@ import { detectFaces } from './faces.js';
 import { findPageBox, cropToBox } from './crop.js';
 import { holdWork, instanceBusy } from './instance.js';
 import { holdAwake } from './wake.js';
-import { captionBlob, loadModel, MODEL_LABEL } from './vlm.js';
+import { captionBlob, loadModel, dispose as unloadCaptionModel, MODEL_LABEL } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
 import { cueEnd } from './sound.js';
@@ -1549,6 +1549,21 @@ function ensureCaptionModel() {
   return captionLoading;
 }
 
+/**
+ * Give the model's ~300 MB back once nothing is left to describe.
+ *
+ * A host laptop finishes a pile of pictures and then sits on the dashboard for the rest of the
+ * party: the weights and their context are an abandoned process nobody is waiting on. The next
+ * picture loads it again from the browser's cache, so the queue only pays for this once.
+ */
+function releaseCaptionModel() {
+  unloadCaptionModel();
+  captionModelState = 'off';
+  captionProgress = '';
+  captionLoading = null;
+  paintCaptionLine();
+}
+
 function captionCount() {
   return archive.pages.filter((p) => p.caption).length;
 }
@@ -1645,6 +1660,8 @@ async function pumpCaptions() {
       /* Pages are big and the model is already warm: give the GPU back between pages. */
       await sleep(20);
     }
+    /* The pile is described: unload rather than hold the model for a session that may be over. */
+    if (!pendingCaptions().length) releaseCaptionModel();
   } finally {
     captionsRunning = false;
     captionCurrent = null;

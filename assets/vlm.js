@@ -24,6 +24,13 @@ const SYSTEM = 'Describe this document sheet in one sentence, transcribing any l
 let worker = null;
 let seq = 0;
 const jobs = new Map();
+
+/* The model is ~300 MB of q4 weights plus its WASM context, and none of it is needed between
+   pages. A worker left alone is an abandoned renderer process per tab — the thing that makes a dev
+   machine crawl. Unload after a quiet minute, and on close/freeze (bottom of this file). */
+const IDLE_MS = 60 * 1000;
+let idleTimer = null;
+let modelReady = false;
 /* A model that never answers must cost one page, not the whole session: one job at a
    time, and a hard ceiling so the queue cannot sit on a page forever. */
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -70,19 +77,64 @@ function launch() {
     for (const job of jobs.values()) job.reject(err);
     jobs.clear();
     worker = null;
+    modelReady = false;
+    clearIdle();
   });
   return worker;
+}
+
+function clearIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
+function idleLater() {
+  clearIdle();
+  if (!worker) return;
+  idleTimer = setTimeout(() => { dispose(); }, IDLE_MS);
+}
+
+/**
+ * Unload the model now. Queued pages are rejected rather than left waiting for a worker that no
+ * longer exists, and the next page loads the model again (the weights come from the browser cache).
+ */
+export function dispose() {
+  clearIdle();
+  const w = worker;
+  worker = null;
+  modelReady = false;
+  if (!w) return;
+  const err = new Error('the local model was unloaded');
+  for (const job of jobs.values()) job.reject(err);
+  jobs.clear();
+  try { w.postMessage({ type: 'shutdown' }); } catch { /* already gone */ }
+  try { w.terminate(); } catch { /* already gone */ }
 }
 
 function request(msg, transfer, onProgress, timeoutMs) {
   const w = launch();
   const id = ++seq;
   return new Promise((resolve, reject) => {
-    const job = { onProgress, settled: false, drain: null };
-    job.resolve = (value) => { if (job.settled) return; job.settled = true; resolve(value); };
-    job.reject = (err) => { if (job.settled) return; job.settled = true; reject(err); };
+    const job = { onProgress, settled: false, drain: null, timer: null };
+    /* Every answer, a caption or a failure, is the end of a burst of work: the idle clock starts
+       again from it, so a model that is still in use is never unloaded under a page. The timeout
+       goes with the answer, or a finished load would leave a 10-minute timer armed by itself. */
+    job.resolve = (value) => {
+      if (job.settled) return;
+      job.settled = true;
+      clearTimeout(job.timer);
+      idleLater();
+      resolve(value);
+    };
+    job.reject = (err) => {
+      if (job.settled) return;
+      job.settled = true;
+      clearTimeout(job.timer);
+      idleLater();
+      reject(err);
+    };
     jobs.set(id, job);
-    const timer = setTimeout(() => {
+    job.timer = setTimeout(() => {
       job.reject(new Error(msg.type === 'load'
         ? 'the local model did not finish loading in time'
         : 'the local model did not answer in time'));
@@ -104,7 +156,8 @@ function request(msg, transfer, onProgress, timeoutMs) {
 
 /** Load the model into the worker once. Progress is reported in bytes, not a guess. */
 export function loadModel(onProgress) {
-  return request({ type: 'load' }, [], onProgress, LOAD_TIMEOUT_MS);
+  return request({ type: 'load' }, [], onProgress, LOAD_TIMEOUT_MS)
+    .then((res) => { modelReady = true; return res; });
 }
 
 /**
@@ -115,5 +168,15 @@ export function loadModel(onProgress) {
  */
 export async function captionBlob(blob, { onProgress } = {}) {
   const buffer = await blob.arrayBuffer();
+  /* An unloaded model leaves a fresh worker with nothing in it, so the page loads it first rather
+     than asking a stranger for a caption. Cached weights, so this is a few seconds, not 265 MB. */
+  if (!modelReady) await loadModel(null);
   return request({ type: 'caption', buffer, mime: 'image/jpeg' }, [buffer], onProgress, CAPTION_TIMEOUT_MS);
+}
+
+/* A closed, frozen or discarded tab must take the model with it: `pagehide` fires on close and on
+   bfcache, `freeze` when the browser discards the tab. Nothing here may outlive the page. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => dispose());
+  document.addEventListener('freeze', () => dispose());
 }

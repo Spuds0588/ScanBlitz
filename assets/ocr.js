@@ -16,6 +16,15 @@ let workerPromise = null;
 let worker = null;
 let lang = 'eng';
 
+/* The reader must not outlive its work. A Tesseract worker is a real renderer process holding a
+   WASM heap well over a hundred megabytes, and one left behind per tab is exactly how a dev machine
+   gets slow. Unload after a quiet stretch, and on close/freeze (below). Loading again is a cached
+   CDN script, so it costs a moment, never a second download. */
+const IDLE_MS = 45 * 1000;
+let idleTimer = null;
+let inFlight = 0;
+let disposeWhenIdle = false;
+
 function loadLib() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
   if (libPromise) return libPromise;
@@ -62,6 +71,7 @@ export async function init(log = null, langCode = 'eng', onProgress = null) {
     });
     worker = w;
     workerPromise = null;
+    idleLater();
     if (log) log.ok('ocr worker ready');
     return w;
   })().catch((e) => {
@@ -78,13 +88,26 @@ export async function init(log = null, langCode = 'eng', onProgress = null) {
  * @returns {Promise<{text:string, confidence:number, lines:string[]}>}
  */
 export async function recognize(image, log = null) {
-  const w = await init(log, lang);
-  const { data } = await w.recognize(image);
-  const text = (data.text || '').replace(/\r/g, '').trim();
-  const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
-  const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
-  if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
-  return { text, confidence, lines, layout: lineShape(lines) };
+  /* A running page is not an idle process: the timer must not fire under it, and dispose must
+     wait for the page instead of failing a page somebody just scanned. */
+  inFlight += 1;
+  clearIdle();
+  try {
+    const w = await init(log, lang);
+    const { data } = await w.recognize(image);
+    const text = (data.text || '').replace(/\r/g, '').trim();
+    const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+    const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
+    if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
+    return { text, confidence, lines, layout: lineShape(lines) };
+  } finally {
+    inFlight -= 1;
+    /* only the last page out decides: while one is still running the timer stays off */
+    if (!inFlight) {
+      if (disposeWhenIdle) dispose().catch(() => {});
+      else idleLater();
+    }
+  }
 }
 
 /**
@@ -110,11 +133,38 @@ export function lineShape(lines = []) {
 }
 
 export async function dispose() {
-  if (worker) {
-    try { await worker.terminate(); } catch { /* already gone */ }
-    worker = null;
+  clearIdle();
+  /* Never terminate under a page the host is waiting on: that would fail a page somebody scanned,
+     not free an idle process. The last recognize calls dispose again once it is done. */
+  if (inFlight > 0) {
+    disposeWhenIdle = true;
+    return;
   }
+  disposeWhenIdle = false;
+  const w = worker;
+  worker = null;
   workerPromise = null;
+  if (!w) return;
+  try { await w.terminate(); } catch { /* already gone */ }
+}
+
+function clearIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
+function idleLater() {
+  clearIdle();
+  if (!worker) return;
+  idleTimer = setTimeout(() => { dispose().catch(() => {}); }, IDLE_MS);
+}
+
+/* A closed, frozen or discarded tab must take its worker with it: `pagehide` fires on close and on
+   bfcache, `freeze` when the browser discards the tab. Nothing here may outlive the page. */
+if (typeof window !== 'undefined') {
+  const drop = () => { dispose().catch(() => {}); };
+  window.addEventListener('pagehide', drop);
+  document.addEventListener('freeze', drop);
 }
 
 /* ------------------------------------------------------------------ *

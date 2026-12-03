@@ -254,10 +254,18 @@ du -sh /tmp/sb-* 2>/dev/null # stale profiles from earlier runs
   dedicated, deliberate run.
 - **Free the heap on the page.** For long soak tests, call `page.goto('about:blank')` and
   reopen rather than holding ten tabs.
+- **A worker must not outlive its work.** `assets/ocr.js` unloads the Tesseract worker 45 s after
+  the last page and `assets/vlm.js` unloads the model 60 s after the last caption; both also die on
+  `pagehide`/`freeze`, and the Host hands the model back when the picture pile is described. None
+  of them may be kept “warm” between jobs: each is a real renderer process (100 MB+ of WASM heap,
+  ~300 MB of weights) and one left per tab is exactly how this box gets slow. Re-loading is cached,
+  so the price is a second, never a download. Never drop the in-flight guard in `ocr.js`: a
+  terminate under a running page fails a page somebody just scanned.
 
 ### Before you finish a work session
 ```bash
 pkill -f "user-data-dir=/tmp/sb-"     # only our throwaway profiles
+pkill -f "sb-nostore-server.py"      # our no-store preview server on a spare port
 rm -rf /tmp/sb-* /tmp/sb-test
 free -h && echo "clean"
 ```
