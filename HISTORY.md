@@ -39,9 +39,14 @@ workload unexpectedly leaves or disconnects, what tells it to stop and terminate
 **Verified.** `node --check` on all five modules; the Node harness grows to 23 checks (new: force
 terminates mid-page and rejects the page with “the reader was stopped”, force leaves no idle
 timer, and a read after a forced stop still works and re-arms the 45 s clock).
-**Not verified:** `worker.js`/`lend.js` themselves need a live peer link — they were checked in
-production only for wiring (`window.__SB.stopWork`/`stop` exist and run without throwing), not
-with a real Host disconnecting.
+**Re-verified in production after the fix** (`8d9c1d9`): a forced stop returned in **1 ms**, the
+page in flight **rejected with “the reader was stopped”**, a read right afterwards worked in
+427 ms, and the idle unload fired again **45,019 ms** later — so a stop no longer leaves a
+reader looking busy. `worker.html` and `lend.html` ran their new wiring on the live site
+(`stopWork`/`stop` reset `engine` and `caption`, set the connection line, and threw nothing).
+**Not verified:** both pages still need a live peer link with a real Host disconnecting — no
+real P2P disconnect has been run, so the model being killed mid-description is argued from the
+harness and the code, not watched.
 
 ## 2026-12-03 (forty-sixth round) — workers that outlived their work
 

@@ -279,6 +279,9 @@ tells it to stop and terminate?”*
 - [x] Found on production: a forced stop terminated the worker but Tesseract's `recognize()`
       never settled, so the reader looked busy forever and the idle clock never re-armed; fixed
       with a generation counter and aborts (the page rejects “the reader was stopped”)
+- [x] Production re-check after the fix (`8d9c1d9`): force stopped in 1 ms, the page in flight
+      rejected “the reader was stopped”, a read right after worked in 427 ms, and the idle unload
+      fired again 45,019 ms later
 - [ ] A real Host disconnect with a real lending laptop: check the model generation actually
       stops mid-description (only wiring was checked in production)
 - [ ] A caption longer than 20 s while the host is *alive* must not be cancelled by the silence
