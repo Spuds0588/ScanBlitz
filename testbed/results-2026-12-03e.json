@@ -1,0 +1,575 @@
+{
+ "run": "2026-12-03e",
+ "bed": {
+  "generator": "testbed/targets.py",
+  "documents": 13,
+  "pages": 26,
+  "captures": 2,
+  "kinds": [
+   "letter",
+   "deed",
+   "ledger",
+   "title page",
+   "index",
+   "minutes",
+   "memorandum",
+   "drawing",
+   "drawing with caption",
+   "blank"
+  ]
+ },
+ "shipped": {
+  "transcriptPages": 20,
+  "charAcc": 0.9493,
+  "charAccLoose": 0.9507,
+  "bagF1": 0.9854,
+  "lineHit": 0.9658,
+  "order": 1,
+  "conf": 93.4956,
+  "charAccWithoutHarshIndex": 0.9844,
+  "pagesAtOrAbove985": 15,
+  "materialCorrect": 24,
+  "pages": 26,
+  "splits": [
+   "target-index-01-a"
+  ]
+ },
+ "methods": {
+  "auto_before": {
+   "charAcc": 0.9034,
+   "bagF1": 0.9711,
+   "lineHit": 0.92
+  },
+  "gray": {
+   "charAcc": 0.9004,
+   "bagF1": 0.9722,
+   "lineHit": 0.928,
+   "verdict": "no gain"
+  },
+  "gray2x": {
+   "charAcc": 0.9029,
+   "bagF1": 0.9744,
+   "lineHit": 0.924,
+   "verdict": "no gain"
+  },
+  "psm6": {
+   "charAcc": 0.9034,
+   "bagF1": 0.9711,
+   "lineHit": 0.92,
+   "verdict": "identical to the default on all 26 pages: setParameters did not take, no evidence"
+  },
+  "columns": {
+   "indexClean": 0.985,
+   "indexHarsh": 0.2822,
+   "verdict": "shipped for the clean capture"
+  }
+ },
+ "metadata": {
+  "material": {
+   "correct": 24,
+   "pages": 26,
+   "misses": [
+    "plate with caption filed text (2 pages)"
+   ]
+  },
+  "pii": {
+   "recall": 1.0,
+   "pages": 5,
+   "of": 6,
+   "precision": 1.0,
+   "note": "the sixth page's routing line was lost to the harsh capture"
+  },
+  "needsCitation": {
+   "drawings": 2,
+   "fired": 2,
+   "falsePositives": 0
+  },
+  "repeat": {
+   "reShot": {
+    "numbers": 1.0,
+    "words": 0.978,
+    "proposed": true
+   },
+   "boilerplate": {
+    "numbers": 0.313,
+    "words": 0.833,
+    "proposed": false
+   }
+  }
+ },
+ "folder": {
+  "pages": 26,
+  "bytesMatch": 26,
+  "textAndConfMatch": 26,
+  "dataPages": 26,
+  "searchableAt55": 22,
+  "wainwrightHits": 10,
+  "junkHits": 0,
+  "csvRows": 26,
+  "csvWithDescription": 18,
+  "pdfs": 13,
+  "pdfPages": 26,
+  "pdfSkipped": 0,
+  "pdfWrongPageCount": 0,
+  "needsCitation": 2
+ },
+ "pages": [
+  {
+   "pageId": "target-letter-01-a",
+   "kind": "letter",
+   "charAcc": 0.9949367088607595,
+   "bagF1": 0.991869918699187,
+   "lineHit": 0.9473684210526315,
+   "order": 1,
+   "conf": 94,
+   "words": 121,
+   "truthWords": 121,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-letter-01-b",
+   "kind": "letter",
+   "charAcc": 0.9949367088607595,
+   "bagF1": 0.991869918699187,
+   "lineHit": 0.9473684210526315,
+   "order": 1,
+   "conf": 94,
+   "words": 121,
+   "truthWords": 121,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-letter-02-a",
+   "kind": "letter",
+   "charAcc": 0.9949044585987261,
+   "bagF1": 0.991869918699187,
+   "lineHit": 0.9473684210526315,
+   "order": 1,
+   "conf": 94,
+   "words": 121,
+   "truthWords": 121,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-letter-02-b",
+   "kind": "letter",
+   "charAcc": 0.9847133757961783,
+   "bagF1": 0.9799196787148594,
+   "lineHit": 0.9473684210526315,
+   "order": 1,
+   "conf": 93,
+   "words": 124,
+   "truthWords": 121,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-deed-01-a",
+   "kind": "deed",
+   "charAcc": 0.9954456733897202,
+   "bagF1": 0.9906191369606003,
+   "lineHit": 0.9090909090909091,
+   "order": 1,
+   "conf": 95,
+   "words": 259,
+   "truthWords": 260,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-deed-01-b",
+   "kind": "deed",
+   "charAcc": 0.9954456733897202,
+   "bagF1": 0.9906191369606003,
+   "lineHit": 0.9090909090909091,
+   "order": 1,
+   "conf": 95,
+   "words": 259,
+   "truthWords": 260,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-ledger-01-a",
+   "kind": "ledger",
+   "charAcc": 0.9972972972972973,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 92,
+   "words": 56,
+   "truthWords": 56,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-ledger-01-b",
+   "kind": "ledger",
+   "charAcc": 0.9972972972972973,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 89,
+   "words": 56,
+   "truthWords": 56,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-title-01-a",
+   "kind": "title page",
+   "charAcc": 0.887218045112782,
+   "bagF1": 0.9411764705882353,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 15,
+   "truthWords": 17,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-title-01-b",
+   "kind": "title page",
+   "charAcc": 0.887218045112782,
+   "bagF1": 0.9411764705882353,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 15,
+   "truthWords": 17,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-index-01-a",
+   "kind": "index",
+   "charAcc": 0.9846743295019157,
+   "bagF1": 0.9565217391304348,
+   "lineHit": 0.88,
+   "order": 1,
+   "conf": 90.91111111111111,
+   "words": 90,
+   "truthWords": 92,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": true,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-index-01-b",
+   "kind": "index",
+   "charAcc": 0.2816091954022989,
+   "bagF1": 0.9456521739130435,
+   "lineHit": 0.92,
+   "order": 1,
+   "conf": 91,
+   "words": 91,
+   "truthWords": 92,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-minutes-01-a",
+   "kind": "minutes",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 133,
+   "truthWords": 133,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-minutes-01-b",
+   "kind": "minutes",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 133,
+   "truthWords": 133,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-pii-letter-01-a",
+   "kind": "letter",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 65,
+   "truthWords": 65,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "ssn",
+    "dob",
+    "acct",
+    "confidential"
+   ],
+   "truthPii": [
+    "ssn",
+    "dob",
+    "confidential"
+   ]
+  },
+  {
+   "pageId": "target-pii-letter-01-b",
+   "kind": "letter",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 65,
+   "truthWords": 65,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "ssn",
+    "dob",
+    "acct",
+    "confidential"
+   ],
+   "truthPii": [
+    "ssn",
+    "dob",
+    "confidential"
+   ]
+  },
+  {
+   "pageId": "target-pii-deed-01-a",
+   "kind": "memorandum",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 95,
+   "words": 107,
+   "truthWords": 107,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "acct",
+    "routing"
+   ],
+   "truthPii": [
+    "acct",
+    "routing"
+   ]
+  },
+  {
+   "pageId": "target-pii-deed-01-b",
+   "kind": "memorandum",
+   "charAcc": 0.998371335504886,
+   "bagF1": 0.9863013698630138,
+   "lineHit": 0.9090909090909091,
+   "order": 1,
+   "conf": 95,
+   "words": 108,
+   "truthWords": 107,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "acct"
+   ],
+   "truthPii": [
+    "acct",
+    "routing"
+   ]
+  },
+  {
+   "pageId": "target-pii-ledger-01-a",
+   "kind": "ledger",
+   "charAcc": 0.9958847736625515,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 93,
+   "words": 35,
+   "truthWords": 35,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "acct",
+    "routing"
+   ],
+   "truthPii": [
+    "routing",
+    "acct"
+   ]
+  },
+  {
+   "pageId": "target-pii-ledger-01-b",
+   "kind": "ledger",
+   "charAcc": 0.9958847736625515,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 89,
+   "words": 35,
+   "truthWords": 35,
+   "material": "text",
+   "truthMaterial": "text",
+   "split": false,
+   "flags": [
+    "acct",
+    "routing"
+   ],
+   "truthPii": [
+    "routing",
+    "acct"
+   ]
+  },
+  {
+   "pageId": "target-graphic-01-a",
+   "kind": "drawing",
+   "charAcc": 0,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 29,
+   "words": 5,
+   "truthWords": 0,
+   "material": "graphic",
+   "truthMaterial": "graphic",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-graphic-01-b",
+   "kind": "drawing",
+   "charAcc": 0,
+   "bagF1": 0,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 27,
+   "words": 15,
+   "truthWords": 0,
+   "material": "graphic",
+   "truthMaterial": "graphic",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-graphic-02-a",
+   "kind": "drawing",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 94,
+   "words": 15,
+   "truthWords": 15,
+   "material": "text",
+   "truthMaterial": "graphic",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-graphic-02-b",
+   "kind": "drawing",
+   "charAcc": 0.8636363636363636,
+   "bagF1": 0.9696969696969697,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 72,
+   "words": 21,
+   "truthWords": 15,
+   "material": "text",
+   "truthMaterial": "graphic",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-blank-01-a",
+   "kind": "blank",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 0,
+   "words": 0,
+   "truthWords": 0,
+   "material": "blank",
+   "truthMaterial": "blank",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  },
+  {
+   "pageId": "target-blank-01-b",
+   "kind": "blank",
+   "charAcc": 1,
+   "bagF1": 1,
+   "lineHit": 1,
+   "order": 1,
+   "conf": 0,
+   "words": 0,
+   "truthWords": 0,
+   "material": "blank",
+   "truthMaterial": "blank",
+   "split": false,
+   "flags": [],
+   "truthPii": []
+  }
+ ]
+}

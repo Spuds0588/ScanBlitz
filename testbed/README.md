@@ -6,6 +6,15 @@ JPEG q0.86). Every image is a
 **photograph** of a sheet, not a scanner output — that is the point. The pages the
 volunteers shoot sit on tables under bad light, at an angle, sometimes held in a hand.
 
+A second, rendered set — **26 pages of 13 typed documents with exact transcripts**
+(`targets.py`, `targets.json`, `targets/` gitignored) — exists because none of the four
+photographed sources has ground truth, so OCR accuracy had no score. These are the kinds of
+document the audience actually scans: letters, deeds, ledgers, title pages, indexes,
+minutes, and the privacy cases (an SSN letter, an account/routing memorandum, a ledger with
+bank details), plus a drawing, a plate with a caption and a blank sheet as controls. Each is
+shot twice — a mild capture and a harsh one (1.3° tilt, shadow, blur, noise). Read `report.md`
+for what they measured; `score.py` prints a run's table.
+
 `images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
 The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
 rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,

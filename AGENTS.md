@@ -223,6 +223,12 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    shape rule after OCR, confidence median 31, and **2 pages read** (84 and 75) — the same
    wall the two live books hit. No threshold moved; the page segmentation mode was measured
    there and rejected (`testbed/report.md`, sixth pass).
+   **The rendered set is the only one with transcripts** (`testbed/targets.py`, 26 pages of 13
+   typed documents, `targets.json`, scored by `score.py`). It is a measurement of the reader and
+   of the metadata rules, not of capture: use it to score OCR accuracy, never to justify a
+   colour or ink threshold — those still come from the photographs. Its first run
+   (**2026-12-03**, 20 transcript pages) read 94.9% characters / 98.5% bag F1, with the losses
+   in layout (a row-major two-column index) rather than in the glyphs (`report.md`, typed bed).
 
 ---
 

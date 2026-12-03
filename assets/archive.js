@@ -97,6 +97,60 @@ export async function classifyPage(blob) {
   const colourfulness = +(colourful / n).toFixed(3);
   const meanLum = Math.round(lumSum / n);
 
+  /* The sheet, not the table.
+   *
+   * A phone photograph has a dark table around the paper, and the absolute ink test above
+   * counts that table as ink. Measured on the rendered bed (testbed/targets.py): a blank
+   * sheet photographed on a tabletop measured 36% "ink" and was filed `graphic`; the same
+   * sheet on a bright surface measured 1%. So find the sheet — the columns and rows whose
+   * paper is bright — and measure ink inside it against the paper's own level, not a fixed
+   * 190. `inkCoverage` and the rest stay absolute so every number recorded before today
+   * means the same thing; `sheetInk` is the sheet-aware one, and it decides `blank`. */
+  const lum = new Uint8Array(n);
+  for (let i = 0; i < n; i++) lum[i] = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+  const paper = (() => {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) hist[lum[i]]++;
+    let acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.9) return v; }
+    return 255;
+  })();
+  let bx0 = 128, by0 = 128, bx1 = -1, by1 = -1;
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      if (lum[y * 128 + x] >= paper - 55) {
+        if (x < bx0) bx0 = x;
+        if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y;
+        if (y > by1) by1 = y;
+      }
+    }
+  }
+  if (bx1 < 0 || (bx1 - bx0 + 1) * (by1 - by0 + 1) < n * 0.35) {
+    bx0 = 0; by0 = 0; bx1 = 127; by1 = 127;
+  }
+  const sheetArea = (bx1 - bx0 + 1) * (by1 - by0 + 1);
+  const inkLevel = paper - 45;
+  let sheetInk = 0;
+  for (let y = by0; y <= by1; y++) {
+    for (let x = bx0; x <= bx1; x++) if (lum[y * 128 + x] < inkLevel) sheetInk++;
+  }
+  const sheetInkCoverage = +(sheetInk / sheetArea).toFixed(3);
+
+  /* Sharp edges, not "dark pixels". A shadow across a blank page is dark but smooth; a line
+     of type, a drawing and a map are not. Measured at 128 px on the rendered bed: blank sheets
+     (one of them across a hard shadow) 0.026–0.027, a line drawing 0.063, a plate 0.070, a
+     title page 0.059, typed pages 0.079–0.117. This is what lets a blank sheet with a shadow
+     stop being filed as a picture. */
+  let edges = 0;
+  for (let y = 0; y < 127; y++) {
+    for (let x = 0; x < 127; x++) {
+      const v = lum[y * 128 + x];
+      if (Math.abs(v - lum[y * 128 + x + 1]) > 35 || Math.abs(v - lum[(y + 1) * 128 + x]) > 35) edges++;
+    }
+  }
+  const edgeDensity = +(edges / (127 * 127)).toFixed(4);
+
   /* How much of the sheet carries ink. A typed page leaves the margins and the gaps between
      lines empty; a map or a drawing puts a mark in nearly every part of the sheet. This is
      the measurement that catches a thin-line map, which is neither colourful nor inky. */
@@ -112,13 +166,13 @@ export async function classifyPage(blob) {
   const rowGap = +(emptyRows / 128).toFixed(3);
 
   let material = 'text';
-  if (inkCoverage < 0.012) material = 'blank';
+  if (sheetInkCoverage < 0.012) material = 'blank';
   else if (colourfulness >= 0.18) material = 'graphic';
   else if (inkCoverage >= 0.34) material = 'graphic';
   /* Pixel-only verdict, so a job with OCR switched off still files a map as an image. */
   else if (spread >= 0.8 && rowGap < 0.2) material = 'graphic';
 
-  return { material, inkCoverage, colourfulness, spread, rowGap, meanLum };
+  return { material, inkCoverage, sheetInk: sheetInkCoverage, edges: edgeDensity, colourfulness, spread, rowGap, meanLum };
 }
 
 /**
@@ -136,6 +190,7 @@ export async function classifyPage(blob) {
  */
 export function refineMaterial(base, {
   words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0, layout = null,
+  edges = 0,
 } = {}) {
   const score = words * Math.max(0, Math.min(1, conf / 100));
   if (base === 'blank') {
@@ -143,6 +198,10 @@ export function refineMaterial(base, {
        the reader found real words at real confidence, it is a document, not a blank. */
     return words >= 5 && conf >= 60 ? 'text' : base;
   }
+  /* A sheet with nothing sharp on it and nothing read from it is blank, whatever the table
+     or the shadow around it measured. A record from before `edges` was measured carries 0,
+     which must not become "no edges": only a measured value decides. */
+  if (words < 5 && edges > 0 && edges < 0.045) return 'blank';
   if (words < 5) return 'graphic';
   /* A vivid sheet with a caption is a poster, not a letter — colour wins until the page
      carries enough words to be a document in its own right. */
@@ -159,6 +218,18 @@ export function refineMaterial(base, {
      measured 57 tokens over 16 lines on the synthetic control. This is the one place the
      English model's failure is still evidence of text. */
   if (words >= 80 && layout && layout.lines >= 12) return 'text';
+  /* A picture the reader made nothing of is still a picture. The pixels already said
+     `graphic`; a handful of punctuation-shaped fragments at low confidence must not outvote
+     them. Measured on the rendered bed (testbed/targets.py): a line drawing read as five
+     1–2 character "words" at confidence 29 and was filed as a page of writing. The pages
+     that *should* be promoted from a photo carry 25+ words over 4+ lines of 20+ characters
+     and are caught by the two clauses above, so this guard costs them nothing — and it is
+     the same case the live book run hit, where 11 noise pages were promoted on
+     `words × conf/100`. */
+  if (base === 'graphic' && conf < READ_CONF
+    && !(words >= 25 && layout && layout.lines >= 4 && layout.meanChars >= 20)) {
+    return 'graphic';
+  }
   /* A sheet with almost no ink on it is a drawing or a diagram, whatever handful of
      labels OCR picked off it — and that is true before the row gaps are trusted. Measured:
      the line-art control read 6 words and 1.4% ink, and its ladder of clean gaps filed it
@@ -910,6 +981,10 @@ export class Archive {
       captionStatus: 'off',
       captionBy: '',
       inkCoverage: capture.inkCoverage || 0,
+      /* Ink measured inside the sheet, against the paper's own level. */
+      sheetInk: capture.sheetInk || 0,
+      /* Share of sharp pixel steps: a shadow is smooth, a mark is not. */
+      edges: capture.edges || 0,
       colourfulness: capture.colourfulness || 0,
       spread: capture.spread || 0,
       rowGap: capture.rowGap || 0,

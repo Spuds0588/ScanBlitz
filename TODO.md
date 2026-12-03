@@ -243,6 +243,40 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 
 ## Book photographs — the subject the app is for (2026-12-03)
 
+## A typed bed with transcripts — what 95% costs (2026-12-03)
+
+Mission: expand the bed to the documents the audience actually scans, run it, and tune OCR and
+metadata towards 95%. Result: `testbed/report.md`, rows in `results-2026-12-03e.json`.
+
+- [x] `testbed/targets.py`: 13 typed documents (letters, deed, ledger, title page, index,
+      minutes, three privacy pages, two drawings, blank) rendered and photographed twice — 26
+      pages with exact transcripts, expected material/PII and two captures each; `targets.json`
+      is the record and `score.py` prints a run's table
+- [x] **Baseline measured, not guessed:** 90.3% characters / 97.1% bag F1 over the 20 transcript
+      pages — the losses were a two-column index read row-major (27%) and display type, not the
+      reader's accuracy on a normal page (17 pages at 99–100%)
+- [x] **Sheet-aware pixels:** `classifyPage` finds the paper level, measures ink inside the sheet
+      (`sheetInk`) and a sharp-edge density (`edges`); a blank sheet on a table measured 36% ink
+      before and both blank controls now file `blank`
+- [x] **Noise does not outvote pixels:** a `graphic` page under `READ_CONF` that is not
+      text-shaped stays `graphic`; the book pages that legitimately promote are unaffected
+- [x] **Column reading:** a ≥6%-wide centred gutter inside the sheet is read column-major — the
+      index went 27.2% → 98.5% character accuracy
+- [x] **`needsCitation` counts readable words**, not a whitespace split; both drawings flagged,
+      nothing else
+- [x] **Folder write of the 26 pages:** 26/26 bytes and texts, 22 searchable at confidence 55+,
+      13 PDFs / 26 pages / 0 skipped
+- [ ] **A rotated two-column page is still read row-major** (1.3° tilt: 28.2%). A deskewed
+      profile or a line vote has to beat the band test before the splitter trusts itself there
+- [ ] **A plate with a caption is filed `text`.** No measured field separates a caption from a
+      short title page; the largest-connected-blob share is the next candidate to measure
+- [ ] **Display type is read only in part** (a 150 px title page lost two lines). Try a
+      sparse-text pass (PSM 11/12): `setParameters({tessedit_pageseg_mode: 6})` came back
+      byte-identical to the default in Tesseract.js 5.1.1, so the knob needs the worker-option
+      form before any PSM number is real
+- [ ] **A real phone scan of these document types.** The 95% is a rendered-page number; the
+      photographed bed still has no transcripts
+
 Result: `testbed/report.md` (sixth pass); rows: `testbed/results-2026-12-03.json`,
 `results-2026-12-03b.json`. 36 photographs of open books and book pages from Commons
 (Open books 22, Book pages 10, Old books 4), added to the bed as its fourth source.

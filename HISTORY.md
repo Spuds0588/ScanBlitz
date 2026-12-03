@@ -5,6 +5,37 @@ and the one thing you'd tell the next person. Keep entries short and honest.
 
 ---
 
+## 2026-12-03 (fifty-first round) — a typed bed with transcripts, and 95% measured
+
+The owner asked to expand the bed to the documents the audience actually scans, run it, and
+tune OCR and metadata towards 95%.
+- **A bed you can score.** `testbed/targets.py` renders 13 typed documents (letters, deed,
+  ledger, title page, index, minutes, three privacy pages, two drawings, blank) from text in the
+  repo, photographs each twice with tilt/shadow/blur/noise, and records the exact transcript and
+  metadata for 26 pages. `testbed/score.py` prints a run's table.
+- **The baseline was wrong in the layout, not the eyes.** 90.3% characters / 97.1% bag F1: a
+  two-column index read row-major scored 27% with 94.6% bag, a title page lost its display lines,
+  and 17 pages read at 99–100%. Grayscale, contrast stretch and 1.6× upscale bought nothing (third
+  pass, same answer); PSM 6 silently did not apply.
+- **Shipped: sheet-aware pixels.** `classifyPage` finds the paper (90th percentile), measures ink
+  inside it (`sheetInk`) and a sharp-edge density (`edges`); a blank sheet on a table used to
+  measure 36% ink and file `graphic`, and now both blank controls are blank. A `graphic` page
+  under `READ_CONF` that is not text-shaped no longer becomes text on junk words.
+- **Shipped: column reading.** A ≥6%-wide centred gutter inside the sheet splits the page and
+  reads column-major: the index went 27.2% → 98.5% character accuracy. The rotated capture still
+  defeats the band test (28.2%), stated rather than hidden.
+- **Result.** 20 transcript pages: 94.9% characters, 98.5% bag F1, 96.6% whole-line, 100% order;
+  98.4% content accuracy excluding the rotated index. Material 24/26, PII recall 1.0 on 5 of 6,
+  citation 2/2, repeat vs boilerplate separated. A 26-page folder written through `Archive`:
+  byte-equal texts, 22 searchable pages, 13 PDFs / 26 pages / 0 skipped.
+
+**Verified.** `node --check` on `archive.js`/`ocr.js`/`host.js`; the 26-page run and the folder
+write in one headed Chromium against a no-store server; ten book photographs re-read — no false
+split, and nine of ten kept their material (the tenth, a six-word read before, now reads 139 and
+files `text`). Raw rows: `testbed/results-2026-12-03e.json`.
+
+---
+
 ## 2026-12-03 (fiftieth round) — the worklog counted pages nobody owed
 
 The owner asked to drive a real folder through the app again and double-check documents,

@@ -1,0 +1,344 @@
+{
+ "about": "Rendered typed documents with exact transcripts, photographed the way a phone would. Measures the reader and the metadata rules; the real camera bed in manifest.json stays the authority for capture and colour.",
+ "generator": "testbed/targets.py",
+ "size": [
+  1800,
+  2400
+ ],
+ "pages": [
+  {
+   "pageId": "target-letter-01-a",
+   "docId": "target-letter-01",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\nTelephone (978) 555-0143\n\n3 December 2026\n\nMr. Ellis Whitcombe\n42 Beacon Street\nNewburyport, Massachusetts 01950\n\nDear Mr. Whitcombe,\n\nThank you for your letter of 18 November concerning the donation\nof the Wainwright family papers. The board met on Tuesday and\nvoted unanimously to accept the collection.\n\nThe papers will be catalogued as the Wainwright Family Collection,\n1782-1934, and shelved in the north reading room. Two of the\nledgers require conservation before they may be consulted; the\nremainder are available to researchers now.\n\nWe would be glad to acknowledge the gift in our annual report\nunless you would prefer that the family remain unnamed.\n\nYours sincerely,\n\nMargaret E. Doyle\nCurator of Manuscripts",
+   "words": 121,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-letter-01-a.jpg"
+  },
+  {
+   "pageId": "target-letter-01-b",
+   "docId": "target-letter-01",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\nTelephone (978) 555-0143\n\n3 December 2026\n\nMr. Ellis Whitcombe\n42 Beacon Street\nNewburyport, Massachusetts 01950\n\nDear Mr. Whitcombe,\n\nThank you for your letter of 18 November concerning the donation\nof the Wainwright family papers. The board met on Tuesday and\nvoted unanimously to accept the collection.\n\nThe papers will be catalogued as the Wainwright Family Collection,\n1782-1934, and shelved in the north reading room. Two of the\nledgers require conservation before they may be consulted; the\nremainder are available to researchers now.\n\nWe would be glad to acknowledge the gift in our annual report\nunless you would prefer that the family remain unnamed.\n\nYours sincerely,\n\nMargaret E. Doyle\nCurator of Manuscripts",
+   "words": 121,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-letter-01-b.jpg"
+  },
+  {
+   "pageId": "target-letter-02-a",
+   "docId": "target-letter-02",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\nTelephone (978) 555-0143\n\n9 January 2027\n\nMrs. Alice Pemberton\n8 High Street\nGloucester, Massachusetts 01930\n\nDear Mrs. Pemberton,\n\nThank you for your letter of 21 December concerning the donation\nof the Pemberton family papers. The board met on Tuesday and\nvoted unanimously to accept the collection.\n\nThe papers will be catalogued as the Pemberton Family Collection,\n1801-1922, and shelved in the north reading room. Two of the\nledgers require conservation before they may be consulted; the\nremainder are available to researchers now.\n\nWe would be glad to acknowledge the gift in our annual report\nunless you would prefer that the family remain unnamed.\n\nYours sincerely,\n\nMargaret E. Doyle\nCurator of Manuscripts",
+   "words": 121,
+   "pii": [],
+   "boilerplateOf": "target-letter-01",
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-letter-02-a.jpg"
+  },
+  {
+   "pageId": "target-letter-02-b",
+   "docId": "target-letter-02",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\nTelephone (978) 555-0143\n\n9 January 2027\n\nMrs. Alice Pemberton\n8 High Street\nGloucester, Massachusetts 01930\n\nDear Mrs. Pemberton,\n\nThank you for your letter of 21 December concerning the donation\nof the Pemberton family papers. The board met on Tuesday and\nvoted unanimously to accept the collection.\n\nThe papers will be catalogued as the Pemberton Family Collection,\n1801-1922, and shelved in the north reading room. Two of the\nledgers require conservation before they may be consulted; the\nremainder are available to researchers now.\n\nWe would be glad to acknowledge the gift in our annual report\nunless you would prefer that the family remain unnamed.\n\nYours sincerely,\n\nMargaret E. Doyle\nCurator of Manuscripts",
+   "words": 121,
+   "pii": [],
+   "boilerplateOf": "target-letter-01",
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-letter-02-b.jpg"
+  },
+  {
+   "pageId": "target-deed-01-a",
+   "docId": "target-deed-01",
+   "kind": "deed",
+   "material": "text",
+   "text": "THIS INDENTURE made the third day of December in the year of our Lord two\nthousand and twenty-six, between THE HARBOR POINT HISTORICAL SOCIETY, a\ncorporation duly organized under the laws of the Commonwealth of\nMassachusetts, of the first part, and THE TOWN OF ROCKPORT, a municipal\ncorporation, of the second part.\n\nWITNESSETH, that the said party of the first part, for and in consideration\nof the sum of one dollar to it in hand paid by the said party of the second\npart, the receipt whereof is hereby acknowledged, does hereby give, grant,\nbargain, sell and convey unto the said party of the second part, its\nsuccessors and assigns forever, all that certain lot or parcel of land\nsituated in the town of Rockport, county of Essex, described as follows:\n\nBeginning at a stone bound at the northeasterly corner of the premises\nherein described, thence running south sixty-two degrees west forty-seven\nfeet to a point; thence running south twenty-eight degrees east one hundred\nand twelve feet to a stake; thence running north sixty-two degrees east\nforty-seven feet to a point; thence running north twenty-eight degrees west\none hundred and twelve feet to the place of beginning.\n\nTO HAVE AND TO HOLD the same, with all the privileges and appurtenances\nthereto belonging, to the said party of the second part, its successors and\nassigns forever.\n\nIN WITNESS WHEREOF the said party of the first part has caused these\npresents to be signed by its president and its corporate seal to be\nhereunto affixed, the day and year first above written.",
+   "words": 260,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-deed-01-a.jpg"
+  },
+  {
+   "pageId": "target-deed-01-b",
+   "docId": "target-deed-01",
+   "kind": "deed",
+   "material": "text",
+   "text": "THIS INDENTURE made the third day of December in the year of our Lord two\nthousand and twenty-six, between THE HARBOR POINT HISTORICAL SOCIETY, a\ncorporation duly organized under the laws of the Commonwealth of\nMassachusetts, of the first part, and THE TOWN OF ROCKPORT, a municipal\ncorporation, of the second part.\n\nWITNESSETH, that the said party of the first part, for and in consideration\nof the sum of one dollar to it in hand paid by the said party of the second\npart, the receipt whereof is hereby acknowledged, does hereby give, grant,\nbargain, sell and convey unto the said party of the second part, its\nsuccessors and assigns forever, all that certain lot or parcel of land\nsituated in the town of Rockport, county of Essex, described as follows:\n\nBeginning at a stone bound at the northeasterly corner of the premises\nherein described, thence running south sixty-two degrees west forty-seven\nfeet to a point; thence running south twenty-eight degrees east one hundred\nand twelve feet to a stake; thence running north sixty-two degrees east\nforty-seven feet to a point; thence running north twenty-eight degrees west\none hundred and twelve feet to the place of beginning.\n\nTO HAVE AND TO HOLD the same, with all the privileges and appurtenances\nthereto belonging, to the said party of the second part, its successors and\nassigns forever.\n\nIN WITNESS WHEREOF the said party of the first part has caused these\npresents to be signed by its president and its corporate seal to be\nhereunto affixed, the day and year first above written.",
+   "words": 260,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-deed-01-b.jpg"
+  },
+  {
+   "pageId": "target-ledger-01-a",
+   "docId": "target-ledger-01",
+   "kind": "ledger",
+   "material": "text",
+   "text": "CASH RECEIPTS \u00b7 NOVEMBER 2026\n\nDATE  RECEIVED FROM  PURPOSE  AMOUNT\n11/03  E. Whitcombe  Membership  45.00\n11/05  Rockport Trust  Grant  250.00\n11/09  H. P. Library  Interlibrary  12.75\n11/12  J. Callahan  Book sale  18.50\n11/18  Wainwright estate  Donation  500.00\n11/21  Rockport Trust  Grant  250.00\n11/26  M. E. Doyle  Reimbursement  32.10\n11/30  H. P. Library  Interlibrary  8.25\n\nTOTAL  1116.60",
+   "words": 56,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-ledger-01-a.jpg"
+  },
+  {
+   "pageId": "target-ledger-01-b",
+   "docId": "target-ledger-01",
+   "kind": "ledger",
+   "material": "text",
+   "text": "CASH RECEIPTS \u00b7 NOVEMBER 2026\n\nDATE  RECEIVED FROM  PURPOSE  AMOUNT\n11/03  E. Whitcombe  Membership  45.00\n11/05  Rockport Trust  Grant  250.00\n11/09  H. P. Library  Interlibrary  12.75\n11/12  J. Callahan  Book sale  18.50\n11/18  Wainwright estate  Donation  500.00\n11/21  Rockport Trust  Grant  250.00\n11/26  M. E. Doyle  Reimbursement  32.10\n11/30  H. P. Library  Interlibrary  8.25\n\nTOTAL  1116.60",
+   "words": 56,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-ledger-01-b.jpg"
+  },
+  {
+   "pageId": "target-title-01-a",
+   "docId": "target-title-01",
+   "kind": "title page",
+   "material": "text",
+   "text": "THE\n\nWAINWRIGHT\n\nPAPERS\n\nA Catalogue of the Family Correspondence\n1782-1934\n\nHARBOR POINT HISTORICAL SOCIETY\nRockport, Massachusetts\n2026",
+   "words": 17,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-title-01-a.jpg"
+  },
+  {
+   "pageId": "target-title-01-b",
+   "docId": "target-title-01",
+   "kind": "title page",
+   "material": "text",
+   "text": "THE\n\nWAINWRIGHT\n\nPAPERS\n\nA Catalogue of the Family Correspondence\n1782-1934\n\nHARBOR POINT HISTORICAL SOCIETY\nRockport, Massachusetts\n2026",
+   "words": 17,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-title-01-b.jpg"
+  },
+  {
+   "pageId": "target-index-01-a",
+   "docId": "target-index-01",
+   "kind": "index",
+   "material": "text",
+   "text": "INDEX\nAccounts  12, 48, 91\nApprenticeship deeds  34\nBeacon Street  42\nBills of lading  61, 88\nBonds  17, 23\nCargo manifests  55\nCharter parties  71\nCorrespondence  3\nDeeds  34, 42, 61\nDoyle, Margaret E.  110\nEssex County  34, 47\nFishing licenses  82\nGrants, town of Rockport  34\nHarbor Point  17\nInsurance policies  74\nInventories  9, 96\nLedgers  12, 48\nLetters  3\nMortgages  34, 71\nNewburyport  42\nProbate records  88\nReceipts  48, 91\nRockport  34, 82\nShip registers  66\nTax assessments  23\nVessels  61, 66, 82\nWainwright family  3, 96\nWills  71, 88",
+   "words": 92,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-index-01-a.jpg"
+  },
+  {
+   "pageId": "target-index-01-b",
+   "docId": "target-index-01",
+   "kind": "index",
+   "material": "text",
+   "text": "INDEX\nAccounts  12, 48, 91\nApprenticeship deeds  34\nBeacon Street  42\nBills of lading  61, 88\nBonds  17, 23\nCargo manifests  55\nCharter parties  71\nCorrespondence  3\nDeeds  34, 42, 61\nDoyle, Margaret E.  110\nEssex County  34, 47\nFishing licenses  82\nGrants, town of Rockport  34\nHarbor Point  17\nInsurance policies  74\nInventories  9, 96\nLedgers  12, 48\nLetters  3\nMortgages  34, 71\nNewburyport  42\nProbate records  88\nReceipts  48, 91\nRockport  34, 82\nShip registers  66\nTax assessments  23\nVessels  61, 66, 82\nWainwright family  3, 96\nWills  71, 88",
+   "words": 92,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-index-01-b.jpg"
+  },
+  {
+   "pageId": "target-minutes-01-a",
+   "docId": "target-minutes-01",
+   "kind": "minutes",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nMINUTES OF THE BOARD\n\nTuesday, 1 December 2026, at four o'clock in the afternoon\n\nPresent: Margaret E. Doyle, president; John Callahan, treasurer;\nRuth Pemberton, secretary; four trustees.\n\n1. The minutes of the meeting of 3 November were read and\napproved as written.\n\n2. The treasurer reported a balance of four thousand two hundred\nand eleven dollars and six cents, and moved that the audit of the\nOctober accounts be accepted. Carried.\n\n3. The president reported that the Wainwright family papers had\nbeen offered to the society, and, after discussion, moved that the\ngift be accepted and that a catalogue be prepared. Carried.\n\n4. The secretary was asked to write to Mr. Whitcombe and to\nreport at the next meeting.\n\n5. The meeting adjourned at five o'clock.\n\nRuth Pemberton\nSecretary",
+   "words": 133,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-minutes-01-a.jpg"
+  },
+  {
+   "pageId": "target-minutes-01-b",
+   "docId": "target-minutes-01",
+   "kind": "minutes",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nMINUTES OF THE BOARD\n\nTuesday, 1 December 2026, at four o'clock in the afternoon\n\nPresent: Margaret E. Doyle, president; John Callahan, treasurer;\nRuth Pemberton, secretary; four trustees.\n\n1. The minutes of the meeting of 3 November were read and\napproved as written.\n\n2. The treasurer reported a balance of four thousand two hundred\nand eleven dollars and six cents, and moved that the audit of the\nOctober accounts be accepted. Carried.\n\n3. The president reported that the Wainwright family papers had\nbeen offered to the society, and, after discussion, moved that the\ngift be accepted and that a catalogue be prepared. Carried.\n\n4. The secretary was asked to write to Mr. Whitcombe and to\nreport at the next meeting.\n\n5. The meeting adjourned at five o'clock.\n\nRuth Pemberton\nSecretary",
+   "words": 133,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-minutes-01-b.jpg"
+  },
+  {
+   "pageId": "target-pii-letter-01-a",
+   "docId": "target-pii-letter-01",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\n\n3 December 2026\n\nCONFIDENTIAL\n\nDear Mr. Whitcombe,\n\nThe following particulars were taken from the membership\napplication of 4 April 2026 and are held in this office.\n\nSocial Security No. 219-09-4521\nDate of birth 04/12/1931\nTelephone (978) 555-0188\nAccount No. 44-2189-77\n\nPlease check them and return this sheet to the office.\n\nYours sincerely,\n\nMargaret E. Doyle",
+   "words": 65,
+   "pii": [
+    "ssn",
+    "dob",
+    "confidential"
+   ],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-pii-letter-01-a.jpg"
+  },
+  {
+   "pageId": "target-pii-letter-01-b",
+   "docId": "target-pii-letter-01",
+   "kind": "letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\n\n3 December 2026\n\nCONFIDENTIAL\n\nDear Mr. Whitcombe,\n\nThe following particulars were taken from the membership\napplication of 4 April 2026 and are held in this office.\n\nSocial Security No. 219-09-4521\nDate of birth 04/12/1931\nTelephone (978) 555-0188\nAccount No. 44-2189-77\n\nPlease check them and return this sheet to the office.\n\nYours sincerely,\n\nMargaret E. Doyle",
+   "words": 65,
+   "pii": [
+    "ssn",
+    "dob",
+    "confidential"
+   ],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-pii-letter-01-b.jpg"
+  },
+  {
+   "pageId": "target-pii-deed-01-a",
+   "docId": "target-pii-deed-01",
+   "kind": "memorandum",
+   "material": "text",
+   "text": "MEMORANDUM OF SALE\n\nThe undersigned agrees to sell the vessel Ann and Elizabeth, of\nRockport, together with her spars, rigging and apparel, for the sum\nof nine thousand dollars, payable as follows: three thousand on the\nday of sale, and the balance in four quarterly instalments.\n\nPayment is to be made by standing order to the account of the seller.\nAccount No. 7702-1845-3\nRouting number 011000015\n\nThe vessel is to be delivered at the wharf at Rockport on or before\nthe first day of May next, and until then she remains at the risk of\nthe seller.\n\nSigned this third day of December 2026, at Rockport, Massachusetts.",
+   "words": 107,
+   "pii": [
+    "acct",
+    "routing"
+   ],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-pii-deed-01-a.jpg"
+  },
+  {
+   "pageId": "target-pii-deed-01-b",
+   "docId": "target-pii-deed-01",
+   "kind": "memorandum",
+   "material": "text",
+   "text": "MEMORANDUM OF SALE\n\nThe undersigned agrees to sell the vessel Ann and Elizabeth, of\nRockport, together with her spars, rigging and apparel, for the sum\nof nine thousand dollars, payable as follows: three thousand on the\nday of sale, and the balance in four quarterly instalments.\n\nPayment is to be made by standing order to the account of the seller.\nAccount No. 7702-1845-3\nRouting number 011000015\n\nThe vessel is to be delivered at the wharf at Rockport on or before\nthe first day of May next, and until then she remains at the risk of\nthe seller.\n\nSigned this third day of December 2026, at Rockport, Massachusetts.",
+   "words": 107,
+   "pii": [
+    "acct",
+    "routing"
+   ],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-pii-deed-01-b.jpg"
+  },
+  {
+   "pageId": "target-pii-ledger-01-a",
+   "docId": "target-pii-ledger-01",
+   "kind": "ledger",
+   "material": "text",
+   "text": "PAYMENTS \u00b7 DECEMBER 2026\n\nDATE  PAYEE  METHOD  AMOUNT\n12/02  C. Wainwright  Checking  120.00\n12/05  Rockport Bank  Transfer  245.50\n12/09  Essex Storage  Checking  90.00\n\nBANK DETAILS FOR THE MONTHLY TRANSFER\nRouting 011000015\nAccount 8801-4472\n\nTOTAL  455.50",
+   "words": 35,
+   "pii": [
+    "routing",
+    "acct"
+   ],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-pii-ledger-01-a.jpg"
+  },
+  {
+   "pageId": "target-pii-ledger-01-b",
+   "docId": "target-pii-ledger-01",
+   "kind": "ledger",
+   "material": "text",
+   "text": "PAYMENTS \u00b7 DECEMBER 2026\n\nDATE  PAYEE  METHOD  AMOUNT\n12/02  C. Wainwright  Checking  120.00\n12/05  Rockport Bank  Transfer  245.50\n12/09  Essex Storage  Checking  90.00\n\nBANK DETAILS FOR THE MONTHLY TRANSFER\nRouting 011000015\nAccount 8801-4472\n\nTOTAL  455.50",
+   "words": 35,
+   "pii": [
+    "routing",
+    "acct"
+   ],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-pii-ledger-01-b.jpg"
+  },
+  {
+   "pageId": "target-graphic-01-a",
+   "docId": "target-graphic-01",
+   "kind": "drawing",
+   "material": "graphic",
+   "text": "",
+   "words": 0,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-graphic-01-a.jpg"
+  },
+  {
+   "pageId": "target-graphic-01-b",
+   "docId": "target-graphic-01",
+   "kind": "drawing",
+   "material": "graphic",
+   "text": "",
+   "words": 0,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-graphic-01-b.jpg"
+  },
+  {
+   "pageId": "target-graphic-02-a",
+   "docId": "target-graphic-02",
+   "kind": "drawing",
+   "material": "graphic",
+   "text": "PLATE IV\n\nThe schooner Ann and Elizabeth, 1837\nFrom a drawing in the society's collection",
+   "words": 15,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-graphic-02-a.jpg"
+  },
+  {
+   "pageId": "target-graphic-02-b",
+   "docId": "target-graphic-02",
+   "kind": "drawing",
+   "material": "graphic",
+   "text": "PLATE IV\n\nThe schooner Ann and Elizabeth, 1837\nFrom a drawing in the society's collection",
+   "words": 15,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-graphic-02-b.jpg"
+  },
+  {
+   "pageId": "target-blank-01-a",
+   "docId": "target-blank-01",
+   "kind": "blank",
+   "material": "blank",
+   "text": "",
+   "words": 0,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "mild: 0.05-0.5 deg, soft vignette, blur 0.45",
+   "file": "targets/target-blank-01-a.jpg"
+  },
+  {
+   "pageId": "target-blank-01-b",
+   "docId": "target-blank-01",
+   "kind": "blank",
+   "material": "blank",
+   "text": "",
+   "words": 0,
+   "pii": [],
+   "boilerplateOf": null,
+   "capture": "harsh: 0.5-1.3 deg, shadow, blur 0.9, noise",
+   "file": "targets/target-blank-01-b.jpg"
+  }
+ ],
+ "documents": 13,
+ "captures": 2
+}

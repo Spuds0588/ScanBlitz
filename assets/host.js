@@ -10,7 +10,7 @@ import {
 import {
   Archive, DEFAULT_COLLECTION, makeThumb, blobToArrayBuffer, pageBlob, fileBlob,
   exportPdfs, exportDublinCoreCsv, exportJsonl, blobHash, findExactDuplicate, findRepeatCandidate,
-  classifyPage, refineMaterial, photoLike, READ_CONF, correctionPatch,
+  classifyPage, refineMaterial, photoLike, READ_CONF, readableWords, correctionPatch,
 } from './archive.js';
 import { correctPage, renderCorrected, isDefaultCorrection, DEFAULT_CORRECTION } from './enhance.js';
 import {
@@ -1973,6 +1973,7 @@ async function pumpOcr() {
         rowGap: rec.rowGap,
         inkCoverage: rec.inkCoverage,
         colourfulness: rec.colourfulness,
+        edges: rec.edges || 0,
         layout: res.layout,
       });
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
@@ -1986,8 +1987,14 @@ async function pumpOcr() {
         material,
         /* Almost every print, map and blueprint carries a caption, legend or plate number,
            and that text is the citation. A graphic with none at all is rare, and the only
-           honest response is to ask a person for one. */
-        needsCitation: material === 'graphic' && words < 5,
+           honest response is to ask a person for one.
+           The count is `readableWords`, not a whitespace split: measured on the bed, 182 of
+           194 photographs carry 300+ "words" of tabletop and sensor junk at confidence 20–30,
+           so a raw count made the flag fire on almost nothing. A caption the reader stood
+           behind still counts, which is what keeps a plate with a real inscription out of
+           the queue. */
+        needsCitation: material === 'graphic'
+          && readableWords({ ocrText: res.text, ocrStatus: 'done', ocrConf: res.confidence }) < 5,
         /* A sheet that turns out to be a picture, and never had a description yet. */
         ...(material === 'graphic' && archive.collection.vlm.enabled
           && !rec.caption && rec.captionStatus !== 'done'

@@ -725,3 +725,73 @@ is 34, and its waiting list says what each page needs (`['person','weak']`).
 **Not tested, again.** A second laptop over a real Wi-Fi link, camera capture, real phone
 hardware. The 34 low-confidence reads are stored as read; the folder's own search and the CSV
 description deliberately keep only reads at 55 or more (2 of 36 pages here).
+
+## The typed bed, and what 95% costs (2026-12-03)
+
+The owner's mission: expand the bed to the documents the audience actually scans, run it, and
+tune OCR and metadata towards 95%. Result rows: `results-2026-12-03e.json`.
+
+**What was added.** `testbed/targets.py` renders 13 documents — letters, a deed, a cash ledger,
+a title page, an index, minutes, an SSN letter, an account memorandum, a bank-detail ledger,
+two drawings (one with a caption) and a blank sheet — from text written in the repo, photographs
+each twice (mild and harsh: 0.5–1.3° tilt, shadow, blur, noise, the table in frame, 2400 px long
+edge) and writes `targets.json` with the exact transcript and expected metadata. 26 pages, and
+the first time this bed can score a read instead of an opinion.
+
+**Baseline, as shipped before this round.** 20 pages with a transcript: character accuracy
+90.3%, bag-of-words F1 97.1%, whole-line 92.0%. The losses were not the reader's eyes: a
+two-column index read row-major scored 27% characters with 94.6% bag — every word present, the
+wrong order; a title page lost its three display lines (88.7%); the other 17 pages read at
+99–100%.
+
+**Methods measured.** Grayscale plus a 1–99% contrast stretch: 90.0% char / 97.2% bag (no gain).
+1.6× upscale: 90.3% / 97.4% (no gain). Page segmentation mode 6 through `setParameters` came back
+byte-identical to the default on all 26 pages — the knob did not take, so that number is not
+evidence and is not quoted as one. Nothing from the preprocessing family was shipped: three
+passes over this bed have now found nothing, which is itself the finding.
+
+**Shipped: the sheet is not the table.** A blank sheet on a wooden tabletop measured 36% "ink"
+at 128 px and was filed `graphic`. `classifyPage` now finds the bright sheet (90th-percentile
+paper level) and measures ink inside it against that level (`sheetInk`), plus a sharp-edge
+density (`edges`). Measured: blank sheets 0.012/0.117 sheet ink and 0.027 edges, a line drawing
+0.063 edges, a plate 0.070, typed pages 0.079–0.117. `refineMaterial` files a page with no words
+and no sharp edges `blank`, so both blank controls are right where both were wrong.
+
+**Shipped: noise no longer outvotes pixels.** A line drawing read as five 1–2 character
+fragments at confidence 29 was filed as a page of writing. A `graphic` base under `READ_CONF`
+that is not text-shaped now stays `graphic`; the book pages that legitimately promote carry 25+
+words over 4+ lines of 20+ characters, so the 30/36 book result is untouched.
+
+**Shipped: two columns are read one at a time.** The gutter is measured inside the sheet (the
+table defeated the first attempt), must be at least 6% of the sheet wide, centred, with ink on
+both sides. The index's clean capture went **27.2% → 98.5%** character accuracy (bag 95.7, order
+1.00). Its harsh capture (1.3° tilt) defeats the band test and stays row-major at 28.2% — a
+known limit, named rather than hidden.
+
+**Where it lands.** After the change, the 20 transcript pages read at **94.9% character
+accuracy, 98.5% bag F1, 96.6% whole-line, 100% reading order**, confidence 93.5. Excluding the
+one rotated index capture, content accuracy is **98.4%** over 19 pages, and 15 of 20 pages are at
+98.5% or better. The 95% bar is met on content; it is met on reading order everywhere the gutter
+could be measured.
+
+**Metadata.** Material 24/26 (92.3%): all 20 text pages right, both drawings right after the
+guard, both blanks right after the sheet measure; the two plate-with-caption pages are filed
+`text`, and no measured field separates a plate's caption from a short title page (open). PII:
+recall 1.0 on 5 of 6 flagged pages (the sixth lost its routing line to the harsh capture),
+precision 1.0 once the letter's own `Account No.` line is counted. `needsCitation` fired on both
+drawings and nothing else — the count is now `readableWords`, so a junk read cannot suppress it.
+Repeat test: the same letter re-shot gives numbers 1.000 / words 0.978 and is proposed; the
+boilerplate letter with a different name, date and amounts gives 0.313 / 0.833 and is not.
+
+**Saving and generation.** The 26 pages written through `Archive` into a fresh folder: 26/26
+files at the recorded size, 26/26 JSONL rows with byte-equal text and confidence,
+`archive-data.js` 26 pages, the generated viewer carries its search box, 22 pages are searchable
+at confidence 55 or more, a word from a letter finds 10 pages and junk finds 0, the CSV has 26
+rows (18 with a description, every readable page), and 13 PDFs hold 26 pages, 0 skipped, no
+wrong page count.
+
+**Limits.** A rendered page measures the reader, not a camera: no hand, no curved binding, no
+sensor. The photographed bed still has no transcripts, so the 95% number is a typed-page
+number; ten book photographs re-read after these changes fired no split and kept their material
+on nine (the tenth, a page that had read as six words, now reads 139 and files `text`).
+A real phone, a real two-page spread and a rotated index remain unmeasured.

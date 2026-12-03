@@ -1,2 +1,3 @@
-# Test bed images are fetched, not committed (testbed/fetch.py rebuilds them).
+# Test bed images are fetched/rendered, not committed (fetch.py and targets.py rebuild them).
 testbed/images/
+testbed/targets/
