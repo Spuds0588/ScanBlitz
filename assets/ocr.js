@@ -347,39 +347,13 @@ async function preparePage(image) {
   }
   g.putImageData(img, 0, 0);
 
-  /* The crop keeps a sliver of the table at the edge; the reader reads its boundary
-     as a rule down every line. Two per cent is inside the table margin the crop
-     leaves, and outside the text of any page in the bed. */
-  const trimX = Math.round(w * 0.02), trimY = Math.round(h * 0.02);
-  const inner = document.createElement('canvas');
-  inner.width = Math.max(1, w - trimX * 2);
-  inner.height = Math.max(1, h - trimY * 2);
-  inner.getContext('2d').drawImage(c, -trimX, -trimY);
-  const kept = c;
-  c = inner;
-  if (kept !== inner) { /* the trimmed canvas is the page */ }
-
-  /* A phone's 2400-px frame of a 6-8 inch page is barely 200 dpi, and the reader is
-     sure of its glyphs at 300. The page is enlarged once (never twice), and a light
-     unsharp mask restores the stroke a dim capture and a 1-px gaussian took out. */
-  let base = c;
-  const long = Math.max(c.width, c.height);
-  if (long < 4200) {
-    const f = Math.min(2.2, 4800 / long);
-    const up = document.createElement('canvas');
-    up.width = Math.round(c.width * f);
-    up.height = Math.round(c.height * f);
-    const ug = up.getContext('2d', { willReadFrequently: true });
-    ug.imageSmoothingQuality = 'high';
-    ug.drawImage(c, 0, 0, up.width, up.height);
-    const ui = ug.getImageData(0, 0, up.width, up.height);
-    /* Twice: a desk capture's 1-px gaussian and 3-px hand motion are ~2.5 px of blur
-       at 4800 px, and one pass leaves small caption type soft (measured: `Rockport`
-       read `Reckpert`). The second pass is the same gentle 5c-u-d-l-r kernel. */
-    sharpenInPlace(ui);
-    ug.putImageData(ui, 0, 0);
-    base = up;
-  }
+  /* Nothing else: on a page that is already the frame (a render, a shared copy) the
+     paper level is the page's own, so this is the same page back; on a phone capture it
+     takes the lamp's falloff out and the table off the edge. Measured on the desk bed:
+     86.6% characters before the paper level, 96.9% after. The enlargement and the
+     unsharp that used to follow cost a clean page up to 30 points (a crisp index card
+     read as `EE, STR I TE i RR Ne I`), and the 2% trim cut `PLATE 1` off a clean
+     plate's heading, so neither is done. */
 
   /* The page is not square to the frame. The tilt is measured on a 320-px copy by the
      sharpness of the horizontal projection: a page of writing has rows of ink and rows
