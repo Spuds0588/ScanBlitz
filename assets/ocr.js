@@ -757,10 +757,9 @@ export function captionText(text) {
    desk bed: `Rockport` read `Reckpert`, `Ann` read `Anm`, `SOCIETY` read `SQCIETY`,
    `No. 2026.14` read `Neo. 2826.14`. */
 const CONFUSABLE = new Set([
-  'eo', 'oe', 'mn', 'nm', 'il', 'li', 'l1', '1l', 'i1', '1i', '0o', 'o0', '0e', 'e0',
-  '5s', 's5', '8b', 'b8', '6g', 'g6', '2z', 'z2', '8o', 'o8', '08', '80', 'qo', 'oq',
-  'q0', '0q', 'qg', 'gq', 'cl', 'lc', 'ij', 'ji', 'uv', 'vu', 'rn', 'nr', 'un', 'nu',
-  'ii', 'vv', 'uu', 'nn', 'mm', 'rr', 'ss', 'cc', 'tt', 'ce', 'ec', 'ac', 'ca',
+  'eo', 'oe', 'mn', 'nm', 'il', 'li', 'l1', '1l', 'i1', '1i', '0o', 'o0',
+  '5s', 's5', '8b', 'b8', '6g', 'g6', '2z', 'z2', '08', '80', 'qo', 'oq', 'q0', '0q',
+  'un', 'nu', 'ri', 'ir', 'ss', 'su', 'us', 'cl', 'lc',
 ]);
 function sameLetter(a, b) {
   if (a === b) return true;
@@ -807,7 +806,12 @@ export function correctByLexicon(text, lexicon) {
     }
     return line.split(/(\s+)/).map((tok) => {
       const core = tok.replace(/[^A-Za-z]/g, '');
-      if (core.length < 4) return tok;
+      /* Short words are left alone: `Ann`/`Anm`, `No.`/`Neo.` and `CARD`/`LARD` are
+         one confusable letter apart and no safer for it, and a four-letter word that is
+         right (measured: `RECORD` corrected to a collection source's `SECOND`, `CARD` to
+         `LANE`) is worth more than a guess. Six letters and up is where a blurred word
+         is still one word. */
+      if (core.length < 5) return tok;
       const lower = core.toLowerCase();
       if (lexicon.words.has(lower)) return tok;
       let found = null, many = false;
