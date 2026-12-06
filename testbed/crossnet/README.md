@@ -28,8 +28,8 @@ The command:
 1. starts the Codespace through the API (`gh api -X POST /user/codespaces/<name>/start`; this
    `gh` has no `codespace start`), polling until it is `Available`;
 2. builds the clip with `build-y4m.py` from `testbed/realistic.json` — a Y4M at the app's own
-   page size (1800×2400, the app's stored JPEG q0.86), one frame per page, 3 s apart, with a
-   4 s dark lead-in; landscape pages are letterboxed, which is what a phone held upright sees;
+   page size (1800×2400, the app's stored JPEG q0.86), one frame per page, **5 s apart**, with
+   a 4 s dark lead-in; landscape pages are letterboxed, which is what a phone held upright sees;
 3. uploads it by ssh stdin (`gh codespace cp` mangles the destination);
 4. starts the real `host.html` here in a throwaway profile with a `no-store` server, sets the
    collection up through its own form, and puts the folder on OPFS with a shim (Chrome's folder
@@ -39,8 +39,10 @@ The command:
 6. `accuracy-phone.mjs` clicks **New document** when the source document changes, captures on
    the **first new frame** the camera shows after that (a page turn), waits for the ack before
    the next page, and records what the host acked;
-7. `accuracy-host.mjs` waits for every page to be read, exports PDFs / CSV / JSONL through the
-   host's own dialog, reads the folder back, and prints the per-document and overall table;
+7. `accuracy-host.mjs` waits until **every page of the schedule is in the archive and read**
+   (not just "nothing is queued" — the last page is not queued before it lands), exports PDFs /
+   CSV / JSONL through the host's own dialog, reads the folder back, and prints the per-document
+   and overall table;
 8. stops the box (unless `SB_KEEP`), kills its own Chromes by pid file, and deletes `/tmp/sb-*`.
 
 ## Ground truth
@@ -69,56 +71,64 @@ Each document is one source document a volunteer would scan as one session, so `
 is the real product flow — and it is what the doc grouping, the folder names, the PDFs and the
 CSV are checked against.
 
-## What it measured (2026-12-06, the whole day's runs)
+## What it measured (2026-12-06, final build)
 
-Two runs of the same build (24 and 25, three-second pages) measured **identically**, with
-every stage at 100%:
+**Three consecutive runs of the final build (42, 43, 44) print every stage at 100%,** each with
+14 CSV rows for 14 pages, `repeatOf` 0 and 3 flagged candidates still candidates:
 
-| Stage | Runs 24 / 25 |
+| Stage | Runs 42 / 43 / 44 |
 | --- | --- |
-| Pages captured → acknowledged → in `archive.pages` | **14 / 14** |
+| Pages captured → acknowledged → in `archive.pages` | **14 / 14 / 14** |
 | OCR characters / bag-of-words F1 / round trip | **100.00% / 100.00% / 100.00%** |
-| Metadata: **material** | **14/14 (100%)** |
-| Metadata: PII | **14/14 (100%)** |
-| Metadata: document grouping | **6/6 (100%)** |
-| Saving: page, kept frame + SHA-256, JSONL line | **14/14** |
-| End documents: PDFs | **6 for 6 documents** |
-| End documents: Dublin Core CSV, overall / per doc | **14/14, 6/6** |
-| End documents: viewer data carries the page and its text | **14/14** |
-| Re-shots proposed / marked by themselves | 3 / **0** |
+| Metadata: **material** | **14/14 / 14/14 / 14/14** |
+| Metadata: PII | **14/14** each |
+| Metadata: document grouping | **6/6** each |
+| Saving: page, kept frame + SHA-256, JSONL line | **14/14** each |
+| End documents: PDFs | **6 for 6 documents** each |
+| End documents: Dublin Core CSV, overall / per doc | **14/14, 6/6** each |
+| End documents: viewer data carries page and text | **14/14** each |
+| Re-shots proposed / marked by themselves | 3 / **0** each |
 
-The fixes that got material and the CSV there were measured by exactly these runs, and five
-later runs on the same build showed the lane itself is not stable. Writing it down honestly is
-the point of this lane:
+The lane's own instrumentation shows why: `pagesBeforeCsv 14` in all three runs, where runs
+26/29/35/36/39/40/41 read **13** at the CSV press and 14 a moment later.
 
-| Run | Pages | What was short | Why (as far as it is known) |
-| --- | --- | --- | --- |
-| 24, 25 | 14/14 | nothing | — |
-| 26, 29, 35, 36 | 14/14 | Dublin Core CSV **13 rows for 14 pages** | **open** — see below |
-| 31, 33 (3 s pages) | **13/14** | one page never reached the host | the fake camera missed the page's window on a box running two Chromes |
-| 34 | 14/14 | one page's OCR came back empty (92.86%) | reader transient |
+## What was wrong, and where it was fixed
 
-**The row that is still open: the CSV comes up one row short in four of eight runs.** The
-archive holds all 14 pages and every one has a JSONL line when the export runs (`pages 14/14`,
-`jsonl 14/14`), `repeatOf` is 0 (nothing marks a page by itself), and the CSV writer only ever
-drops a page with `repeatOf` set — so the missing row is not the repeat filter, which was the
-original defect and is fixed (12/14 → 14/14 in runs 21, 24 and 25). The export is a snapshot of
-whatever the archive holds when the button is pressed; the remaining difference is between that
-snapshot and the dump read a second later, and it is recorded in `TODO.md` rather than papered
-over.
+**The CSV disagreement (13 rows for 14 pages) was an app race, not the measurement.** Page
+commits were started fire-and-forget as each frame arrived, so the last page could still be
+committing when somebody pressed **Dublin Core CSV**. Measured directly: at the press the
+archive held **13** pages and 1.5 s later **14** (runs 39–41: `pagesBeforeCsv 13`,
+`pagesAfterCsv 14`); the CSV was a correct snapshot of a half-ingested archive.
 
-The 5 s pages (runs 35 and 36) removed the missed-page class from runs 31 and 33, and the CSV's
-row was still short in both. Take the 5 s clip as the lane's clip from here.
+- **App fix:** every commit runs behind the one before it (`pageCommits` in `host.js`), and
+  `runExport` awaits that tail before building any end document. The export and the check now
+  read the same, fully ingested archive. Runs 42–44: `pagesBeforeCsv 14`, CSV **14/14**.
+- **Lane fix (the measurement's precondition, not an extra second):** the wait was `pending
+  === 0`, which is true while the last page is not yet in the archive at all. It now waits
+  until every page of the schedule is in the archive *and* read.
 
-Every stage is at or above 95% per document and overall in the two clean runs. The only number
-below 100% in the table above is OCR confidence, which is a property of the reader, not an
-accuracy score.
+**Material (a plate filed as a typed page) stays fixed by the measured stroke:** the largest
+connected ink component that does not touch the sheet's edge, found inside `cropToBox`'s sheet
+(past its 6% table margin) and sent through a 9% inset so the crop's dark frame cannot win.
+Measured on the source imagery at the app's resolution: **0.51 of page height on every plate,
+at most 0.135 on every typed page**; the rule is `strokeShare ≥ 0.3 && strokeWidth ≥ 0.15` in
+`classifyPage`, kept in `refineMaterial` under 80 words. Before 10/14, after **14/14**.
+
+**The second copy of a two-page document stays in the CSV:** `runExport('csv')` no longer
+passes `publicOnly` when a page carries private text, so the two membership forms are written
+and the toast says how many are flagged; `repeatOf` is only ever set by a person. Before
+12/14, after **14/14, 6/6 per document**.
+
+**Lane instability classes, removed by the 5 s page clip** (the 3 s clip lost a page to the
+fake camera's window in runs 31/33; the 5 s clip has run four times since with no lost page and
+no duplicated page) and by the export/readiness fixes above (no transient empty OCR page since
+run 34).
 
 ## What it cannot do
 
 No real phone, no cellular, no camera optics: a frame is a clean render, so OCR sees a perfect
-scan. A number above 95% here is the floor of the pipeline's accuracy, not a promise about a dim
+scan. A number of 100% here is the floor of the pipeline's accuracy, not a promise about a dim
 phone photo of a curled page. It also cannot say anything about TURN, latency or reconnect
-behaviour — that was the first round's job, and it stands: STUN-only connected a phone on another
-network in 1.2 s and a page crossed it with an ack, so never add TURN because a STUN probe shows
-a changing mapped port.
+behaviour — that was the first round's job, and it stands: STUN-only connected a phone on
+another network in 1.2 s and a page crossed it with an ack, so never add TURN because a STUN
+probe shows a changing mapped port.

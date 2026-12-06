@@ -51,6 +51,13 @@ let runState = null;
 
 /* conn.peer -> station record */
 const stationsByPeer = new Map();
+
+/* Page commits are started fire-and-forget as each frame arrives, so one can still be
+   writing when an export builds its snapshot — the CSV then holds 13 rows for 14 pages
+   while `archive.pages` reads 14 a moment later (2026-12-06, measured in the lane: 13
+   records at the CSV press, 14 right after). Every commit runs behind the one before it,
+   and an export waits for the tail first: the export and the check read the same archive. */
+let pageCommits = Promise.resolve();
 /* jobId -> {resolve, reject, timer} for worker-laptop OCR jobs */
 const pendingJobs = new Map();
 /* A job whose link died mid-page. The pump must move on, but the answer may still be on its way
@@ -1065,7 +1072,9 @@ function onConnection(conn) {
       /* Binary transfers go through the sink; only control frames touch the switch. */
       sink.push(data, (meta, buffer) => {
         if (meta.kind === 'page') {
-          commitPage(conn, meta, buffer).catch((e) => log.error('commit failed', e));
+          pageCommits = pageCommits
+            .then(() => commitPage(conn, meta, buffer))
+            .catch((e) => log.error('commit failed', e));
         }
       });
       if (isControlFrame(data) && data.t !== 'bin-begin' && data.t !== 'bin-end') {
@@ -3197,6 +3206,9 @@ async function runExport(kind) {
   btn.disabled = true;
 
   try {
+    /* The page that is still committing when somebody presses Export belongs in the
+       document. Wait for it, then build from the finished archive. */
+    await pageCommits;
     if (!archive.pages.length) { toast('Nothing to export yet'); return; }
 
     if (kind === 'pdf') {

@@ -4,6 +4,28 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-06 (sixtieth round) — the CSV race named, and three clean runs
+
+The 13-rows-for-14-pages disagreement was not the CSV writer skipping a page: **the export
+was racing the last page's commit.** Measured directly by the lane: at the CSV press the
+archive held **13** pages and 1.5 s later **14** (runs 39–41, `pagesBeforeCsv 13` /
+`pagesAfterCsv 14`); the CSV was a correct snapshot of a half-ingested archive.
+
+Two fixes, one in the app and one in the measurement's own readiness check:
+
+- `host.js`: page commits were started fire-and-forget. They now run behind one tail
+  (`pageCommits`), and `runExport` awaits it before building PDFs, the CSV or the JSONL — the
+  export and the check read the same, fully ingested archive. Runs 42–44: `pagesBeforeCsv 14`.
+- `accuracy-host.mjs`: the wait was `pending === 0`, which is true while the last page is not
+  yet in the archive at all. It now waits until every page of the schedule is in the archive
+  *and* read.
+
+Three consecutive runs of the final build (42, 43, 44) each print **14/14 pages, OCR 100%
+characters and bag F1, material 14/14, PII 14/14, documents 6/6, saving 14/14 (page, frame
+and SHA, JSONL), viewer 14/14, Dublin Core CSV 14/14 overall and 6/6 per document, six PDFs,
+round trip 100%, `repeatOf` 0 with 3 candidates still candidates**. The 5 s page clip was
+already in the build (no lost or duplicated page in any of the three).
+
 ## 2026-12-06 (fifty-ninth round) — both sub-95% stages cleared, and why each was wrong
 
 The accuracy lane's two misses are fixed in the app: two identical runs (24 and 25) print

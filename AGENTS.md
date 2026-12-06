@@ -248,14 +248,16 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    crossed it with an ack, **so never add TURN because a STUN probe shows a changing mapped
    port**. It now **measures accuracy**, not plumbing: the fake camera replays
    `testbed/realistic.json` at the app's own page size, so the lane prints per-document and
-   overall OCR, metadata, saving and end-document numbers against the source (2026-12-06, last
-   run of the day: OCR 100%, **material 14/14**, PII 14/14, documents 6/6, saving 14/14 with
-   the kept frame and its SHA, CSV 14/14 overall and 6/6 per document, PDFs 6/6 — three runs
-   identical). Two app fixes came out of it: a plate is a drawing, told apart by the largest
-   ink stroke that does not touch the sheet's edge (0.51 of the page's height against at most
-   0.135), and a page carrying private text no longer takes the whole CSV's rows with it.
-   It still cannot do: no real phone or cellular, a clean render rather than a dim photograph,
-   and TURN/latency. Three traps it cost: the host is **one per browser**
+   overall OCR, metadata, saving and end-document numbers against the source (2026-12-06,
+   three consecutive runs 42, 43, 44: OCR 100%, **material 14/14**, PII 14/14, documents 6/6,
+   saving 14/14 with the kept frame and its SHA, CSV 14/14 overall and 6/6 per document,
+   PDFs 6/6 — all three identical). Three app fixes came out of it: a plate is a drawing, told
+   apart by the largest ink stroke that does not touch the sheet's edge (0.51 of the page's
+   height against at most 0.135); a page carrying private text no longer takes the whole CSV's
+   rows with it; and **page commits run behind one tail that every export awaits**, because
+   the export used to build its snapshot while the last page was still committing (13 rows for
+   14 pages, measured). It still cannot do: no real phone or cellular, a clean render rather
+   than a dim photograph, and TURN/latency. Three traps it cost: the host is **one per browser**
    (close other tabs or it refuses to boot), a **lender only gets work when the host is behind**
    (wait for its `text reader ready` before pages exist), and `ocrEnabled` is **fixed at session
    start** — a session started with reading off queues nothing at all.

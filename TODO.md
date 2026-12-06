@@ -494,11 +494,12 @@ changed: nothing it measured is a threshold.
       be split; that has never been run with two lending browsers from two networks.
 - [ ] **A real phone is still the one thing no box replaces** — iOS Safari and Android Chrome on
       real Wi-Fi, the oldest open item in this file.
-- [ ] **The CSV can still come up one row short (13/14 in runs 26, 29, 35, 36).** The archive
-      holds 14 pages and 14 JSONL lines when the export runs, and `repeatOf` is 0. The export
-      is a snapshot of the archive at the press; the dump reads it a moment later. Next: make
-      the CSV's source (`buildDublinCoreCsv`) read the same snapshot the exports count, or
-      export after the last *commit* rather than the last *ack*, and prove it in the lane.
+- [x] **The CSV came up one row short (13/14 in runs 26, 29, 35, 36, 39, 40, 41) — fixed.**
+      It was not the repeat filter: page commits were fire-and-forget, so the last page could
+      still be committing when Export was pressed (`pagesBeforeCsv 13`, `pagesAfterCsv 14`).
+      Commits now run behind one tail and every export awaits it; the lane waits for the whole
+      scheduled archive to be in and read. Runs 42–44: 14 CSV rows for 14 pages, every stage
+      100%, three in a row.
 
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button

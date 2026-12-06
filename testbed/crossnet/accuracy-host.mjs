@@ -65,12 +65,21 @@ const eval_ = async (expression) => {
   return r.result.value;
 };
 
-/* Wait for the reading to land: the host's own reader plus any lending laptop. */
+/* Wait for the session to be complete: every page of the schedule in the archive, and
+   every page read by the host's own reader plus any lending laptop. A page that has not
+   landed yet is not "pending" (it is not in the archive at all), so counting only the
+   queued pages used to end the wait one page early — the export then raced the last
+   commit, the CSV held 13 rows and `archive.pages` read 14 a moment later (runs 26, 29,
+   35, 36, 39, 40, 41: the last page was at index 13 of 14). */
 let pending = 1;
 const readEnd = Date.now() + 360000;
 while (Date.now() < readEnd) {
-  pending = await eval_(`window.__SB.archive.pages.filter((p) => p.ocrStatus === 'pending').length`);
-  if (pending === 0) break;
+  const state = await eval_(`(() => {
+    const pages = window.__SB.archive.pages;
+    return { pages: pages.length, pending: pages.filter((p) => p.ocrStatus === 'pending').length };
+  })()`);
+  pending = state.pending;
+  if (state.pages >= truth.length && pending === 0) break;
   await new Promise((r) => setTimeout(r, 1000));
 }
 
@@ -81,8 +90,10 @@ const exportsRun = { dialog: !!opened, csv: false, jsonl: false, pdf: false };
 if (opened) {
   await eval_(`document.querySelector('#export-jsonl').click()`);
   await new Promise((r) => setTimeout(r, 1500));
+  exportsRun.pagesBeforeCsv = await eval_(`window.__SB.archive.pages.length`);
   await eval_(`document.querySelector('#export-csv').click()`);
   await new Promise((r) => setTimeout(r, 1500));
+  exportsRun.pagesAfterCsv = await eval_(`window.__SB.archive.pages.length`);
   await eval_(`document.querySelector('#export-pdf').click()`);
   const pdfEnd = Date.now() + 240000;
   while (Date.now() < pdfEnd) {
@@ -149,11 +160,19 @@ const dump = await eval_(`(async () => { try {
   const viewerName = list.find((p) => p === 'viewer.html') || '';
   const dataName = list.find((p) => p === 'archive-data.js') || '';
   const jsonl = await textOf('archive.jsonl');
+  const csvAll = list.filter((n) => n.endsWith('.csv')).map((n) => n + ':' + sizes[n]);
   const csv = csvName ? await textOf(csvName) : '';
+  /* The CSV is a file of quoted fields with CRLF lines: read its identifier column by
+     fields, the same way it is written, and keep the raw substring reading beside it. */
+  const csvIds = (csv || '').split(/\\r?\\n/).filter(Boolean).slice(1).map((line) => {
+    const m = /^(?:"((?:[^"]|"")*)"|([^,]*))/.exec(line);
+    return (m ? (m[1] != null ? m[1].replace(/""/g, '"') : m[2]) : '').trim();
+  });
   const viewer = viewerName ? await textOf(viewerName) : '';
   const data = dataName ? await textOf(dataName) : '';
   return {
-    collection: a.collection, pages, list, sizes, shas, jsonl, csv, csvName,
+    collection: a.collection, pages, list, sizes, shas, jsonl, csv, csvName, csvAll, csvIds,
+    csvText: csv,
     viewerBytes: viewer.length, dataBytes: data.length,
     csvHas: pages.map((p) => ({
       pageId: p.pageId,
@@ -246,7 +265,8 @@ const rows = truth.map((t, i) => {
     pageOk, origOk,
     jsonlOk: !!line, roundTripChars: line ? +charAcc(line.ocrText || '', t.text).toFixed(4) : 0,
     dataInViewer: (dump.dataHasText.find((d) => d.pageId === got.pageId) || {}).inData,
-    csvRow: (dump.csvHas.find((d) => d.pageId === got.pageId) || {}).row,
+    csvRow: dump.csvIds.includes(got.pageId),
+    csvRowRaw: (dump.csvHas.find((d) => d.pageId === got.pageId) || {}).row,
     repeatOf: got.repeatOf, repeatCandidateOf: got.repeatCandidateOf,
     textInData: (dump.dataHasText.find((d) => d.pageId === got.pageId) || {}).textInData,
     text: (got.text || '').slice(0, 46),
@@ -294,6 +314,8 @@ const overall = {
   jsonl: `${scored.filter((r) => r.jsonlOk).length}/${scored.length}`,
   viewerData: `${scored.filter((r) => r.dataInViewer).length}/${scored.length}`,
   csvOverall: `${scored.filter((r) => r.csvRow).length}/${scored.length}`,
+  csvOverallRaw: `${scored.filter((r) => r.csvRowRaw).length}/${scored.length}`,
+  csvRowsRead: dump.csvIds, csvFiles: dump.csvAll,
   csvByDoc: `${documentRows.filter((d) => d.right && d.pages > 0 && truth.filter((t) => t.docId === d.docId).every((t) => (scored.find((r) => r.truthPageId === t.pageId) || {}).csvRow)).length}/${documentRows.length}`,
   repeatsMarked: scored.filter((r) => r.repeatOf).length,
   repeatCandidates: scored.filter((r) => r.repeatCandidateOf).length,
