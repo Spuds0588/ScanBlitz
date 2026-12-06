@@ -462,6 +462,28 @@ async function preparePage(image) {
      sharpness of the horizontal projection: a page of writing has rows of ink and rows
      of paper, and a page 2 degrees off has none of either. Only a real tilt is taken
      (0.5 degrees or more), because the rotation resamples the page. */
+  /* The page as the paper level left it. This is the page every later step turns and the
+     reader is given: it was never assigned, so every page threw here and the reader was
+     handed the raw frame instead — the paper level, the restore and the tilt were all
+     measured against a page they never saw. */
+  const base = c;
+  /* A soft page's small type is smaller than the reader likes: the bed's stored page puts
+     a record card's field text near 18 px, and the reader is at its best near 30. Only a
+     capture that measured soft is enlarged — on the clean bed an enlargement cost up to 30
+     points (a crisp index card read as `EE, STR I TE i RR Ne I`), and its type is already
+     the size the reader wants. */
+  const enlarge = (page) => {
+    if (lastBlurPx < 2.5) return page;
+    const up = 1.6;
+    const u = document.createElement('canvas');
+    u.width = Math.round(page.width * up);
+    u.height = Math.round(page.height * up);
+    const ug = u.getContext('2d', { willReadFrequently: true });
+    ug.imageSmoothingEnabled = true;
+    ug.imageSmoothingQuality = 'high';
+    ug.drawImage(page, 0, 0, u.width, u.height);
+    return u;
+  };
   const bw = base.width, bh = base.height;
   const S = 320, sh2 = Math.max(1, Math.round(bh * S / bw));
   const small = document.createElement('canvas');
@@ -504,7 +526,7 @@ async function preparePage(image) {
     const sc = profileAt(deg * Math.PI / 180);
     if (sc > bestScore) { bestScore = sc; bestAngle = Math.round(deg * 10) / 10; }
   }
-  if (Math.abs(bestAngle) < 0.5) return base;
+  if (Math.abs(bestAngle) < 0.5) return enlarge(base);
   const rad = bestAngle * Math.PI / 180;
   const border = Math.ceil((Math.abs(Math.sin(rad)) * bh + Math.abs(Math.cos(rad) - 1) * bw) / 2) + 2;
   const turned = document.createElement('canvas');
@@ -516,7 +538,7 @@ async function preparePage(image) {
   tg.translate(turned.width / 2, turned.height / 2);
   tg.rotate(rad);
   tg.drawImage(base, -bw / 2, -bh / 2);
-  return turned;
+  return enlarge(turned);
 }
 
 /**
@@ -912,12 +934,6 @@ const CONFUSABLE = new Set([
   'eo', 'oe', 'mn', 'nm', 'il', 'li', 'l1', '1l', 'i1', '1i', '0o', 'o0',
   '5s', 's5', '8b', 'b8', '6g', 'g6', '2z', 'z2', '08', '80', 'qo', 'oq', 'q0', '0q',
   'un', 'nu', 'ri', 'ir', 'ss', 'su', 'us', 'cl', 'lc',
-  /* The round letters at small type are one family (`a`/`o`/`e`/`c`), the ascenders
-     another (`b`/`h`/`k`/`d`/`l`), the descenders a third (`g`/`q`/`y`/`p`). Measured on
-     the desk bed: `boxes` read `hoxes`, `good` read `goad`. */
-  'ao', 'oa', 'ae', 'ea', 'oc', 'co', 'ac', 'ca', 'ce', 'ec',
-  'bh', 'hb', 'bk', 'kb', 'bd', 'db', 'hk', 'kh', 'hd', 'dh', 'kd', 'dk',
-  'gq', 'qg', 'gy', 'yg', 'gp', 'pg', 'qy', 'yq', 'yp', 'py', 'qp', 'pq',
 ]);
 function sameLetter(a, b) {
   if (a === b) return true;
@@ -969,7 +985,7 @@ export function correctByLexicon(text, lexicon) {
          right (measured: `RECORD` corrected to a collection source's `SECOND`, `CARD` to
          `LANE`) is worth more than a guess. Six letters and up is where a blurred word
          is still one word. */
-      if (core.length < 3) return tok;
+      if (core.length < 5) return tok;
       const lower = core.toLowerCase();
       if (lexicon.words.has(lower)) return tok;
       /* How far a word may be from its right form depends on how much of it there is to
