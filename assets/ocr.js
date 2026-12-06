@@ -289,6 +289,93 @@ async function columnSplit(image) {
    this number, and the lane prints it beside each page so both beds can be compared. */
 export let lastBlurPx = 0;
 
+/**
+ * How many pixels the page's ink edges take to rise, measured on the page itself.
+ *
+ * A rendered sheet at the app's size turns paper to ink in 1.4-1.8 px; a phone's
+ * photograph of a page on a desk takes 5.2-5.7 px, because the camera's optics, the
+ * crop and the JPEG all spread every edge (measured on all 28 pages of the two beds).
+ * The rise is counted from paper (175) to ink (110) after a strong edge, so a pale page
+ * cannot be mistaken for a soft one.
+ */
+function measureBlur(data, w, h) {
+  const hi = 175, lo = 110;
+  const step = Math.max(1, (h / 400) | 0);
+  let sum = 0, count = 0;
+  for (let y = 2; y < h - 2; y += step) {
+    const row = y * w;
+    let x = 2;
+    while (x < w - 3) {
+      if (data[(row + x) * 4] >= hi && data[(row + x + 1) * 4] < hi) {
+        let k = 1;
+        while (x + k < w - 2 && data[(row + x + k) * 4] > lo && k < 12) k += 1;
+        if (k < 12) { sum += k; count += 1; }
+        x += k + 1;
+      } else x += 1;
+    }
+  }
+  return count ? sum / count : 1;
+}
+
+/** A normalised 1-D gaussian kernel of a sigma, and its radius. */
+function gauss1d(sigma) {
+  const r = Math.max(1, Math.ceil(sigma * 2));
+  const k = new Float32Array(r * 2 + 1);
+  let s = 0;
+  for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * sigma * sigma)); k[i + r] = v; s += v; }
+  for (let i = 0; i < k.length; i++) k[i] /= s;
+  return { k, r };
+}
+
+/**
+ * Richardson-Lucy with the blur the page's own edges measured.
+ *
+ * The standard restoration of a blurred capture, not a stronger sharpening: it starts
+ * from the page and each iteration moves it towards the sharp page whose blur is the
+ * measured one. The kernel is separable, so one pass is two 1-D sweeps; four iterations,
+ * because a fifth begins to ring in the paper's texture.
+ */
+function restoreBlur(img, w, h, sigma, iterations = 4) {
+  const n = w * h, d = img.data;
+  const { k, r } = gauss1d(sigma);
+  const src = new Float32Array(n), est = new Float32Array(n);
+  const tmp = new Float32Array(n), conv = new Float32Array(n);
+  for (let i = 0; i < n; i++) { src[i] = Math.max(0.02, d[i * 4] / 255); est[i] = src[i]; }
+  const blur = (from, to) => {
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let j = -r; j <= r; j++) {
+          const xx = x + j < 0 ? 0 : x + j >= w ? w - 1 : x + j;
+          s += from[row + xx] * k[j + r];
+        }
+        tmp[row + x] = s;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let j = -r; j <= r; j++) {
+          const yy = y + j < 0 ? 0 : y + j >= h ? h - 1 : y + j;
+          s += tmp[yy * w + x] * k[j + r];
+        }
+        to[y * w + x] = s;
+      }
+    }
+  };
+  for (let it = 0; it < iterations; it++) {
+    blur(est, conv);
+    for (let i = 0; i < n; i++) conv[i] = src[i] / Math.max(0.02, conv[i]);
+    blur(conv, tmp);
+    for (let i = 0; i < n; i++) est[i] = Math.min(1, Math.max(0, est[i] * tmp[i]));
+  }
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(255, Math.max(0, Math.round(est[i] * 255)));
+    d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v;
+  }
+}
+
 async function preparePage(image) {
   let bmp;
   try { bmp = await createImageBitmap(image); } catch { return null; }
@@ -354,6 +441,14 @@ async function preparePage(image) {
      rendered at the app's size is 1-1.5 px and a phone's photograph of a desk page is
      2.5-3.5, because the camera, the crop and the JPEG spread every edge. */
   lastBlurPx = Math.round(measureBlur(out, w, h) * 100) / 100;
+  /* Only a capture the page itself measures as soft is restored, and with the blur it
+     measured: the clean bed's edges rise in 1.4-1.8 px and the desk bed's in 5.2-5.7,
+     measured on all 28 pages, so 2.5 px is between them with room on both sides. A page
+     that is already sharp is returned exactly as it was. */
+  if (lastBlurPx >= 2.5 && n <= 24000000) {
+    restoreBlur(img, w, h, Math.min(3.2, Math.max(1, lastBlurPx / 2)), 4);
+    g.putImageData(img, 0, 0);
+  }
 
   /* Nothing else: on a page that is already the frame (a render, a shared copy) the
      paper level is the page's own, so this is the same page back; on a phone capture it
