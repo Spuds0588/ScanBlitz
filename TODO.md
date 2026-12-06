@@ -453,6 +453,35 @@ tells it to stop and terminate?”*
 - [ ] Energy Saver freezing the host tab stops its pings: decide whether lending laptops should
       wait, or whether the host must hold a wake lock *and* say it is alive another way
 
+## A second machine on another network  (2026-12-06, measured)
+
+`testbed/crossnet/` runs the real pages on a GitHub Codespace against the host on this laptop —
+the first test in this project that is two networks, not two tabs. What it measured is in
+`testbed/crossnet/README.md` and `HISTORY.md` (1.20 s to a channel, 48 ms of ICE, a 22,638-byte
+page acked 1.17 s after capture, and a lender that read 4 pages in 2.87 s). No app module
+changed: nothing it measured is a threshold.
+
+- [x] A phone on another network joins, sends a page, and the laptop writes it + `archive.jsonl`
+- [x] STUN-only holds between two real networks — no TURN, no relay (§2.1 measured, not assumed)
+- [x] A lending browser on another network downloads the reader and reads pages for the host
+- [x] The same frame from another network is caught by its SHA-256 (`repeatOf`-style match)
+- [ ] **Make the second machine carry a real page.** Build a Y4M from `testbed/images` and run
+      Chrome with `--use-file-for-fake-video-capture`: until then this box measures the plumbing
+      and not one character of OCR. The fake camera is a textureless pattern (`edges` 0.003), so
+      `refineMaterial` honestly calls it `blank` — do not read that as a classifier defect.
+- [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
+      logs every one at debug; it is the last line in the drawer whenever anyone looks.
+- [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its
+      screen says so. Decide what it should say ("waiting for pages" is the honest one) and check
+      it by joining a host whose reading is on and idle.
+- [ ] **Test the states that are not "connected".** Across two networks, kill the host mid-page
+      and see what the phone says after the 20 s of silence; join a code that does not exist and
+      see that it keeps retrying instead of claiming a host.
+- [ ] **Two lenders at once.** `nextWorker()` is least-recently-used, so a queue of pages should
+      be split; that has never been run with two lending browsers from two networks.
+- [ ] **A real phone is still the one thing no box replaces** — iOS Safari and Android Chrome on
+      real Wi-Fi, the oldest open item in this file.
+
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button
 - [x] Rankings pinned to the top right; the four counts as individual cards

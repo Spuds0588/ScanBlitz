@@ -239,6 +239,18 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    least 8 points surer that keeps most of the page's words; a `graphic` page keeps its verdict
    when its ink lies outside the lines that were read. The first pass's losses were layout, not
    glyphs.
+7. **A second machine is a GitHub Codespace, and only a second network is new.** Two tabs on
+   this laptop cannot say whether a party works between networks. `testbed/crossnet/` holds a
+   dependency-free CDP harness that runs the real `scan.html` and `lend.html` on a Codespace
+   against the host here; its README carries the 2026-12-06 numbers and the traps. The box is
+   `sb-crossnet-gvpg959j9j7cpgr4` (stopped between runs; `provision.sh` rebuilds Chrome without
+   root). What it established: STUN-only connected a phone on another network in 1.2 s and a page
+   crossed it with an ack, **so never add TURN because a STUN probe shows a changing mapped
+   port**. What it cannot do: no real phone, no cellular, no accuracy — its fake camera has no
+   text, so tune nothing on its OCR numbers. Three traps it cost: the host is **one per browser**
+   (close other tabs or it refuses to boot), a **lender only gets work when the host is behind**
+   (wait for its `text reader ready` before pages exist), and `ocrEnabled` is **fixed at session
+   start** — a session started with reading off queues nothing at all.
 
 ---
 

@@ -4,6 +4,43 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-06 (fifty-seventh round) — a volunteer on another network, and the lender it finally fed
+
+The whole test bed runs one browser, and every PeerJS test until today was two tabs on this
+laptop. That cannot answer the only question a scanning party actually asks: does a page travel
+between two networks. A GitHub Codespace is now the second machine — 2 vCPU, 8 GB, Azure — and
+`testbed/crossnet/` runs its real `scan.html` and `lend.html` against the real `host.html` here,
+driven over CDP by scripts with no dependencies. **No app module changed this round**: nothing
+here is a threshold, so no number in `report.md` moves, and tuning on a fake camera would be
+inventing evidence.
+
+**What it proved.** The phone on the other network opened a channel to the host in **1.20 s**,
+ICE `checking` → `connected` in **48 ms** on `host` + `srflx` candidates with no candidate
+errors. A 22,638-byte page crossed and was acked **1.17 s** after capture; the laptop wrote
+`images/Doc-0002/p0001_71aaaedcde9c.jpg`, its `archive.jsonl` line, `viewer.html`, `persons.json`
+and `archive-data.js`. The same frame captured again was matched by its SHA-256 from across the
+network. A lending browser on that network downloaded the reader and **read 4 pages in 2.87 s**
+(0.72 s a page); the host stored `ocrText` with `ocrConf` 40 and 62 and logged
+`ocr job dispatched … -> Volunteer-01`. No console error on either side. So the privacy
+invariant of §2.1 holds on a real second network: STUN only, no relay, and a page still lands.
+
+**What it taught, the hard way.** STUN probing from both networks returned a different mapped
+port per server and per repeat — the signature everybody reads as a symmetric NAT — and the
+connection worked anyway. A changing mapped port is a guess, not a measurement: never add TURN
+because of it. The host is one per browser: a second tab logged `second tab refused; this browser
+is already working`, and three lender runs read 0 pages because the host, having reading on, read
+every page before the lender's reader was ready — the case a lend exists for only appears when
+pages arrive **after** `text reader ready`. `ocrEnabled` cannot be changed in a session (a
+resumed collection brings the old value back), and a session with it off marks every page
+`ocrStatus: 'off'`, so no queue forms and no screen says why. The debug drawer also fills with
+`unhandled message pong` for every heartbeat from every station.
+
+**What it cannot do.** It is desktop Chrome with a fake camera on a cloud VM: no real phone, no
+iOS Safari, no cellular CGNAT, and its textureless frames are honestly `blank` (edges 0.003), so
+its OCR text is junk and no threshold may be tuned on it. The next step is a Y4M built from
+`testbed/images` for `--use-file-for-fake-video-capture`, which would make this box measure OCR
+accuracy across networks instead of only the plumbing.
+
 ## 2026-12-03 (fifty-sixth round) — the photographs, end to end, and the eleven the blank rule swallowed
 
 The last change reads each split half twice. Photographs are rarely two-column, so whether that

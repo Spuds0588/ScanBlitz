@@ -40,6 +40,13 @@ carrying a stamp and a signature, each mild and harsh on a table with a shadow, 
 blur and noise, in the phone's own frame. Its truth is the typed text, the material and
 privacy flags, and the docId + seq the folder and file names are scored against.
 
+`crossnet/` is the one set that is **two networks**: a dependency-free CDP harness that runs
+the real `scan.html` and `lend.html` on a GitHub Codespace against the real `host.html` on this
+laptop, with a real Chrome for Testing provisioned there without root. It measured STUN-only
+working between two networks, a page crossing with an ack, and a lender reading pages across
+it (2026-12-06). Its README has the numbers, the traps and what it cannot tell you — no real
+phone, no cellular, and a fake camera with no text, so its OCR numbers are not accuracy.
+
 `images/` is gitignored; this file, `fetch.py` and `manifest.json` are the record.
 The runs over the bed, with per-page numbers and what missed, are in `report.md`; the raw
 rows behind them are `results-2026-12-02.json`, `results-2026-12-02b.json`,
