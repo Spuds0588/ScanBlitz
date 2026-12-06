@@ -364,8 +364,8 @@ async function preparePage(image) {
      unsharp mask restores the stroke a dim capture and a 1-px gaussian took out. */
   let base = c;
   const long = Math.max(c.width, c.height);
-  if (long < 4200) {
-    const f = Math.min(2.2, 4800 / long);
+  if (long < 3200) {
+    const f = Math.min(1.6, 3400 / long);
     const up = document.createElement('canvas');
     up.width = Math.round(c.width * f);
     up.height = Math.round(c.height * f);
