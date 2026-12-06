@@ -246,8 +246,12 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    `sb-crossnet-gvpg959j9j7cpgr4` (stopped between runs; `provision.sh` rebuilds Chrome without
    root). What it established: STUN-only connected a phone on another network in 1.2 s and a page
    crossed it with an ack, **so never add TURN because a STUN probe shows a changing mapped
-   port**. What it cannot do: no real phone, no cellular, no accuracy — its fake camera has no
-   text, so tune nothing on its OCR numbers. Three traps it cost: the host is **one per browser**
+   port**. It now **measures accuracy**, not plumbing: the fake camera replays
+   `testbed/realistic.json` at the app's own page size, so the lane prints per-document and
+   overall OCR, metadata, saving and end-document numbers against the source (2026-12-06 at the
+   end of the day: OCR 100%, PII 14/14, documents 6/6, saving 14/14, PDFs 6/6, material
+   10/14 and CSV 12/14 — both misses are diagnosed in its README). It still cannot do: no real
+   phone or cellular, a clean render rather than a dim photograph, and TURN/latency. Three traps it cost: the host is **one per browser**
    (close other tabs or it refuses to boot), a **lender only gets work when the host is behind**
    (wait for its `text reader ready` before pages exist), and `ocrEnabled` is **fixed at session
    start** — a session started with reading off queues nothing at all.

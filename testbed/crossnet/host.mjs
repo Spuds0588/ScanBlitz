@@ -4,6 +4,8 @@ import { connectBrowser } from './cdp.mjs';
 
 const PORT = Number(process.argv[2] || 9223);
 const APP = process.argv[3] || 'http://127.0.0.1:8156/host.html';
+const TITLE = process.env.SB_TITLE || 'Cross-network test';
+const FOLDER = process.env.SB_FOLDER || 'sb-archive';
 
 /* Installed synchronously: a lied-about picker here would open Chrome's own folder dialog,
    which nobody can drive. The handle is a real OPFS directory, so it clones into IndexedDB. */
@@ -12,7 +14,7 @@ Object.defineProperty(window, 'showDirectoryPicker', {
   configurable: true, writable: true,
   value: async () => {
     const root = await navigator.storage.getDirectory();
-    return root.getDirectoryHandle('sb-archive', { create: true });
+    return root.getDirectoryHandle('${FOLDER}', { create: true });
   },
 });
 `;
@@ -37,7 +39,7 @@ await new Promise((r) => setTimeout(r, 1500));
 /* A collection title is required, and a rights statement is a choice of buttons. */
 await page.eval(`(() => {
   const t = document.querySelector('#col-title');
-  t.value = 'Cross-network test';
+  t.value = ${JSON.stringify(TITLE)};
   t.dispatchEvent(new Event('input', { bubbles: true }));
   t.dispatchEvent(new Event('change', { bubbles: true }));
   const s = document.querySelector('#col-source');
@@ -63,6 +65,8 @@ const code = await page.waitFor(
     return /^[0-9A-Z]{6}$/.test(t) ? t : ''; })()`, { timeout: 30000 });
 
 const state = await page.eval(`({
+  folder: (window.__SB.archive.dir || {}).name || '',
+  pagesAtStart: window.__SB.archive.pages.length,
   code: document.querySelector('#join-code').textContent.trim(),
   link: document.querySelector('#join-link').textContent.trim(),
   hint: document.querySelector('#start-hint').textContent.trim(),

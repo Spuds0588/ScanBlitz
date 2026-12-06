@@ -1,114 +1,143 @@
-# The second machine — a volunteer on another network
+# The second machine — a volunteer on another network, measured for accuracy
 
-Everything else in `testbed/` runs one browser. Every PeerJS test before 2026-12-06 was two
-tabs on the same laptop, which cannot say whether a party works between two networks — the only
-case a scanning party is ever in. This folder is that second network: a GitHub Codespace, with a
-real Chrome, running the app's own pages against the host on the laptop.
+Every PeerJS test in `testbed/` before 2026-12-06 was two tabs on this laptop, which cannot
+say whether a party works between two networks — the only case a scanning party is ever in.
+This folder is that second network: a GitHub Codespace with a real Chrome, running the app's
+own `scan.html` and `lend.html` while the host runs `host.html` here.
 
-The box is `sb-crossnet-gvpg959j9j7cpgr4` (`gh codespace start -c …` to wake it; it is stopped
-between runs so it does not bill). It is 2 vCPU / 8 GB, Ubuntu 24.04, on Azure, and it reaches the
-signalling server, GitHub Pages and the CDNs — all measured below.
+It was built to check the plumbing (2026-12-06, first round) and then, in the same day, turned
+into an **accuracy lane**: real documents from `testbed/realistic.json` are replayed through
+the real phone page, cross the network, are saved by the real host page, read by the host's
+reader and by a lending volunteer on the second machine, and every stage is compared with the
+ground truth — OCR text, the metadata the app extracts, the saved files, the end documents
+(CSV, JSONL, PDFs, viewer) and the round trip back.
 
-## What it measured (2026-12-06)
+The box is `sb-crossnet-gvpg959j9j7cpgr4` (`provision.sh` rebuilds Chrome without root). It
+is 2 vCPU / 8 GB, Ubuntu 24.04, Azure, and it is stopped between runs so it does not bill.
 
-The host was the real `host.html` on this laptop, one session started through its own buttons,
-folder shimmed onto OPFS by the harness (Chrome's own folder dialog cannot be driven). The phone
-and the lender were the real `scan.html` and `lend.html` on the second machine's own clone, at
-390×844, driven over CDP.
+## Run it
 
-| What | Result |
+```bash
+bash testbed/crossnet/accuracy.sh                 # one command: builds the clip, starts the
+                                                  # box, runs the phone lane, scores, prints
+SB_KEEP=1 bash testbed/crossnet/accuracy.sh       # leave the box running while iterating
+```
+
+The command:
+
+1. starts the Codespace through the API (`gh api -X POST /user/codespaces/<name>/start`; this
+   `gh` has no `codespace start`), polling until it is `Available`;
+2. builds the clip with `build-y4m.py` from `testbed/realistic.json` — a Y4M at the app's own
+   page size (1800×2400, the app's stored JPEG q0.86), one frame per page, 3 s apart, with a
+   4 s dark lead-in; landscape pages are letterboxed, which is what a phone held upright sees;
+3. uploads it by ssh stdin (`gh codespace cp` mangles the destination);
+4. starts the real `host.html` here in a throwaway profile with a `no-store` server, sets the
+   collection up through its own form, and puts the folder on OPFS with a shim (Chrome's folder
+   dialog cannot be driven);
+5. starts Chrome on the second machine with `--use-file-for-fake-video-capture=<clip>`, opens a
+   lender first (waited for `text reader ready`), then the phone page;
+6. `accuracy-phone.mjs` clicks **New document** when the source document changes, captures on
+   the **first new frame** the camera shows after that (a page turn), and records what the host
+   acked;
+7. `accuracy-host.mjs` waits for every page to be read, exports PDFs / CSV / JSONL through the
+   host's own dialog, reads the folder back, and prints the per-document and overall table;
+8. stops the box (unless `SB_KEEP`), kills its own Chromes by pid file, and deletes `/tmp/sb-*`.
+
+## Ground truth
+
+`testbed/realistic.json`: 14 pages in six documents, each page an exact 1800×2400 / 2400×1500
+sheet carrying the text a Harbour Point volunteer would photograph.
+
+| # | page | document | material | PII | what it is |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `real-titleplate-a` | `real-titleplate` | text | — | 1890s pamphlet title page |
+| 2 | `real-titleplate-b` | `real-titleplate` | text | — | the same title page, second copy |
+| 3 | `real-plate-1a` | `real-plate` | **graphic** | — | halftone plate, *The harbor at Rockport* |
+| 4 | `real-plate-1b` | `real-plate` | **graphic** | — | the same plate, second copy |
+| 5 | `real-plate-2a` | `real-plate` | **graphic** | — | halftone plate, *The schooner Ann and Elizabeth* |
+| 6 | `real-plate-2b` | `real-plate` | **graphic** | — | the same plate, second copy |
+| 7 | `real-index-card-a` | `real-index-card` | text | — | index card, handwritten |
+| 8 | `real-index-card-b` | `real-index-card` | text | — | the same card, second copy |
+| 9 | `real-record-card-a` | `real-record-card` | text | — | accession record card |
+| 10 | `real-record-card-b` | `real-record-card` | text | — | the same card, second copy |
+| 11 | `real-intake-form-a` | `real-intake-form` | text | ssn, dob, acct, confidential | membership form with private text |
+| 12 | `real-intake-form-b` | `real-intake-form` | text | ssn, dob, acct, confidential | the same form, second copy |
+| 13 | `real-annotated-a` | `real-annotated` | text | — | annotated photograph mount |
+| 14 | `real-annotated-b` | `real-annotated` | text | — | the same mount, second copy |
+
+Each document is one source document a volunteer would scan as one session, so `New document`
+is the real product flow — and it is what the doc grouping, the folder names, the PDFs and the
+CSV are checked against.
+
+## What it measured (2026-12-06, last run of the day)
+
+Two identical runs (the numbers below reproduced exactly):
+
+| Stage | Result |
 | --- | --- |
-| Phone → host, signalling | `peer open` → `channel to host open` in **1.20 s** |
-| ICE | `checking` → `connected` in **48 ms**, candidates `host`, `srflx`, no candidate errors |
-| Phone welcomed | `You are Volunteer-02. The host is ready.` |
-| A page across networks | captured **22,638 bytes**, acked **1.17 s** after capture (`savedAt` − `capturedAt`) |
-| What landed on the laptop | `images/Doc-0002/p0001_71aaaedcde9c.jpg`, `archive.jsonl` line, `viewer.html`, `persons.json`, `archive-data.js` |
-| The same frame twice | `host already had that page … repeats 71aaaedcde9c` — the SHA-256 match works across networks |
-| Lending | lender from the other network connected, downloaded the reader from the CDN, **read 4 pages in 2.87 s** (0.72 s a page) |
-| The lender's text on the host | `ocrStatus: done`, `ocrConf` 40 and 62, host log `ocr job dispatched 985cd1f41d94-859a62c9 -> Volunteer-01` |
-| Console errors, host and phone | none |
+| Pages captured → acknowledged → in `archive.pages` | **14 / 14 / 14** |
+| OCR characters / bag-of-words F1 | **100.00% / 100.00%** |
+| OCR round trip (record text vs source text) | **100.00%** |
+| Metadata: material | **10/14 (71.4%)** — the four plate pages |
+| Metadata: PII | **14/14** |
+| Metadata: document grouping (partition, names ignored) | **6/6** |
+| Saving: page on disk with the recorded size | **14/14** |
+| Saving: the phone's frame kept beside a crop (`_orig`) and its SHA-256 | **14/14** |
+| Saving: `archive.jsonl` line for every page | **14/14** |
+| End documents: PDFs | **6 for 6 documents** |
+| End documents: Dublin Core CSV rows | **12 / 14** |
+| End documents: viewer data carries the page and text | **14/14** |
+| OCR confidence | 93–95 |
 
-**The conclusion that matters: STUN-only is enough between these two networks.** No TURN, no
-relay, the privacy invariant of §2.1 held on a real second network, and a page travelled
-laptop ← other-network browser with an ack.
+The pipeline, on this corpus, is at or above 95% at every stage but material (71.4%) and the
+CSV (85.7%) — both diagnosed below, not guessed.
 
-## What it found
+## What the numbers found
 
-- **Mapping ports are not a diagnosis.** Probing STUN from both networks returned a different
-  mapped port per server *and* per repeat against the same server (`stun.l.google.com` gave
-  :59037 then :55107 from the laptop), the signature people read as a symmetric NAT — yet the
-  direct connection still worked. Do not conclude "we need TURN" from a changing mapped port;
-  it is a guess, not a measurement. This pair met anyway.
-- **The host is one per browser.** A second tab logs `second tab refused; this browser is
-  already working` and never boots. Any harness must close other pages first, or it silently
-  tests nothing (this cost one run here).
-- **A lender only gets work if the host is behind.** With host reading on and pages arriving
-  before the lender's reader was ready, the host read everything itself and the lender read 0
-  pages — three runs in a row. What made it dispatch was: start the session, connect the
-  lender, **wait for its `text reader ready`**, and only then send pages. That ordering is the
-  case a lend exists for.
-- **`ocrEnabled` is fixed at session start.** A session started with reading off marks every
-  page `ocrStatus: 'off'`; those pages never enter a queue at all, so a lender has nothing to
-  read and no screen says why. Ticking the box before `Start session` is the only way to change
-  it, and resuming a collection brings the old value back.
-- **`unhandled message pong`** is logged at debug for every heartbeat from every link — one per
-  station every 5 s, forever. Noise in the debug drawer, and it hides the lines that matter.
-- **The fake camera cannot judge accuracy.** Its frames are a moving, textureless pattern
-  (ink 0.99, colour 0.99, edges 0.003), so `refineMaterial` calls them `blank` — correctly by
-  its own rule ("nothing sharp and nothing read"). The plumbing is real; the OCR numbers from
-  this box are junk (`J -\n. po`, confidence 35–62) and no threshold may be tuned on them.
+**1. A halftone plate is filed as a typed page (material 10/14).** The four `real-plate`
+pages are photographs of the plate, which the source labels `graphic`; the app files all four
+`text`. The measured features say why: the plate pages sit inside the typed-page distribution —
+ink 0.067–0.085 against 0.072–0.115, edges 0.085–0.093 against 0.084–0.107, mid-tone share
+0.004–0.007 against 0.006–0.027 (recorded as `photoShare` this round, deliberately *not* used
+by the verdict yet). A 19th-century halftone print is high-contrast dots that look like type
+edges at 128 px; no pixel statistic the classifier has separates them. **Next fix: measure the
+halftone screen itself (dot periodicity at full resolution) and record it for a run before the
+rule changes.** A caption-text heuristic (`PLATE 1`, "From a photograph in the society's
+collection") would pass this corpus and is exactly the kind of overfit that fails the next one.
 
-## How to run it again
+**2. `buildDublinCoreCsv` drops two real pages (CSV 12/14).** The CSV skips pages with a
+`repeatOf` flag; the second copy of each two-page document reads the same text as the first,
+so the text-based re-shot detection marks it a repeat and the catalogue loses a page. **Next
+fix: require image similarity (the per-page perceptual hash the host already needs for re-shots)
+in addition to similar text, and check the flag on the JSONL before changing the CSV.**
 
-On the second machine, once per box:
+**3. The lane's own traps, paid for (all fixed in the harness):**
 
-```bash
-bash testbed/crossnet/provision.sh      # Chrome for Testing + its libraries, no root
-git clone https://github.com/Spuds0588/ScanBlitz.git ~/sb
-```
+- The host is **one per browser**: a second tab makes it refuse to boot. Each run uses a fresh
+  throwaway profile.
+- The phone's **start button is only enabled after the host has welcomed it**; a click before
+  that does nothing and the camera never opens — an entire run was lost to it.
+- **Capture on the frame, not on the clock**: a clock-driven capture grabbed the previous
+  frame twice and the host correctly kept it aside as an exact duplicate, so four pages never
+  landed. The lane now captures on the first new frame after a page turn.
+- **A page is identified by its own id, not by position**: the host mints its page ids and its
+  documents, and its `seq` restarts with every document, so a position matches nothing across
+  machines. The k-th page captured is compared with the k-th page archived; the document
+  grouping is compared as a partition, not as names.
+- **A lender only gets work when the host's reader is behind**: it is opened first and waited
+  for (`text reader ready`) before pages exist, or the host reads everything itself and the
+  lend link is never exercised.
+- Chrome's **fake video file has to be the real page size** (1800×2400), or downscaling hides
+  OCR defects behind the app's own JPEG re-encode.
+- The earlier "blank" pages were a **textureless test pattern**, not a document; the camera now
+  replays real pages from `testbed/realistic.json`, which is what makes the OCR numbers mean
+  anything.
 
-On the laptop, each run:
+## What it cannot do
 
-```bash
-python3 testbed/crossnet/nostore.py "$PWD" 8156 &
-google-chrome --user-data-dir=/tmp/sb-chrome --remote-debugging-port=9224 \
-  --no-first-run --use-fake-device-for-media-stream --use-fake-ui-for-media-stream \
-  --autoplay-policy=no-user-gesture-required about:blank &
-cd testbed/crossnet && node --experimental-websocket host.mjs 9224 http://127.0.0.1:8156/host.html
-```
-
-On the second machine, each run (after `gh codespace ssh -c sb-crossnet-gvpg959j9j7cpgr4`):
-
-```bash
-cd ~/sb && python3 /tmp/nostore.py "$PWD" 8158 &
-LD_LIBRARY_PATH=$HOME/tools/libs/root/usr/lib/x86_64-linux-gnu:$HOME/tools/libs/root/lib/x86_64-linux-gnu \
-  ~/tools/chrome-linux64/chrome --headless=new --user-data-dir=/tmp/sb-cp \
-  --remote-debugging-port=9222 --disable-dev-shm-usage --no-first-run \
-  --use-fake-device-for-media-stream --use-fake-ui-for-media-stream \
-  --autoplay-policy=no-user-gesture-required about:blank &
-```
-
-Then copy `phone.mjs` / `lendtest.mjs` over and run them against the code `host.mjs` printed:
-
-```bash
-node phone.mjs <CODE> connect      # connection + ICE, prints one JSON line
-node phone.mjs <CODE> capture      # a page, and the host's ack
-SCAN_MS=120000 node lendtest.mjs <CODE> http://localhost:8158   # a lender reading pages
-```
-
-`cdp.mjs` is a dependency-free CDP client (Node 20 needs `--experimental-websocket`; Node 22+
-does not). `host.mjs` drives the host's own buttons and prints the join code; `hoststate.mjs` in
-the same folder reads the host's pages, folder and `archive.jsonl` back out; `workers.mjs` and
-`pages.mjs` read the host's station pool and reading state. `nostore.py` is the no-store server
-the app needs (§8).
-
-## What it cannot tell you
-
-- **Not a phone.** It is a desktop Chrome with a fake camera. Real iOS Safari, a real Android
-  Chrome, a real camera and its autofocus are still untested — the one item in `TODO.md` that has
-  never been checked.
-- **Not cellular.** This pair is a home network and a cloud VM. A phone on cellular sits behind
-  CGNAT, which this box does not prove anything about.
-- **Not accuracy.** The fake camera has no text. To measure OCR across networks, the fake
-  camera needs a real page: Chrome takes `--use-file-for-fake-video-capture=<file>.y4m`, and one
-  can be built from `testbed/images` — that is the next step, not something this round did.
+No real phone, no cellular, no camera optics: a frame is a clean render, so OCR sees a
+perfect scan. A number above 95% here is the floor of the pipeline's accuracy, not a promise
+about a dim phone photo of a curled page. It also cannot say anything about TURN, latency or
+reconnect behaviour — that was the first round's job, and it stands: STUN-only connected a
+phone on another network in 1.2 s and a page crossed it with an ack, so never add TURN because
+a STUN probe shows a changing mapped port.

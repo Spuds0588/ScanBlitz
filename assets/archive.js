@@ -136,10 +136,19 @@ export async function classifyPage(blob) {
   const sheetArea = (bx1 - bx0 + 1) * (by1 - by0 + 1);
   const inkLevel = paper - 45;
   let sheetInk = 0;
+  /* Pixels between ink and paper: antialiasing and shadows leave a few, a photograph of a
+     scene leaves most of the sheet there. Measured and recorded for now — the verdict does
+     not use it until a bed run shows it separates a faded plate from a typed page. */
+  let midTone = 0;
   for (let y = by0; y <= by1; y++) {
-    for (let x = bx0; x <= bx1; x++) if (lum[y * 128 + x] < inkLevel) sheetInk++;
+    for (let x = bx0; x <= bx1; x++) {
+      const v = lum[y * 128 + x];
+      if (v < inkLevel) sheetInk++;
+      else if (v < paper - 10) midTone++;
+    }
   }
   const sheetInkCoverage = +(sheetInk / sheetArea).toFixed(3);
+  const photoShare = +(midTone / sheetArea).toFixed(3);
 
   /* Sharp edges, not "dark pixels". A shadow across a blank page is dark but smooth; a line
      of type, a drawing and a map are not. Measured at 128 px on the rendered bed: blank sheets
@@ -181,7 +190,7 @@ export async function classifyPage(blob) {
   /* Pixel-only verdict, so a job with OCR switched off still files a map as an image. */
   else if (spread >= 0.8 && rowGap < 0.2) material = 'graphic';
 
-  return { material, inkCoverage, sheetInk: sheetInkCoverage, edges: edgeDensity, colourfulness, spread, rowGap, meanLum };
+  return { material, inkCoverage, sheetInk: sheetInkCoverage, edges: edgeDensity, colourfulness, spread, rowGap, meanLum, photoShare };
 }
 
 /**
@@ -999,6 +1008,7 @@ export class Archive {
       captionStatus: 'off',
       captionBy: '',
       inkCoverage: capture.inkCoverage || 0,
+      photoShare: capture.photoShare || 0,
       /* Ink measured inside the sheet, against the paper's own level. */
       sheetInk: capture.sheetInk || 0,
       /* Share of sharp pixel steps: a shadow is smooth, a mark is not. */

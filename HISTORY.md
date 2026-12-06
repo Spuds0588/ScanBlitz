@@ -4,6 +4,33 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-06 (fifty-eighth round) — the second machine, measuring instead of plumbing
+
+The Codespace lane from the fifty-seventh round was a plumbing check: its fake camera was a
+textureless pattern, so the host honestly filed every page `blank` and not one character counted.
+It now replays `testbed/realistic.json` — 14 pages in six documents, at the app's own stored page
+size, so the numbers mean something — and prints per-document and overall accuracy.
+
+**Measured twice, identically:** 14/14 pages captured, acked and archived; **OCR 100.00%
+characters, 100.00% bag F1, 100.00% round trip**; PII 14/14; document grouping 6/6 (partition,
+which is what a host-minted id can honestly be compared by); saving 14/14 with the phone's frame
+kept beside the crop and its SHA-256; six PDFs for six documents; viewer data 14/14. Below 95%:
+**material 10/14** and **CSV 12/14**, both diagnosed to a concrete stage below.
+
+`assets/archive.js` gained one measurement, `photoShare` (the share of the sheet between ink and
+paper), **recorded only**: it does not decide anything, which is why the run reproduced the same
+numbers while measuring it. It shows the four plate pages sit inside the typed-page range
+(0.004–0.007 against 0.006–0.027), so it is *not* the fix for material — the next fix needs the
+halftone dot screen at full resolution.
+
+What cost the round, and what the harness now does instead: the phone's Start button is dead until
+the host welcomes it; a clock-driven capture grabbed the previous frame twice and the host rightly
+kept it aside as an exact duplicate (four pages never landed) — capture is on the frame now; the
+host mints page ids and documents and its `seq` restarts per document, so pages are matched by
+capture order and documents as a partition. The CSV loss is the app: text-only re-shot detection
+drops the second copy of a two-page document. Details and the ground-truth table are in
+`testbed/crossnet/README.md`.
+
 ## 2026-12-06 (fifty-seventh round) — a volunteer on another network, and the lender it finally fed
 
 The whole test bed runs one browser, and every PeerJS test until today was two tabs on this

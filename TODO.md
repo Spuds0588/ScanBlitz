@@ -465,10 +465,21 @@ changed: nothing it measured is a threshold.
 - [x] STUN-only holds between two real networks — no TURN, no relay (§2.1 measured, not assumed)
 - [x] A lending browser on another network downloads the reader and reads pages for the host
 - [x] The same frame from another network is caught by its SHA-256 (`repeatOf`-style match)
-- [ ] **Make the second machine carry a real page.** Build a Y4M from `testbed/images` and run
-      Chrome with `--use-file-for-fake-video-capture`: until then this box measures the plumbing
-      and not one character of OCR. The fake camera is a textureless pattern (`edges` 0.003), so
-      `refineMaterial` honestly calls it `blank` — do not read that as a classifier defect.
+- [x] **The second machine carries real pages.** `build-y4m.py` replays `testbed/realistic.json`
+      at 1800×2400 (the app's stored page size), captures on the frame rather than on a clock, and
+      `accuracy.sh` prints per-document and overall numbers: 2026-12-06, 14/14 pages, OCR 100%
+      characters and bag F1, PII 14/14, documents 6/6, saving 14/14 with the frame and its SHA,
+      PDFs 6/6, viewer data 14/14. Reproduced identically twice.
+- [ ] **Material: a halftone plate is filed as a typed page (10/14).** The four plate pages are
+      `graphic` in the source and `text` in the archive; their measured ink, edges and mid-tone
+      share all sit inside the typed-page range (README has the numbers). Next: measure the
+      halftone screen's dot periodicity at full resolution, record it for a run, and only then
+      change `classifyPage`/`refineMaterial`. A caption-text heuristic would pass this corpus
+      and is exactly the overfit to avoid.
+- [ ] **`buildDublinCoreCsv` drops two real pages (12/14).** The text-only re-shot detection
+      flags the second copy of each two-page document a repeat and the CSV skips it. Next:
+      require image similarity (a perceptual hash) beside similar text, and check the JSONL
+      `repeatOf` flag before touching the filter.
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its
