@@ -224,6 +224,7 @@ async function runJob(meta, buffer) {
       pageId: meta.pageId,
       text: res.text,
       confidence: res.confidence,
+      blurPx: res.blurPx,
       lines: res.lines,
     });
     log.ok('job done', res.text.length, 'chars in', ms, 'ms');

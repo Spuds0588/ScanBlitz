@@ -1224,6 +1224,7 @@ function handleData(conn, data) {
         text: String(data.text || ''),
         confidence: Number(data.confidence) || 0,
         lines: Array.isArray(data.lines) ? data.lines : [],
+        blurPx: data.blurPx === undefined ? null : Number(data.blurPx),
       });
       break;
     }
