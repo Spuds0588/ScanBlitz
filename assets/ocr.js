@@ -912,6 +912,12 @@ const CONFUSABLE = new Set([
   'eo', 'oe', 'mn', 'nm', 'il', 'li', 'l1', '1l', 'i1', '1i', '0o', 'o0',
   '5s', 's5', '8b', 'b8', '6g', 'g6', '2z', 'z2', '08', '80', 'qo', 'oq', 'q0', '0q',
   'un', 'nu', 'ri', 'ir', 'ss', 'su', 'us', 'cl', 'lc',
+  /* The round letters at small type are one family (`a`/`o`/`e`/`c`), the ascenders
+     another (`b`/`h`/`k`/`d`/`l`), the descenders a third (`g`/`q`/`y`/`p`). Measured on
+     the desk bed: `boxes` read `hoxes`, `good` read `goad`. */
+  'ao', 'oa', 'ae', 'ea', 'oc', 'co', 'ac', 'ca', 'ce', 'ec',
+  'bh', 'hb', 'bk', 'kb', 'bd', 'db', 'hk', 'kh', 'hd', 'dh', 'kd', 'dk',
+  'gq', 'qg', 'gy', 'yg', 'gp', 'pg', 'qy', 'yq', 'yp', 'py', 'qp', 'pq',
 ]);
 function sameLetter(a, b) {
   if (a === b) return true;
@@ -963,13 +969,21 @@ export function correctByLexicon(text, lexicon) {
          right (measured: `RECORD` corrected to a collection source's `SECOND`, `CARD` to
          `LANE`) is worth more than a guess. Six letters and up is where a blurred word
          is still one word. */
-      if (core.length < 5) return tok;
+      if (core.length < 3) return tok;
       const lower = core.toLowerCase();
       if (lexicon.words.has(lower)) return tok;
+      /* A four-letter word is one confusable letter from its right form (`boxes`/`hoxes`);
+         a longer one may be two. Three letters only when the match is unique and exact
+         apart from the one letter. */
+      /* Three letters only for a capitalised token: `Anm` is a name the session prints as
+         `Ann`, while `and` is a word and is one letter from it (measured: a 3-letter rule
+         without this turned `Ann and Elizabeth` into `Ann ann Elizabeth`). */
+      if (lower.length === 3 && !/^[A-Z]/.test(core)) return tok;
+      const maxDist = lower.length >= 6 ? 2 : 1;
       let found = null, many = false;
       for (const w of words) {
         if (w.length !== lower.length) continue;
-        if (confusableDistance(lower, w) <= 2) { if (found) { many = true; break; } found = w; }
+        if (confusableDistance(lower, w) <= maxDist) { if (found) { many = true; break; } found = w; }
       }
       if (!found || many) return tok;
       const shaped = /^[A-Z]+$/.test(core) ? found.toUpperCase()
@@ -986,43 +1000,85 @@ export function correctByLexicon(text, lexicon) {
    `TELEPHONE` stayed `TELEPHONE` — and only when the value is mostly digits already, so
    a name beside a label is never rewritten. An identifier line's label is anchored too:
    `Neo.` is `No.` with one letter too many, and the value's shape says which it is. */
-const DIGIT_OF = { O: '0', o: '0', Q: '0', D: '0', I: '1', l: '1', Z: '2', z: '2', S: '5', s: '5', G: '6', T: '7', B: '8', g: '9', q: '9' };
+const DIGIT_OF = { O: '0', o: '0', Q: '0', D: '0', I: '1', l: '1', Z: '2', z: '2', A: '4', a: '4', S: '5', s: '5', G: '6', T: '7', B: '8', g: '9', q: '9' };
+/* The labels a catalogue's numeric fields carry, as prefixes of a line: the reader may
+   damage a label as well as its value (`Date of birt`), so each is a pattern, and the
+   field's own value shape is the second check. */
 const LABELS = [
-  ['No', /^(No\.?|Number|Acc\.?)$/i],
-  ['Telephone', /^(Telephone|Phone|Tel\.?)$/i],
-  ['Date of birth', /^(Date of birth|Born|DOB)$/i],
-  ['Social Security No.', /^(Social Security|SSN)$/i],
-  ['Account No.', /^(Account No\.?|Account)$/i],
-  ['Date range', /^(Date range|Received|Date)$/i],
+  ['No', /^(No\.?|Number|Acc\.?)/i],
+  ['Telephone', /^(Telephone|Phone|Tel\.?)/i],
+  ['Date of birth', /^(Date of b\w+|Born|DOB)/i],
+  ['Social Security No.', /^(Social Security(?: No\.?)?|SSN)/i],
+  ['Account No.', /^(Account(?: No\.?)?)/i],
+  ['Date range', /^(Date range|Received|Date)/i],
+];
+/* The words a label is made of: a value that begins with one has taken part of its own
+   label (`Date of birt Qa 2/1931`), and the two are put back together. */
+const LABEL_WORDS = new Set(['no', 'number', 'date', 'of', 'birth', 'born', 'social', 'security', 'account', 'telephone', 'phone', 'range', 'received']);
+
+/* The numeric shapes a value can have whatever its label: an accession number, a dialling
+   pattern, a date. */
+const VALUE_SHAPES = [
+  /^\d{3,4}\.\d{1,3}\b/,                    // No. 2026.14
+  /^\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4}\b/,  // (978) 555-0188
+  /^\d{2}[\s/\-.]\d{2}[\s/\-.]\d{2,4}\b/,        // 04/12/1931
+  /^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}\b/,           // 219-09-4521
 ];
 function digitiseValue(value) {
   const solid = value.replace(/[^A-Za-z0-9]/g, '');
   if (solid.length < 3) return null;
   const digits = (value.match(/\d/g) || []).length;
   const letters = (value.match(/[A-Za-z]/g) || []).length;
-  if (digits < 3 || digits / Math.max(1, solid.length) < 0.55) return null;
-  if (!letters) return null;
+  if (digits < 3 || digits / Math.max(1, solid.length) < 0.55 || !letters) return null;
   return value.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
 }
 export function fixFieldDigits(text) {
   return String(text || '').split('\n').map((line) => {
-    const m = /^(\s*)(\S[^\d]{0,20}?)(\s{2,}|\s*:\s*)(\S.*)$/.exec(line);
-    if (!m) return line;
-    const [, lead, rawLabel, gap, rawValue] = m;
-    const label = rawLabel.trim().replace(/[.,:]$/, '');
-    const known = LABELS.find(([, re]) => re.test(label));
-    /* The label is corrected only when the value's own shape says it is an identifier. */
-    const idShape = /^\d{3,4}\.\d{1,3}\b/.test(rawValue.trim());
-    let outLabel = rawLabel;
-    if (known && idShape && !/^(No|Number)$/i.test(label)) {
-      const dist = Math.abs(label.length - known[0].length);
-      const same = label.toLowerCase().split('').filter((c, i) => c === known[0].toLowerCase()[i]).length;
-      if (dist <= 1 && same >= Math.min(label.length, known[0].length) - 1) outLabel = known[0] + '.';
+    const t = line.trim();
+    const lead = line.slice(0, line.length - line.trimStart().length);
+    if (!t || t.length < 4) return line;
+    /* A known label at the start of the line, then its value. */
+    for (const [name, re] of LABELS) {
+      const m = new RegExp(re.source + '\\s*:?\\s+(\\S.*)$', 'i').exec(t);
+      if (!m) continue;
+      /* The label is what the pattern matched and the value is the rest: `Date of birt
+         Qa 2/1931` has taken its value's first character into the label run. */
+      const labelRun = t.slice(0, m[0].length - m[1].length);
+      const value = t.slice(labelRun.length).trim();
+      /* A value that begins with another of the page's own label words is a label the
+         reader split off (`Account No. 44-2189-77`): that word is not a number. */
+      const leadWord = /^([A-Za-z]{2,10})\b/.exec(value);
+      /* `Date of birth`'s own label is the words `Date` and `of`: a value that starts with
+         them has taken part of the label, and the label's pattern would accept it. */
+      if (leadWord && (LABEL_WORDS.has(leadWord[1].toLowerCase()) || LABELS.some(([, r]) => r.test(leadWord[1])))) {
+        const rest = value.slice(leadWord[0].length).trim();
+        const label2 = (t.slice(0, t.length - value.length).trim() + ' ' + leadWord[0]).replace(/\s+/g, ' ');
+        const fixed2 = digitiseValue(rest);
+        return fixed2 ? lead + label2 + ' ' + fixed2 : line;
+      }
+      /* A value the reader already read as digits is left exactly as it is: only a letter
+         standing in it is put back, never the label's own `No.` (`Social Security No.`
+         became `Social Security N0.` when a value of digits was passed through). */
+      const hasLetter = /[A-Za-z]/.test(value);
+      if (!hasLetter) return line;
+      const fixed = digitiseValue(value);
+      if (!fixed) return line;
+      return lead + labelRun + fixed;
     }
-    if (!known && !idShape) return line;
-    const fixed = digitiseValue(rawValue);
-    if (!fixed) return line;
-    return lead + outLabel + gap + fixed;
+    /* No label the page's field list knows: the value's own shape decides, and an
+       identifier's label is put back (`Neo. 2826.14` is `No.` with one letter too many). */
+    const m2 = /^([A-Za-z][A-Za-z. ]{0,24}?)\s*:?\s+(\S.*)$/.exec(t);
+    if (!m2) return line;
+    const value = m2[2].trim();
+    if (!VALUE_SHAPES.some((re) => re.test(value))) return line;
+    let label = m2[1].trim().replace(/[.,:]$/, '');
+    if (/^\d{3,4}\.\d{1,3}\b/.test(value) && !/^(No|Number)$/i.test(label)) {
+      const same = label.toLowerCase().split('').filter((c, i) => c === 'no'[i]).length;
+      if (label.length <= 4 && same >= Math.min(label.length, 2) - 1) label = 'No.';
+    }
+    const fixed = digitiseValue(value);
+    if (!fixed) return label === m2[1].trim() ? line : lead + label + ' ' + value;
+    return lead + label + ' ' + fixed;
   }).join('\n');
 }
 
