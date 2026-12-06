@@ -580,10 +580,17 @@ export async function recognize(image, log = null, opts = {}) {
             src, 0, src.height - strip.height, src.width, strip.height,
             0, 0, strip.width, strip.height,
           );
-          /* At the strip's own size, not twice it: the page is already prepared, its
-             caption is ~100 px, and Tesseract is surer at that size than at 190
-             (measured: 98.2% characters at 1.6x and 96.7% at 2.2x on the same page). */
-          const alt = await Promise.race([w.recognize(strip), stopped]);
+          const big = document.createElement('canvas');
+          const f = 2;
+          big.width = strip.width * f;
+          big.height = strip.height * f;
+          const bg = big.getContext('2d', { willReadFrequently: true });
+          bg.imageSmoothingQuality = 'high';
+          bg.drawImage(strip, 0, 0, big.width, big.height);
+          const bimg = bg.getImageData(0, 0, big.width, big.height);
+          sharpenInPlace(bimg);
+          bg.putImageData(bimg, 0, 0);
+          const alt = await Promise.race([w.recognize(big), stopped]);
           const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
           const fresh = captionText(cleanText(alt.data.text || ''))
             .split('\n').map((t) => t.trim()).filter(Boolean);
