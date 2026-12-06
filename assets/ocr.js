@@ -674,7 +674,9 @@ export async function recognize(image, log = null) {
          at it. Kept per line, only when the second read is surer of that line and has words
          in it — the plates' captions and a record card's fields are the lines under 80, and
          the page's confident lines are left exactly as they were. */
-      if (boxes.length && !split) {
+      /* Only a page that measured soft: the clean bed's edges rise in 1.4-1.8 px and the
+         desk bed's in 5.2-5.7, and on the clean bed the second look cost 0.3 points. */
+      if (boxes.length && !split && lastBlurPx >= 2.5) {
         try {
           const lines = text.split('\n');
           const tall = Math.max(12, boxes[0].y1 - boxes[0].y0);
@@ -977,33 +979,50 @@ export function correctByLexicon(text, lexicon) {
   }).join('\n');
 }
 
-/* The numeric shapes a catalogue's own labels imply: a letter standing where the field's
-   pattern can only hold a digit is put back to that digit. Measured on the desk bed:
-   `No. 2026.14` read `Neo. 2826.14`, `04/12/1931` read `Q4/12/1931`. Only the label's own
-   field is touched, only when it is mostly digits already, so a name beside a label is
-   never rewritten. */
+/* A catalogue field's value has a shape its label promises, and a letter standing where
+   that shape can only hold a digit is put back. Measured on the desk bed: `No. 2026.14`
+   read `Neo. 2826.14`, `04/12/1931` read `Q4/12/1931`, `219-09-4521` read `21909-4521`.
+   Only the value after the label is touched — never the label itself, which is why
+   `TELEPHONE` stayed `TELEPHONE` — and only when the value is mostly digits already, so
+   a name beside a label is never rewritten. An identifier line's label is anchored too:
+   `Neo.` is `No.` with one letter too many, and the value's shape says which it is. */
 const DIGIT_OF = { O: '0', o: '0', Q: '0', D: '0', I: '1', l: '1', Z: '2', z: '2', S: '5', s: '5', G: '6', T: '7', B: '8', g: '9', q: '9' };
-const FIELD_SHAPES = [
-  [/\b(No\.?|Number)\s+[\w.\- ]+/, /\d{4}\.\d{1,3}/],
-  [/\b(Telephone|Phone)\s+[\d\s()\-]+/, /\d{3}/],
-  [/\b(Date of birth|Born)\s+[\w/\- .]+/, /\d{2}\s*[/\-]\s*\d{2}/],
-  [/\b(Social Security|SSN|Account No\.?|Account)\s+[\w\- ]+/, /\d{2,}/],
-  [/\b(Date range|Received)\s+[\w\- .]+/, /\d/],
+const LABELS = [
+  ['No', /^(No\.?|Number|Acc\.?)$/i],
+  ['Telephone', /^(Telephone|Phone|Tel\.?)$/i],
+  ['Date of birth', /^(Date of birth|Born|DOB)$/i],
+  ['Social Security No.', /^(Social Security|SSN)$/i],
+  ['Account No.', /^(Account No\.?|Account)$/i],
+  ['Date range', /^(Date range|Received|Date)$/i],
 ];
+function digitiseValue(value) {
+  const solid = value.replace(/[^A-Za-z0-9]/g, '');
+  if (solid.length < 3) return null;
+  const digits = (value.match(/\d/g) || []).length;
+  const letters = (value.match(/[A-Za-z]/g) || []).length;
+  if (digits < 3 || digits / Math.max(1, solid.length) < 0.55) return null;
+  if (!letters) return null;
+  return value.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
+}
 export function fixFieldDigits(text) {
   return String(text || '').split('\n').map((line) => {
-    for (const [label, shape] of FIELD_SHAPES) {
-      const m = label.exec(line);
-      if (!m) continue;
-      const field = m[0];
-      const fixed = field.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
-      const digits = (field.match(/\d/g) || []).length;
-      const solid = field.replace(/[^A-Za-z0-9]/g, '').length;
-      if (digits < 2 || digits / Math.max(1, solid) < 0.5) continue;
-      if (!shape.test(fixed)) continue;
-      return line.replace(field, fixed);
+    const m = /^(\s*)(\S[^\d]{0,20}?)(\s{2,}|\s*:\s*)(\S.*)$/.exec(line);
+    if (!m) return line;
+    const [, lead, rawLabel, gap, rawValue] = m;
+    const label = rawLabel.trim().replace(/[.,:]$/, '');
+    const known = LABELS.find(([, re]) => re.test(label));
+    /* The label is corrected only when the value's own shape says it is an identifier. */
+    const idShape = /^\d{3,4}\.\d{1,3}\b/.test(rawValue.trim());
+    let outLabel = rawLabel;
+    if (known && idShape && !/^(No|Number)$/i.test(label)) {
+      const dist = Math.abs(label.length - known[0].length);
+      const same = label.toLowerCase().split('').filter((c, i) => c === known[0].toLowerCase()[i]).length;
+      if (dist <= 1 && same >= Math.min(label.length, known[0].length) - 1) outLabel = known[0] + '.';
     }
-    return line;
+    if (!known && !idShape) return line;
+    const fixed = digitiseValue(rawValue);
+    if (!fixed) return line;
+    return lead + outLabel + gap + fixed;
   }).join('\n');
 }
 
