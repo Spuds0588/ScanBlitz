@@ -2059,7 +2059,7 @@ async function pumpOcr() {
       const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
         ocrText: fixed,
-        blurPx: res.blurPx || null,
+        blurPx: res.blurPx === undefined ? null : res.blurPx,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,
