@@ -668,6 +668,52 @@ export async function recognize(image, log = null) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
+      /* A line the reader was not sure of is the line a second look can save, and the look
+         has to change what reaches the reader: the line is cut from the page, enlarged to a
+         comfortable type size, and read on its own, where the page's layout no longer pulls
+         at it. Kept per line, only when the second read is surer of that line and has words
+         in it — the plates' captions and a record card's fields are the lines under 80, and
+         the page's confident lines are left exactly as they were. */
+      if (boxes.length && !split) {
+        try {
+          const lines = text.split('\n');
+          const tall = Math.max(12, boxes[0].y1 - boxes[0].y0);
+          const scale = Math.max(1, Math.min(3, Math.round(240 / tall) / 10 || 1));
+          const weak = [];
+          (data.lines || []).forEach((l, i) => {
+            const conf = typeof l.confidence === 'number' ? l.confidence : 0;
+            if (conf >= 80 || !l.text || !l.bbox) return;
+            weak.push({ i, conf, bbox: l.bbox });
+          });
+          if (weak.length && weak.length <= 40) {
+            let fixedLines = 0;
+            for (const line of weak) {
+              const b = line.bbox;
+              const pad = 4;
+              const cw = Math.max(8, (b.x1 - b.x0) + pad * 2);
+              const ch = Math.max(8, (b.y1 - b.y0) + pad * 2);
+              const c = document.createElement('canvas');
+              c.width = Math.round(cw * scale);
+              c.height = Math.round(ch * scale);
+              const cg = c.getContext('2d', { willReadFrequently: true });
+              cg.imageSmoothingQuality = 'high';
+              cg.drawImage(src, b.x0 - pad, b.y0 - pad, cw, ch, 0, 0, c.width, c.height);
+              const alt = await Promise.race([w.recognize(c), stopped]);
+              const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
+              const altText = String(alt.data.text || '').replace(/\r/g, '').trim().replace(/\s+/g, ' ');
+              if (altConf >= line.conf + 6 && /[A-Za-z0-9]{2,}/.test(altText) && lines[line.i] !== undefined) {
+                lines[line.i] = altText;
+                fixedLines += 1;
+              }
+            }
+            if (fixedLines) {
+              text = lines.join('\n');
+              if (log) log.debug('weak lines re-read', fixedLines, 'of', weak.length);
+            }
+          }
+        } catch { /* a failed second look leaves the page read as it was */ }
+      }
+
       inkStats = await textInk(src, boxes).catch(() => inkStats);
     }
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
@@ -928,6 +974,36 @@ export function correctByLexicon(text, lexicon) {
         : /^[A-Z]/.test(core) ? found[0].toUpperCase() + found.slice(1) : found;
       return tok.replace(core, shaped);
     }).join('');
+  }).join('\n');
+}
+
+/* The numeric shapes a catalogue's own labels imply: a letter standing where the field's
+   pattern can only hold a digit is put back to that digit. Measured on the desk bed:
+   `No. 2026.14` read `Neo. 2826.14`, `04/12/1931` read `Q4/12/1931`. Only the label's own
+   field is touched, only when it is mostly digits already, so a name beside a label is
+   never rewritten. */
+const DIGIT_OF = { O: '0', o: '0', Q: '0', D: '0', I: '1', l: '1', Z: '2', z: '2', S: '5', s: '5', G: '6', T: '7', B: '8', g: '9', q: '9' };
+const FIELD_SHAPES = [
+  [/\b(No\.?|Number)\s+[\w.\- ]+/, /\d{4}\.\d{1,3}/],
+  [/\b(Telephone|Phone)\s+[\d\s()\-]+/, /\d{3}/],
+  [/\b(Date of birth|Born)\s+[\w/\- .]+/, /\d{2}\s*[/\-]\s*\d{2}/],
+  [/\b(Social Security|SSN|Account No\.?|Account)\s+[\w\- ]+/, /\d{2,}/],
+  [/\b(Date range|Received)\s+[\w\- .]+/, /\d/],
+];
+export function fixFieldDigits(text) {
+  return String(text || '').split('\n').map((line) => {
+    for (const [label, shape] of FIELD_SHAPES) {
+      const m = label.exec(line);
+      if (!m) continue;
+      const field = m[0];
+      const fixed = field.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
+      const digits = (field.match(/\d/g) || []).length;
+      const solid = field.replace(/[^A-Za-z0-9]/g, '').length;
+      if (digits < 2 || digits / Math.max(1, solid) < 0.5) continue;
+      if (!shape.test(fixed)) continue;
+      return line.replace(field, fixed);
+    }
+    return line;
   }).join('\n');
 }
 

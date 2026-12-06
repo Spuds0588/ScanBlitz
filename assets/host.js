@@ -2037,7 +2037,7 @@ async function pumpOcr() {
          catalogue entry made of those is not one. The page's own classification decides;
          the refinement below still gets the last word on what the sheet is. */
       const read = rec.material === 'graphic' ? ocr.captionText(res.text) : res.text;
-      const fixed = ocr.correctByLexicon(read, sessionLexicon(rec.pageId));
+      const fixed = ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId));
       const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
       const words = (fixed || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
