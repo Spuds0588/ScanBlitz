@@ -972,18 +972,24 @@ export function correctByLexicon(text, lexicon) {
       if (core.length < 3) return tok;
       const lower = core.toLowerCase();
       if (lexicon.words.has(lower)) return tok;
-      /* A four-letter word is one confusable letter from its right form (`boxes`/`hoxes`);
-         a longer one may be two. Three letters only when the match is unique and exact
-         apart from the one letter. */
-      /* Three letters only for a capitalised token: `Anm` is a name the session prints as
-         `Ann`, while `and` is a word and is one letter from it (measured: a 3-letter rule
-         without this turned `Ann and Elizabeth` into `Ann ann Elizabeth`). */
+      /* How far a word may be from its right form depends on how much of it there is to
+         recognise: a 3-letter capitalised name one confusable letter away (`Anm`/`Ann`),
+         a 4-letter word only when two of its letters already agree (`hoxes`/`boxes`;
+         without that, `Decemb` became `Calendar` and `FOLDER` `HARBOR` on the clean bed),
+         a longer word up to two. */
       if (lower.length === 3 && !/^[A-Z]/.test(core)) return tok;
       const maxDist = lower.length >= 6 ? 2 : 1;
+      const minSame = lower.length >= 6 ? 0 : lower.length === 3 ? 2 : 2;
       let found = null, many = false;
       for (const w of words) {
         if (w.length !== lower.length) continue;
-        if (confusableDistance(lower, w) <= maxDist) { if (found) { many = true; break; } found = w; }
+        const d = confusableDistance(lower, w);
+        if (d > maxDist) continue;
+        let same = 0;
+        for (let i = 0; i < lower.length; i++) if (lower[i] === w[i]) same += 1;
+        if (same < Math.min(minSame, lower.length - d)) continue;
+        if (found) { many = true; break; }
+        found = w;
       }
       if (!found || many) return tok;
       const shaped = /^[A-Z]+$/.test(core) ? found.toUpperCase()
@@ -1037,30 +1043,35 @@ export function fixFieldDigits(text) {
     const t = line.trim();
     const lead = line.slice(0, line.length - line.trimStart().length);
     if (!t || t.length < 4) return line;
-    /* A known label at the start of the line, then its value. */
+    /* A known label at the start of the line, then its value. The pattern is anchored and
+       greedy on the label words, so a label that repeats one of its own words
+       (`Social Security No.`) is matched whole before its value is read. */
     for (const [name, re] of LABELS) {
-      const m = new RegExp(re.source + '\\s*:?\\s+(\\S.*)$', 'i').exec(t);
+      /* The label ends at a word boundary, never inside a word: without the boundary
+         `Date` matched the `Date` of `Date of birth` and took the whole line as its value. */
+      /* A non-capturing wrapper: the label patterns carry their own groups, and a capturing
+         wrapper put the label where the value was read from. */
+      const m = new RegExp('^(?:' + re.source.replace(/^\^/, '') + ')\\b\\s*:?\\s+(\\S.*)$', 'i').exec(t);
       if (!m) continue;
-      /* The label is what the pattern matched and the value is the rest: `Date of birt
-         Qa 2/1931` has taken its value's first character into the label run. */
-      const labelRun = t.slice(0, m[0].length - m[1].length);
-      const value = t.slice(labelRun.length).trim();
-      /* A value that begins with another of the page's own label words is a label the
-         reader split off (`Account No. 44-2189-77`): that word is not a number. */
+      /* The wrapper is non-capturing, so the pattern's own groups come first and the value
+         is the last one — not `m[1]`, which is a group of the label pattern itself. */
+      const value = String(m[m.length - 1]).trim();
+      const labelRun = t.slice(0, t.length - value.length);
+      /* A value that begins with a label word is a label the reader split off
+         (`Date of birt Qa 2/1931`): the two are rejoined and the value's letters put back. */
       const leadWord = /^([A-Za-z]{2,10})\b/.exec(value);
-      /* `Date of birth`'s own label is the words `Date` and `of`: a value that starts with
-         them has taken part of the label, and the label's pattern would accept it. */
-      if (leadWord && (LABEL_WORDS.has(leadWord[1].toLowerCase()) || LABELS.some(([, r]) => r.test(leadWord[1])))) {
+      /* `Qa 2/1931` is not a label word; only a word the page's own labels are made of is. */
+      const isLabelWord = (w) => LABEL_WORDS.has(w.toLowerCase())
+        || LABELS.some(([n]) => n.toLowerCase().split(' ')[0] === w.toLowerCase());
+      if (leadWord && isLabelWord(leadWord[1])) {
         const rest = value.slice(leadWord[0].length).trim();
-        const label2 = (t.slice(0, t.length - value.length).trim() + ' ' + leadWord[0]).replace(/\s+/g, ' ');
+        const label2 = (labelRun + leadWord[0]).replace(/\s+/g, ' ');
         const fixed2 = digitiseValue(rest);
         return fixed2 ? lead + label2 + ' ' + fixed2 : line;
       }
-      /* A value the reader already read as digits is left exactly as it is: only a letter
-         standing in it is put back, never the label's own `No.` (`Social Security No.`
-         became `Social Security N0.` when a value of digits was passed through). */
-      const hasLetter = /[A-Za-z]/.test(value);
-      if (!hasLetter) return line;
+      /* A value the reader already read as digits is left exactly as it is; only a letter
+         standing in it is put back (`21909-4521` is kept, `Qa 2/1931` is fixed). */
+      if (!/[A-Za-z]/.test(value)) return line;
       const fixed = digitiseValue(value);
       if (!fixed) return line;
       return lead + labelRun + fixed;
