@@ -751,6 +751,78 @@ export function captionText(text) {
   return keep.join('\n');
 }
 
+/* The letter pairs a reader mixes at this type size on a blurred capture: a round letter
+   for a round letter (`o`/`e`/`0`/`Q`), a straight stem for a straight stem (`l`/`1`/`i`),
+   and the digit pairs that share a shape (`8`/`B`/`0`, `6`/`G`, `2`/`Z`). Measured on the
+   desk bed: `Rockport` read `Reckpert`, `Ann` read `Anm`, `SOCIETY` read `SQCIETY`,
+   `No. 2026.14` read `Neo. 2826.14`. */
+const CONFUSABLE = new Set([
+  'eo', 'oe', 'mn', 'nm', 'il', 'li', 'l1', '1l', 'i1', '1i', '0o', 'o0', '0e', 'e0',
+  '5s', 's5', '8b', 'b8', '6g', 'g6', '2z', 'z2', '8o', 'o8', '08', '80', 'qo', 'oq',
+  'q0', '0q', 'qg', 'gq', 'cl', 'lc', 'ij', 'ji', 'uv', 'vu', 'rn', 'nr', 'un', 'nu',
+  'ii', 'vv', 'uu', 'nn', 'mm', 'rr', 'ss', 'cc', 'tt', 'ce', 'ec', 'ac', 'ca',
+]);
+function sameLetter(a, b) {
+  if (a === b) return true;
+  return CONFUSABLE.has((a + b).toLowerCase());
+}
+/** How many letters of two same-length words are a confusable substitution (99 if not). */
+function confusableDistance(a, b) {
+  if (a.length !== b.length) return 99;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (!sameLetter(a[i], b[i])) { d += 1; if (d > 2) return d; }
+  }
+  return d;
+}
+
+/**
+ * Correct what the reader guessed at, from what the session has already read.
+ *
+ * A volunteer's pages are one collection, and the same words recur across them: a name
+ * printed clearly on the title plate is the name in the plate's blurred caption. A token
+ * the reader was not sure of is replaced only when exactly one word the session has read
+ * confidently (85+) is within two confusable letters of it at the same length, so a guess
+ * with two possible answers is left alone. An identifier line (`No. 2026.14`) is anchored
+ * to the session's own field label and value, because an accession number is a field, not
+ * a word: `Neo. 2826.14` is the same field with the label's `e` and the year's `8` mixed
+ * up, and the other copy of the card prints it plainly. Measured on the desk bed:
+ * `Rockport` read `Reckpert`, `Ann` `Anm`, `SOCIETY` `SQCIETY`, `No.` `Neo.`.
+ */
+export function correctByLexicon(text, lexicon) {
+  if (!text || !lexicon) return text;
+  const words = lexicon.words ? Array.from(lexicon.words.keys()) : [];
+  const ids = lexicon.ids || [];
+  const label = lexicon.label || null;
+  if (!words.length && !ids.length) return text;
+  return String(text).split('\n').map((line) => {
+    const field = line.trim().match(/^([A-Za-z]{2,4})\.?\s+(\d{4}\.\d{1,3})$/);
+    if (field && ids.length) {
+      for (const id of ids) {
+        if (confusableDistance(field[2], id) <= 1) {
+          const lead = line.slice(0, line.indexOf(line.trim()));
+          return lead + (label || field[1]) + '. ' + id;
+        }
+      }
+    }
+    return line.split(/(\s+)/).map((tok) => {
+      const core = tok.replace(/[^A-Za-z]/g, '');
+      if (core.length < 4) return tok;
+      const lower = core.toLowerCase();
+      if (lexicon.words.has(lower)) return tok;
+      let found = null, many = false;
+      for (const w of words) {
+        if (w.length !== lower.length) continue;
+        if (confusableDistance(lower, w) <= 2) { if (found) { many = true; break; } found = w; }
+      }
+      if (!found || many) return tok;
+      const shaped = /^[A-Z]+$/.test(core) ? found.toUpperCase()
+        : /^[A-Z]/.test(core) ? found[0].toUpperCase() + found.slice(1) : found;
+      return tok.replace(core, shaped);
+    }).join('');
+  }).join('\n');
+}
+
 /**
  * The words of a page, without the crop's own edge.
  *

@@ -2036,8 +2036,9 @@ async function pumpOcr() {
          catalogue entry made of those is not one. The page's own classification decides;
          the refinement below still gets the last word on what the sheet is. */
       const read = rec.material === 'graphic' ? ocr.captionText(res.text) : res.text;
-      const flags = archive.collection.piiEnabled ? ocr.findPII(read) : [];
-      const words = (read || '').split(/\s+/).filter(Boolean).length;
+      const fixed = ocr.correctByLexicon(read, sessionLexicon(rec.pageId));
+      const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
+      const words = (fixed || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
          document, and a line drawing with no words is not a typed page. */
       const refined = refineMaterial(rec.material, {
@@ -2057,7 +2058,7 @@ async function pumpOcr() {
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
       const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
-        ocrText: read,
+        ocrText: fixed,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,
@@ -2121,6 +2122,29 @@ async function pumpOcr() {
     paintOcrLine();
     scheduleOcrWatchdog();
   }
+}
+
+/* What the session has already read with confidence: the words a blurred page's reader
+   guessed at are checked against them, because one volunteer's pages are one collection and
+   the same name, society and accession number recur across it. The page's own text and the
+   collection's own words are left out of its check (it must not confirm itself). */
+function sessionLexicon(exceptId) {
+  const words = new Map();
+  const ids = new Set();
+  let label = null;
+  const add = (text) => {
+    for (const w of String(text || '').match(/[A-Za-z]{4,}/g) || []) words.set(w.toLowerCase(), true);
+    for (const id of String(text || '').match(/\b\d{4}\.\d{1,3}\b/g) || []) ids.add(id);
+    const field = String(text || '').match(/\b([A-Za-z]{2,4})\.\s+\d{4}\.\d{1,3}\b/);
+    if (field) label = field[1];
+  };
+  for (const p of archive.pages) {
+    if (p.pageId === exceptId) continue;
+    if ((p.ocrConf || 0) < 85) continue;
+    add(p.ocrText);
+  }
+  for (const key of ['title', 'source']) add(archive.collection ? archive.collection[key] : '');
+  return { words, ids: Array.from(ids), label };
 }
 
 async function runLocally(rec) {
