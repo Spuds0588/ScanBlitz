@@ -14,8 +14,9 @@ Every case carries machine-readable truth: the exact typed text, the expected
 material and privacy flags, and — through `docId` and `seq` — the folder and file
 name the app must write for it. No case is judged by eye.
 
-Usage:  python3 testbed/realistic.py           # render what is missing
-        python3 testbed/realistic.py --force   # re-render everything
+Usage:  python3 testbed/realistic.py                       # the mild bed, what is missing
+        python3 testbed/realistic.py --force               # re-render everything
+        python3 testbed/realistic.py --profile desk        # the reading-room bed
 Images land in `testbed/realistic/` (gitignored); `realistic.json` beside this file is
 the record. Needs Pillow and DejaVu fonts, like `targets.py`.
 """
@@ -256,6 +257,24 @@ def page_plate(seed, harsh=False, caption=CAPTION_I):
 
 # --------------------------------------------------------- camera capture
 
+# The named capture profiles. Each one is the same 14 ground-truth pages, the same
+# text, material, PII, docId and seq; only the camera between the page and the app
+# changes. `mild` is what this bed always rendered; `desk` is the reading room.
+
+PROFILES = {
+    # The app's own stored page: 1800x2400 (or 2400x1500) at q0.86. No camera.
+    'clean': dict(pad=0.0, k=0.0, tilt=(0.0, 0.0), fall=0.0, blur=0.0, noise=0, blend=0.0,
+                  jpeg=86, offset=0.0, curl=0.0, motion=0, glare=0.0),
+    # A table in daylight, the phone held above one corner (the original bed).
+    'mild': dict(pad=0.095, k=0.020, tilt=(0.1, 0.7), fall=0.10, blur=0.32, noise=2,
+                 blend=0.025, jpeg=84, offset=0.0, curl=0.0, motion=0, glare=0.0),
+    # The reading room: one dim window behind the photographer, a page curled over
+    # the table edge, the phone off-centre and a little shaken, JPEG from a phone.
+    'desk': dict(pad=0.075, k=0.050, tilt=(1.4, 2.6), fall=0.34, blur=1.0, noise=8,
+                 blend=0.080, jpeg=58, offset=0.05, curl=0.26, motion=3, glare=0.18),
+}
+
+
 def _solve(m):
     """Solve an 8x8 linear system by elimination (no numpy on a bare dev box)."""
     n = 8
@@ -288,18 +307,19 @@ def _perspective(dest, src):
     return _solve(m)
 
 
-def photograph(page, seed, harsh=False):
+def photograph(page, seed, profile='mild'):
     """A phone photograph: keystone, tilt, table, shadow, uneven light, blur, 2400 px."""
+    prof = PROFILES[profile]
     rnd = random.Random(seed)
     pw, ph = page.size
-    pad = 0.105 if harsh else 0.095
+    pad = prof['pad']
     cw, ch = int(pw * (1 + 2 * pad)), int(ph * (1 + 2 * pad))
     left, right = int(cw * pad), int(cw * (1 - pad))
     top, bottom = int(ch * pad), int(ch * (1 - pad))
 
     # The phone is held above one corner, not square to the table: corners move by a
     # few per cent of the page, so the sheet is a trapezoid, not a rectangle.
-    k = 0.035 if harsh else 0.020
+    k = prof['k']
     x0 = rnd.uniform(0.35, 1.0) * k * cw
     x1 = rnd.uniform(0.0, 0.55) * k * cw
     y0 = rnd.uniform(0.3, 0.9) * k * ch
@@ -308,12 +328,19 @@ def photograph(page, seed, harsh=False):
             (right - x1 * 0.4, bottom - y1), (left + x0 * 0.6, bottom - y1 * 0.5)]
 
     # ...and it is tilted a little, hand-held
-    ang = (rnd.uniform(0.4, 1.2) if harsh else rnd.uniform(0.1, 0.7)) * rnd.choice((-1, 1))
+    ang = rnd.uniform(*prof['tilt']) * rnd.choice((-1, 1))
     cx, cy = (left + right) / 2, (top + bottom) / 2
     a = math.radians(ang)
     ca, sa = math.cos(a), math.sin(a)
     quad = [((x - cx) * ca - (y - cy) * sa + cx, (x - cx) * sa + (y - cy) * ca + cy)
             for x, y in quad]
+
+    # Off-centre framing: the sheet sits in a corner of the frame, the way a phone
+    # held without looking at the screen lands.
+    if prof['offset']:
+        dx = rnd.choice((-1, 1)) * prof['offset'] * cw
+        dy = rnd.choice((-1, 1)) * prof['offset'] * ch
+        quad = [(x + dx, y + dy) for x, y in quad]
 
     coeffs = _perspective(quad, [(0, 0), (pw, 0), (pw, ph), (0, ph)])
     if coeffs is None:
@@ -324,7 +351,7 @@ def photograph(page, seed, harsh=False):
                                                    coeffs, resample=Image.BILINEAR, fillcolor=0)
 
     # the table, with its own grain, and the sheet lying on it
-    scene = Image.new('RGB', (cw, ch), (104, 88, 72))
+    scene = Image.new('RGB', (cw, ch), (96, 82, 68) if profile == 'desk' else (104, 88, 72))
     grain = Image.effect_noise((cw, ch), 9).convert('RGB')
     scene = Image.blend(scene, grain, 0.16)
     scene.paste(frame, (0, 0), mask)
@@ -332,27 +359,46 @@ def photograph(page, seed, harsh=False):
     # the sheet casts a shadow on the table around it, never across itself
     shade = Image.new('L', (cw, ch), 0)
     shade.paste(mask, (int(cw * 0.012), int(ch * 0.008)))
-    shade = shade.filter(ImageFilter.GaussianBlur(16 if harsh else 11))
+    shade = shade.filter(ImageFilter.GaussianBlur(16 if profile != 'mild' else 11))
     shade = ImageChops.multiply(shade, ImageOps.invert(mask))
-    dark = Image.new('RGB', (cw, ch), (34, 28, 23))
-    scene = Image.composite(dark, scene, shade.point(lambda v: int(v * (0.72 if harsh else 0.5))))
+    dark = Image.new('RGB', (cw, ch), (30, 25, 20))
+    scene = Image.composite(dark, scene, shade.point(lambda v: int(v * (0.72 if profile == 'desk' else 0.5))))
 
+    # The sheet is not flat: it curls over the near (bottom) edge, which darkens and
+    # narrows the writing there, and the lamp catches a glare near the top corner.
     px = scene.load()
     diag = math.hypot(cw, ch)
     for y in range(0, ch, 2):
         for x in range(0, cw, 2):
             r, gg, b = px[x, y]
             d = math.hypot(x - cw * 0.25, y - ch * 0.2) / diag
-            light = 1.0 - (0.16 if harsh else 0.10) * d
+            light = 1.0 - prof['fall'] * d
             light *= 0.95 + 0.05 * (x / cw)
-            px[x, y] = (int(r * light), int(gg * light), int(b * (light * 0.995)))
+            if prof['curl']:
+                light *= 1.0 - prof['curl'] * math.exp(-(ch - y) / (ch * 0.18))
+            if prof['glare']:
+                light *= 1.0 + prof['glare'] * math.exp(
+                    -math.hypot(x - cw * 0.72, y - ch * 0.10) / (diag * 0.25))
+            # the lamp in the reading room is warm, the daylight bed is neutral
+            if profile == 'desk':
+                px[x, y] = (int(r * light * 1.05), int(gg * light), int(b * light * 0.90))
+            else:
+                px[x, y] = (int(r * light), int(gg * light), int(b * (light * 0.995)))
 
-    scene = scene.filter(ImageFilter.GaussianBlur(0.7 if harsh else 0.32))
-    noise = Image.effect_noise((cw, ch), 3 if harsh else 2).convert('RGB')
-    scene = Image.blend(scene, noise, 0.04 if harsh else 0.025)
+    # A hand that is not still: a few shifted copies of the frame.
+    if prof['motion']:
+        still = scene.copy()
+        for step in (1, 2, 3):
+            scene = Image.blend(scene, ImageChops.offset(still, step * prof['motion'],
+                                                         step * 1), 0.22)
+    if prof['blur']:
+        scene = scene.filter(ImageFilter.GaussianBlur(prof['blur']))
+    if prof['noise']:
+        noise = Image.effect_noise((cw, ch), prof['noise']).convert('RGB')
+        scene = Image.blend(scene, noise, prof['blend'])
 
-    # the phone sends the frame, as it came off the camera: the sheet, the table around it
-    # and its shadow. The app finds the sheet in that frame itself.
+    # the phone sends the frame, as it came off the camera: the sheet, the table around
+    # it and its shadow. The app finds the sheet in that frame itself.
     scale = 2400 / max(scene.size)
     if scale < 1:
         scene = scene.resize((int(scene.width * scale), int(scene.height * scale)), Image.LANCZOS)
@@ -389,39 +435,55 @@ DOCS = [
 ]
 
 CAPTURES = [
-    ('a', False, 'realistic mild: keystone 2%, tilt 0.1-0.7 deg, soft shadow, blur 0.45, table edge'),
-    ('b', True, 'realistic harsh: keystone 3.5%, tilt 0.4-1.2 deg, shadow, blur 0.9, noise, table edge'),
+    ('a', 'mild', 'realistic mild: keystone 2%, tilt 0.1-0.7 deg, soft shadow, blur 0.45, table edge'),
+    ('b', 'mild', 'realistic harsh: keystone 3.5%, tilt 0.4-1.2 deg, shadow, blur 0.9, noise, table edge'),
+]
+
+DESK_CAPTURES = [
+    ('a', 'desk', 'desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, '
+                  'noise 8, JPEG 58, off-centre framing, warm lamp, table edge'),
+    ('b', 'desk', 'desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, '
+                  'noise 8, JPEG 58, off-centre framing, warm lamp, table edge'),
 ]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--force', action='store_true')
+    ap.add_argument('--profile', default='mild')
+    ap.add_argument('--captures-note', default='')
     args = ap.parse_args()
-    os.makedirs(OUT, exist_ok=True)
+    profile = args.profile
+    if profile not in PROFILES:
+        raise SystemExit(f'unknown profile {profile!r}; one of {sorted(PROFILES)}')
+    keep = profile == 'mild'
+    out_dir = OUT if keep else os.path.join(HERE, f'realistic-{profile}')
+    manifest_path = MANIFEST if keep else os.path.join(HERE, f'realistic-{profile}.json')
+    captures = CAPTURES if keep else DESK_CAPTURES
+    os.makedirs(out_dir, exist_ok=True)
 
     pages = []
     for i, d in enumerate(DOCS):
         seq = 0
         for s_index, sh in enumerate(d['sheets']):
-            for c_index, (suffix, harsh, note) in enumerate(CAPTURES):
+            for c_index, (suffix, prof, note) in enumerate(captures):
                 seq += 1
                 name = (f"{d['id']}-{s_index + 1}{suffix}.jpg" if len(d['sheets']) > 1
                         else f"{d['id']}-{suffix}.jpg")
-                path = os.path.join(OUT, name)
-                rel = f'realistic/{name}'
+                path = os.path.join(out_dir, name)
+                rel = f'{os.path.basename(out_dir)}/{name}'
                 if args.force or not os.path.exists(path):
                     seed = 2000 + i * 20 + s_index * 2 + c_index
-                    page = sh['render'](seed, harsh)
-                    photo = photograph(page, seed + 7, harsh)
-                    photo.save(path, 'JPEG', quality=76 if harsh else 84, optimize=True)
+                    page = sh['render'](seed, prof == 'desk')
+                    photo = photograph(page, seed + 7, prof)
+                    photo.save(path, 'JPEG', quality=PROFILES[prof]['jpeg'], optimize=True)
                     print('rendered', rel)
                 with Image.open(path) as im:
                     size = list(im.size)
                 pages.append({
                     'pageId': name[:-4],
                     'docId': d['id'],
-                    'family': 'realistic',
+                    'family': 'realistic' if keep else f'realistic-{profile}',
                     'kind': sh['kind'],
                     'material': sh['material'],
                     'text': sh['text'],
@@ -434,18 +496,20 @@ def main():
                 })
 
     manifest = {
-        'about': 'Rendered realistic captures of the documents this audience hands over, '
-                 'photographed the way a phone shoots them. Each case carries its exact text, '
-                 'material, privacy flags and the page order the app must name it by.',
+        'about': ('Rendered realistic captures of the documents this audience hands over, '
+                  'photographed the way a phone shoots them. Each case carries its exact text, '
+                  'material, privacy flags and the page order the app must name it by.'),
         'generator': 'testbed/realistic.py',
+        'profile': profile,
+        'capture': captures[0][2],
         'pages': pages,
         'documents': len(DOCS),
-        'captures': 2,
+        'captures': len(captures),
     }
-    with open(MANIFEST, 'w') as fh:
+    with open(manifest_path, 'w') as fh:
         json.dump(manifest, fh, indent=1)
         fh.write('\n')
-    print(f"{len(pages)} pages, {len(DOCS)} documents -> {MANIFEST}")
+    print(f"{len(pages)} pages, {len(DOCS)} documents -> {manifest_path}")
     for p in pages:
         print(f"  {p['pageId']:24s} seq {p['seq']} {p['material']:8s} {p['words']:3d} words "
               f"{p['pageSize'][0]}x{p['pageSize'][1]}")

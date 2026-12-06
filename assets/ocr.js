@@ -269,6 +269,154 @@ async function columnSplit(image) {
 }
 
 /**
+ * The page as the reader should see it: the lamp's falloff, the page's curl and the
+ * phone's own colour cast taken out, the paper stretched to white and the writing to
+ * black, and a hand-held tilt turned square again.
+ *
+ * A dim, curled, off-centre capture is what the reading room actually hands over, and
+ * the reader was fed the raw frame: measured on the desk bed, the raw frame reads
+ * `Social Security No. 219-09-4521` as `219-09-452 1` and the heading at confidence 40,
+ * while the flattened page reads it exactly. Nothing here changes what the page says —
+ * it only undoes what the camera did to it.
+ */
+async function preparePage(image) {
+  let bmp;
+  try { bmp = await createImageBitmap(image); } catch { return null; }
+  const w = bmp.width, h = bmp.height;
+  if (w < 240 || h < 240) { if (bmp.close) bmp.close(); return null; }
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0);
+  if (bmp.close) bmp.close();
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  const n = w * h;
+  const lum = new Uint8Array(n);
+  for (let i = 0; i < n; i++) lum[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
+
+  /* The paper level is measured in 24-px blocks, never the page's own average: a
+     shadow across one corner is a whole-page "dark page" to an average, and dividing
+     by it turns the lit half into glare. The block's 85th percentile is its paper. */
+  const B = Math.max(12, Math.round(Math.min(w, h) / 36));
+  const GX = Math.ceil(w / B), GY = Math.ceil(h / B);
+  const bg = new Float32Array(GX * GY);
+  const hist = new Uint32Array(256);
+  for (let by = 0; by < GY; by++) {
+    for (let bx = 0; bx < GX; bx++) {
+      const xa = bx * B, ya = by * B, xb = Math.min(w, xa + B), yb = Math.min(h, ya + B);
+      hist.fill(0);
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) hist[lum[y * w + x]]++;
+      const count = (xb - xa) * (yb - ya);
+      let seen = 0, v = 255;
+      for (let k = 0; k < 256; k++) { seen += hist[k]; if (seen >= count * 0.85) { v = k; break; } }
+      bg[by * GX + bx] = Math.max(20, v);
+    }
+  }
+  /* Normalise by the paper, then stretch: the darker half of the histogram (the
+     writing) is pulled down, the paper pushed to white. Measured on the desk bed: a
+     page at 34% falloff has its text at 120-170 against paper at 200-230, and at 90%
+     the same page's writing sits at 40. */
+  const out = img.data;
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(GY - 1, (y / B) | 0);
+    for (let x = 0; x < w; x++) {
+      const gx = Math.min(GX - 1, (x / B) | 0);
+      const i = y * w + x;
+      const v = Math.min(255, Math.round(lum[i] * 236 / bg[gy * GX + gx]));
+      out[i * 4] = v;
+      out[i * 4 + 1] = v;
+      out[i * 4 + 2] = v;
+      out[i * 4 + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+
+  /* A phone's 2400-px frame of a 6-8 inch page is barely 200 dpi, and the reader is
+     sure of its glyphs at 300. The page is enlarged once (never twice), and a light
+     unsharp mask restores the stroke a dim capture and a 1-px gaussian took out. */
+  let base = c;
+  const long = Math.max(w, h);
+  if (long < 4200) {
+    const f = Math.min(2.2, 4800 / long);
+    const up = document.createElement('canvas');
+    up.width = Math.round(w * f);
+    up.height = Math.round(h * f);
+    const ug = up.getContext('2d', { willReadFrequently: true });
+    ug.imageSmoothingQuality = 'high';
+    ug.drawImage(c, 0, 0, up.width, up.height);
+    const ui = ug.getImageData(0, 0, up.width, up.height);
+    /* Twice: a desk capture's 1-px gaussian and 3-px hand motion are ~2.5 px of blur
+       at 4800 px, and one pass leaves small caption type soft (measured: `Rockport`
+       read `Reckpert`). The second pass is the same gentle 5c-u-d-l-r kernel. */
+    sharpenInPlace(ui);
+    sharpenInPlace(ui);
+    ug.putImageData(ui, 0, 0);
+    base = up;
+  }
+
+  /* The page is not square to the frame. The tilt is measured on a 320-px copy by the
+     sharpness of the horizontal projection: a page of writing has rows of ink and rows
+     of paper, and a page 2 degrees off has none of either. Only a real tilt is taken
+     (0.5 degrees or more), because the rotation resamples the page. */
+  const bw = base.width, bh = base.height;
+  const S = 320, sh2 = Math.max(1, Math.round(bh * S / bw));
+  const small = document.createElement('canvas');
+  small.width = S; small.height = sh2;
+  const sg = small.getContext('2d', { willReadFrequently: true });
+  sg.drawImage(base, 0, 0, S, sh2);
+  const profileAt = (rad) => {
+    const t = document.createElement('canvas');
+    t.width = S; t.height = sh2;
+    const tg = t.getContext('2d', { willReadFrequently: true });
+    tg.fillStyle = '#ffffff';
+    tg.fillRect(0, 0, S, sh2);
+    tg.translate(S / 2, sh2 / 2);
+    tg.rotate(rad);
+    tg.drawImage(small, -S / 2, -sh2 / 2);
+    const dd = tg.getImageData(0, 0, S, sh2).data;
+    const rowInk = new Float64Array(sh2);
+    for (let y = 0; y < sh2; y++) {
+      let s2 = 0;
+      for (let x = 0; x < S; x++) if (dd[(y * S + x) * 4] < 128) s2++;
+      rowInk[y] = s2;
+    }
+    let mean = 0;
+    for (const v of rowInk) mean += v;
+    mean /= sh2;
+    let score = 0;
+    for (const v of rowInk) score += (v - mean) * (v - mean);
+    return score;
+  };
+  let bestAngle = 0, bestScore = -1;
+  for (let deg = -4; deg <= 4.001; deg += 0.5) {
+    const sc = profileAt(deg * Math.PI / 180);
+    if (sc > bestScore) { bestScore = sc; bestAngle = deg; }
+  }
+  /* Half a degree is not square enough: a 0.2-degree residual over a 2000-px line is a
+     7-px smear, which is one letter of small caption type read wrong (measured on the
+     desk bed: `Rockport` read `Reckpert` at 0.5-degree steps). The best half-degree is
+     refined in tenths before the page is turned. */
+  for (let deg = bestAngle - 0.4; deg <= bestAngle + 0.401; deg += 0.1) {
+    const sc = profileAt(deg * Math.PI / 180);
+    if (sc > bestScore) { bestScore = sc; bestAngle = Math.round(deg * 10) / 10; }
+  }
+  if (Math.abs(bestAngle) < 0.5) return base;
+  const rad = bestAngle * Math.PI / 180;
+  const border = Math.ceil((Math.abs(Math.sin(rad)) * bh + Math.abs(Math.cos(rad) - 1) * bw) / 2) + 2;
+  const turned = document.createElement('canvas');
+  turned.width = bw + border * 2;
+  turned.height = bh + border * 2;
+  const tg = turned.getContext('2d');
+  tg.fillStyle = '#ffffff';
+  tg.fillRect(0, 0, turned.width, turned.height);
+  tg.translate(turned.width / 2, turned.height / 2);
+  tg.rotate(rad);
+  tg.drawImage(base, -bw / 2, -bh / 2);
+  return turned;
+}
+
+/**
  * Run OCR on an image (Blob/File/ImageBitmap/canvas data URL).
  * @returns {Promise<{text:string, confidence:number, lines:string[], split:boolean}>}
  */
@@ -283,7 +431,10 @@ export async function recognize(image, log = null) {
   pending.add(abort);
   try {
     const w = await init(log, lang);
-    const split = await columnSplit(image).catch(() => null);
+    /* The reader gets the page with the camera taken out of it, not the raw frame. */
+    const prepared = await preparePage(image).catch(() => null);
+    const src = prepared || image;
+    const split = await columnSplit(src).catch(() => null);
     let text, confidence, sparse = false;
     /* Two-column pages are read as halves; their line boxes are in each half's frame and the
        page is text by construction, so the ink test is not run on them. */
@@ -369,7 +520,7 @@ export async function recognize(image, log = null) {
       }
       confidence = weight ? sum / weight : 0;
     } else {
-      let { data } = await Promise.race([w.recognize(image), stopped]);
+      let { data } = await Promise.race([w.recognize(src), stopped]);
       /* The line boxes are copied out now: the next recognize on this worker replaces them,
          and boxes read after a second pass came back empty, which made every plate look like
          a page whose ink was all text. */
@@ -393,7 +544,7 @@ export async function recognize(image, log = null) {
       if (wordsIn(text) < 30) {
         try {
           const sw = await initSparse(log);
-          const alt = await Promise.race([sw.recognize(image), stopped]);
+          const alt = await Promise.race([sw.recognize(src), stopped]);
           const altText = (alt.data.text || '').replace(/\r/g, '').trim();
           const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
           /* Either read can be the one worth keeping. Measured on the complete bed: a display
@@ -414,7 +565,7 @@ export async function recognize(image, log = null) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
-      inkStats = await textInk(image, boxes).catch(() => inkStats);
+      inkStats = await textInk(src, boxes).catch(() => inkStats);
     }
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
@@ -436,6 +587,23 @@ export async function recognize(image, log = null) {
       }
     }
   }
+}
+
+/**
+ * A light 3×3 unsharp mask of an ImageData, in place: the untouched pixel plus four
+ * neighbours (5c − u − d − l − r). Used once on the whole page after it is enlarged.
+ */
+function sharpenInPlace(img) {
+  const d = img.data, w = img.width, h = img.height;
+  const out = new Uint8ClampedArray(d);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      const v = 5 * d[i] - d[i - w * 4] - d[i + w * 4] - d[i - 4] - d[i + 4];
+      out[i] = v; out[i + 1] = v; out[i + 2] = v;
+    }
+  }
+  d.set(out);
 }
 
 /**
@@ -560,6 +728,27 @@ export function lineShape(lines = []) {
   };
 }
 
+/**
+ * What a drawn sheet says: its caption, not its drawing.
+ *
+ * A captioned plate is a picture with a line of type under it. The reader returns the
+ * picture's strokes as text too (`\ \ \ | BR` at confidence 73-90 on the desk bed), and
+ * that is not a citation. A line is kept when it is mostly letters and digits and holds
+ * at least one word of two letters; the strokes have neither. Measured on the desk bed:
+ * the plate's caption is 15 words at 90-95 and the drawing's 21 "tokens" are 0 words.
+ */
+export function captionText(text) {
+  const keep = [];
+  for (const line of String(text || '').split('\n')) {
+    const chars = line.replace(/\s+/g, '');
+    if (chars.length < 4) continue;
+    const letters = (chars.match(/[A-Za-z0-9]/g) || []).length;
+    const words = (line.match(/[A-Za-z]{2,}/g) || []).length;
+    if (letters / chars.length >= 0.6 && words >= 1) keep.push(line.trim());
+  }
+  return keep.join('\n');
+}
+
 export async function dispose({ force = false } = {}) {
   clearIdle();
   /* Never terminate under a page the host is waiting on: that would fail a page somebody scanned,
@@ -613,7 +802,9 @@ if (typeof window !== 'undefined') {
  * The organizer clears flagged pages by hand; this only narrows the pile.
  * ------------------------------------------------------------------ */
 const PII_RULES = [
-  { id: 'ssn', label: 'Possible US SSN', re: /\b\d{3}-\d{2}-\d{4}\b/ },
+  /* A reader puts spaces inside long numbers. Measured on the desk bed: a perfect
+     capture read `219-09-4521` as `219-09-452 1`, and the rule missed both forms. */
+  { id: 'ssn', label: 'Possible US SSN', re: /\b\d{3}[ -]?\d{2}[ -]?\d{4}\b/ },
   { id: 'dob', label: 'Possible date of birth', re: /\b(?:dob|date of birth|born)\b[^\n]{0,24}\d{1,4}[/.-]\d{1,2}[/.-]\d{1,8}/i },
   /* A reader puts spaces inside long numbers. Measured on the rendered bed, a perfect read
      of "Routing number 011000015" came back as "Routing number 01 1000015", and a rule that

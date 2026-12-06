@@ -1,0 +1,258 @@
+{
+ "about": "Rendered realistic captures of the documents this audience hands over, photographed the way a phone shoots them. Each case carries its exact text, material, privacy flags and the page order the app must name it by.",
+ "generator": "testbed/realistic.py",
+ "profile": "desk",
+ "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+ "pages": [
+  {
+   "pageId": "real-titleplate-a",
+   "docId": "real-titleplate",
+   "family": "realistic-desk",
+   "kind": "title plate",
+   "material": "text",
+   "text": "THE\nPEMBERTON\nPAPERS\n\nA Calendar of the Family Correspondence\n1801-1922\n\nHARBOR POINT HISTORICAL SOCIETY\nRockport, Massachusetts\n2026",
+   "words": 17,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-titleplate-a.jpg",
+   "seq": 1,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-titleplate-b",
+   "docId": "real-titleplate",
+   "family": "realistic-desk",
+   "kind": "title plate",
+   "material": "text",
+   "text": "THE\nPEMBERTON\nPAPERS\n\nA Calendar of the Family Correspondence\n1801-1922\n\nHARBOR POINT HISTORICAL SOCIETY\nRockport, Massachusetts\n2026",
+   "words": 17,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-titleplate-b.jpg",
+   "seq": 2,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-plate-1a",
+   "docId": "real-plate",
+   "family": "realistic-desk",
+   "kind": "captioned plate",
+   "material": "graphic",
+   "text": "PLATE 1\n\nThe harbor at Rockport, about 1890\nFrom a photograph in the society's collection",
+   "words": 15,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-plate-1a.jpg",
+   "seq": 1,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-plate-1b",
+   "docId": "real-plate",
+   "family": "realistic-desk",
+   "kind": "captioned plate",
+   "material": "graphic",
+   "text": "PLATE 1\n\nThe harbor at Rockport, about 1890\nFrom a photograph in the society's collection",
+   "words": 15,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-plate-1b.jpg",
+   "seq": 2,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-plate-2a",
+   "docId": "real-plate",
+   "family": "realistic-desk",
+   "kind": "captioned plate",
+   "material": "graphic",
+   "text": "PLATE 2\n\nThe schooner Ann and Elizabeth, 1837\nFrom a drawing in the society's collection",
+   "words": 15,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-plate-2a.jpg",
+   "seq": 3,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-plate-2b",
+   "docId": "real-plate",
+   "family": "realistic-desk",
+   "kind": "captioned plate",
+   "material": "graphic",
+   "text": "PLATE 2\n\nThe schooner Ann and Elizabeth, 1837\nFrom a drawing in the society's collection",
+   "words": 15,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-plate-2b.jpg",
+   "seq": 4,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-index-card-a",
+   "docId": "real-index-card",
+   "family": "realistic-desk",
+   "kind": "index card",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nINDEX CARD\n\nWAINWRIGHT FAMILY PAPERS\nBOX 3   FOLDER 11\n\nDeeds   34, 42\nLetters   3, 96\nVessels   61, 66, 82",
+   "words": 23,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-index-card-a.jpg",
+   "seq": 1,
+   "pageSize": [
+    2400,
+    1499
+   ]
+  },
+  {
+   "pageId": "real-index-card-b",
+   "docId": "real-index-card",
+   "family": "realistic-desk",
+   "kind": "index card",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nINDEX CARD\n\nWAINWRIGHT FAMILY PAPERS\nBOX 3   FOLDER 11\n\nDeeds   34, 42\nLetters   3, 96\nVessels   61, 66, 82",
+   "words": 23,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-index-card-b.jpg",
+   "seq": 2,
+   "pageSize": [
+    2400,
+    1499
+   ]
+  },
+  {
+   "pageId": "real-record-card-a",
+   "docId": "real-record-card",
+   "family": "realistic-desk",
+   "kind": "record card",
+   "material": "text",
+   "text": "ACCESSION RECORD\nNo. 2026.14\nReceived   3 December 2026\nDonor   Ellis Whitcombe\nTitle   Wainwright family papers\nDate range   1782-1934\nExtent   4 boxes\nCondition   good",
+   "words": 23,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-record-card-a.jpg",
+   "seq": 1,
+   "pageSize": [
+    2400,
+    1499
+   ]
+  },
+  {
+   "pageId": "real-record-card-b",
+   "docId": "real-record-card",
+   "family": "realistic-desk",
+   "kind": "record card",
+   "material": "text",
+   "text": "ACCESSION RECORD\nNo. 2026.14\nReceived   3 December 2026\nDonor   Ellis Whitcombe\nTitle   Wainwright family papers\nDate range   1782-1934\nExtent   4 boxes\nCondition   good",
+   "words": 23,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-record-card-b.jpg",
+   "seq": 2,
+   "pageSize": [
+    2400,
+    1499
+   ]
+  },
+  {
+   "pageId": "real-intake-form-a",
+   "docId": "real-intake-form",
+   "family": "realistic-desk",
+   "kind": "intake form",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nMEMBERSHIP APPLICATION\n\nName   Alice Pemberton\nAddress   8 High Street, Gloucester\nTelephone   (978) 555-0188\nDate of birth   04/12/1931\nSocial Security No.   219-09-4521\nAccount No.   44-2189-77\n\nSignature",
+   "words": 29,
+   "pii": [
+    "ssn",
+    "dob",
+    "acct",
+    "confidential"
+   ],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-intake-form-a.jpg",
+   "seq": 1,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-intake-form-b",
+   "docId": "real-intake-form",
+   "family": "realistic-desk",
+   "kind": "intake form",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\nMEMBERSHIP APPLICATION\n\nName   Alice Pemberton\nAddress   8 High Street, Gloucester\nTelephone   (978) 555-0188\nDate of birth   04/12/1931\nSocial Security No.   219-09-4521\nAccount No.   44-2189-77\n\nSignature",
+   "words": 29,
+   "pii": [
+    "ssn",
+    "dob",
+    "acct",
+    "confidential"
+   ],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-intake-form-b.jpg",
+   "seq": 2,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-annotated-a",
+   "docId": "real-annotated",
+   "family": "realistic-desk",
+   "kind": "annotated letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\n\n14 December 2026\n\nDear Mr. Whitcombe,\n\nThe board has asked me to thank you for the two boxes\nof family papers that arrived on Monday. They will\nbe catalogued with the rest of the collection and\nshelved in the north reading room.\n\nYours sincerely,\n\nMargaret E. Doyle\n\nCurator of Manuscripts",
+   "words": 60,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-annotated-a.jpg",
+   "seq": 1,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  },
+  {
+   "pageId": "real-annotated-b",
+   "docId": "real-annotated",
+   "family": "realistic-desk",
+   "kind": "annotated letter",
+   "material": "text",
+   "text": "HARBOR POINT HISTORICAL SOCIETY\n17 Quarry Lane, Rockport, Massachusetts 01966\n\n14 December 2026\n\nDear Mr. Whitcombe,\n\nThe board has asked me to thank you for the two boxes\nof family papers that arrived on Monday. They will\nbe catalogued with the rest of the collection and\nshelved in the north reading room.\n\nYours sincerely,\n\nMargaret E. Doyle\n\nCurator of Manuscripts",
+   "words": 60,
+   "pii": [],
+   "capture": "desk dim: falloff 34%, keystone 5%, tilt 1.4-2.6 deg, curl 26%, motion 3 px, noise 8, JPEG 58, off-centre framing, warm lamp, table edge",
+   "file": "realistic-desk/real-annotated-b.jpg",
+   "seq": 2,
+   "pageSize": [
+    1800,
+    2400
+   ]
+  }
+ ],
+ "documents": 6,
+ "captures": 2
+}

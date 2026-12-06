@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The accuracy lane, end to end, in one command.
 #
-#   bash testbed/crossnet/accuracy.sh <clip.y4m> <schedule.json>
+#   bash testbed/crossnet/accuracy.sh                     # every capture profile
+#   bash testbed/crossnet/accuracy.sh <clip.y4m> <schedule.json>   # one clip
 #
 # The host is the real host.html on this laptop. The phone and the lender are the real
 # scan.html and lend.html on a second machine (a Codespace) on another network, whose fake
@@ -13,8 +14,22 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CS="sb-crossnet-gvpg959j9j7cpgr4"
-Y4M="${1:?usage: accuracy.sh <clip.y4m> <schedule.json>}"
-SCHED="${2:?usage: accuracy.sh <clip.y4m> <schedule.json>}"
+# The documented command, no arguments: every capture profile of the same 14
+# ground-truth pages, one after the other, each its own clip and its own table.
+if [ $# -eq 0 ]; then
+  cd "$ROOT" || exit 1
+  ok=0
+  for MANIFEST in testbed/realistic.json testbed/realistic-desk.json; do
+    base=$(basename "$MANIFEST" .json)
+    printf '\n######## profile %s ########\n' "$base"
+    python3 testbed/crossnet/build-y4m.py --manifest "$MANIFEST" --out "/tmp/sb-$base.y4m" \
+      --schedule "/tmp/sb-$base.json" --hold 5 --fps 1 --lead 4 || ok=1
+    bash "$0" "/tmp/sb-$base.y4m" "/tmp/sb-$base.json" || ok=1
+  done
+  exit $ok
+fi
+Y4M="${1:?usage: accuracy.sh [<clip.y4m> <schedule.json>]}"
+SCHED="${2:?usage: accuracy.sh [<clip.y4m> <schedule.json>]}"
 LPORT=8156
 LCDP=9224
 PROFILE=/tmp/sb-crossnet-host-$$
@@ -104,7 +119,10 @@ echo "join code: $HOSTCODE"
 
 banner "the second machine's pages"
 # The harness runs from the laptop's copies, not from the clone: the clone is the app, and
-# these scripts are edited here between runs.
+# these scripts are edited here between runs. A Codespace that was just started has no
+# `/tmp/harness` (its /tmp is not the same disk the last run used), and `cat >` into a
+# missing directory uploads nothing — the phone then cannot find its own module.
+gh codespace ssh -c "$CS" -- 'mkdir -p /tmp/harness' < /dev/null
 for f in cdp.mjs accuracy-phone.mjs phone.mjs lendtest.mjs; do
   gh codespace ssh -c "$CS" -- "cat > /tmp/harness/$f" < "testbed/crossnet/$f"
 done

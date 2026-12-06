@@ -2031,8 +2031,13 @@ async function pumpOcr() {
         continue;
       }
 
-      const flags = archive.collection.piiEnabled ? ocr.findPII(res.text) : [];
-      const words = (res.text || '').split(/\s+/).filter(Boolean).length;
+      /* A drawn sheet says its caption, not its drawing: the reader returns the picture's
+         strokes as text too (`\ \ \ | BR` at confidence 73-90 on the desk bed), and a
+         catalogue entry made of those is not one. The page's own classification decides;
+         the refinement below still gets the last word on what the sheet is. */
+      const read = rec.material === 'graphic' ? ocr.captionText(res.text) : res.text;
+      const flags = archive.collection.piiEnabled ? ocr.findPII(read) : [];
+      const words = (read || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
          document, and a line drawing with no words is not a typed page. */
       const refined = refineMaterial(rec.material, {
@@ -2052,7 +2057,7 @@ async function pumpOcr() {
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
       const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
-        ocrText: res.text,
+        ocrText: read,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,

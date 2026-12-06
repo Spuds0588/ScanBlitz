@@ -3,3 +3,5 @@ testbed/images/
 testbed/targets/
 testbed/realistic/
 __pycache__/
+# the reading-room capture bed: rendered from testbed/realistic-desk.json
+testbed/realistic-desk/
