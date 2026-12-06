@@ -565,13 +565,19 @@ export async function recognize(image, log = null, opts = {}) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
+      /* Measured before the caption read: the ink tells a drawn sheet from a written one. */
+      inkStats = await textInk(src, boxes).catch(() => inkStats);
       /* A drawn sheet's words are its caption at the foot of the page. On the desk bed
          the caption is 46-px type under the lamp's falloff, and the reader loses a name
          in it (`Rockport` read `Reckpert`, `Ann` read `Anm`: 77-81% of the caption's
          words, where a person reads it). The foot of the sheet is read again on its own
          at twice the size, and a caption the second read is surer of replaces the
-         first. It is only asked for a sheet the page has classified as drawn. */
-      if (opts.caption) {
+         first. A drawn sheet is one whose own ink says so: the words cover a small
+         share of its ink and sit in a strip (the plates: a caption over a drawing), where
+         a typed page's lines are most of its ink. Measured on the plate: textCover 0.02,
+         textSpan 0.2, against 0.9 and 1.0 on a typed page. */
+      const drawn = inkStats.textCover !== null && inkStats.textCover < 0.45 && inkStats.textSpan > 0.04;
+      if ((opts.caption || drawn) && !split) {
         try {
           const strip = document.createElement('canvas');
           strip.width = src.width;
@@ -598,7 +604,6 @@ export async function recognize(image, log = null, opts = {}) {
           }
         } catch { /* a failed caption look leaves the page read as it was */ }
       }
-      inkStats = await textInk(src, boxes).catch(() => inkStats);
     }
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
