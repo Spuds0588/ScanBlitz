@@ -2132,7 +2132,8 @@ async function runLocally(rec) {
   await ensureReader();
   const blob = await pageBlob(archive, rec);
   if (!blob) throw new Error('page file not found on disk');
-  return await ocr.recognize(blob, log);
+  /* A drawn sheet is read for its caption at the foot as well, once its material says so. */
+  return await ocr.recognize(blob, log, { caption: rec.material === 'graphic' });
 }
 
 async function runOnWorker(workerStation, rec) {
