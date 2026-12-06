@@ -2037,7 +2037,13 @@ async function pumpOcr() {
          catalogue entry made of those is not one. The page's own classification decides;
          the refinement below still gets the last word on what the sheet is. */
       const read = rec.material === 'graphic' ? ocr.captionText(res.text) : res.text;
-      const fixed = ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId));
+      /* Both corrections are for a capture that lost information, and a page whose own
+         edges rise in 1.4-1.8 px lost none: on the clean bed the session lexicon cost 0.3
+         characters and changed a `FOLDER` that was already right. The statistic is the
+         page's own blur, measured on both beds (clean 1.4-1.8, desk 5.2-5.7 at the stored
+         size), so a sharp page is returned exactly as the reader read it. */
+      const soft = (res.blurPx || 0) >= 2.5;
+      const fixed = soft ? ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId)) : read;
       const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
       const words = (fixed || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
