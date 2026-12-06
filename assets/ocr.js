@@ -229,6 +229,12 @@ async function columnSplit(image) {
   for (let x = x0; x < bestStart; x++) left += cols[x];
   for (let x = bestStart + bestLen; x <= x1; x++) right += cols[x];
   if (left < rows * 2 || right < rows * 2) { if (bmp.close) bmp.close(); return null; }
+  /* A single-column record card has a wide empty margin, and the split fired on it: the
+     card's heading was read as `HARBOR POINT HISTOR` / `ICAL SOCIETY` in two halves
+     (measured on the desk bed, 90.4% characters). Two columns carry most of the page's
+     ink in both halves; one column leaves a side nearly empty. */
+  const allInk = left + right;
+  if (left < allInk * 0.25 || right < allInk * 0.25) { if (bmp.close) bmp.close(); return null; }
 
   /* The halves are cut from the page at the angle the gutter was measured at, so the cut runs
      down the gutter instead of diagonally through the column beside it. The returned bitmap is
@@ -589,8 +595,10 @@ export async function recognize(image, log = null) {
     }
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     if (log) log.debug('ocr done', `${text.length} chars`, `conf ${Math.round(confidence)}`);
+    const cleaned = cleanText(text);
+    const lines2 = cleaned.split('\n').map((s) => s.trim()).filter(Boolean);
     return {
-      text, confidence, lines, layout: lineShape(lines), split: !!split, sparse, ...inkStats,
+      text: cleaned, confidence, lines: lines2, layout: lineShape(lines2), split: !!split, sparse, ...inkStats,
       splitAngle: split ? +(split.angle * 180 / Math.PI).toFixed(1) : 0,
       splitGap: split ? +(split.gap || 0).toFixed(3) : 0,
     };
@@ -767,6 +775,29 @@ export function captionText(text) {
     if (letters / chars.length >= 0.6 && words >= 1) keep.push(line.trim());
   }
   return keep.join('\n');
+}
+
+/**
+ * The words of a page, without the crop's own edge.
+ *
+ * The 2% trim leaves a sliver of table inside the stored page on the dim bed, and the
+ * reader returns it as the first token of a line (`| ACCESSION RECORD`, and a bare
+ * `Be` line at 70% character accuracy). A token with no letter or digit is not a word
+ * of the catalogue: leading and trailing ones are dropped and a line of only those is
+ * not a line. Measured on the desk bed: bag F1 91.4% with them, and the truth's own
+ * lines unchanged without them.
+ */
+export function cleanText(text) {
+  const out = [];
+  for (const raw of String(text || '').split('\n')) {
+    const words = raw.trim().split(/\s+/).filter(Boolean);
+    while (words.length && !/[A-Za-z0-9]/.test(words[0])) words.shift();
+    while (words.length && !/[A-Za-z0-9]/.test(words[words.length - 1])) words.pop();
+    const line = words.join(' ');
+    if (!/[A-Za-z]{2,}|[0-9]{2,}/.test(line)) continue;
+    out.push(line);
+  }
+  return out.join('\n');
 }
 
 export async function dispose({ force = false } = {}) {
