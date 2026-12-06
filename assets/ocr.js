@@ -420,7 +420,7 @@ async function preparePage(image) {
  * Run OCR on an image (Blob/File/ImageBitmap/canvas data URL).
  * @returns {Promise<{text:string, confidence:number, lines:string[], split:boolean}>}
  */
-export async function recognize(image, log = null, opts = {}) {
+export async function recognize(image, log = null) {
   /* A running page is not an idle process: the timer must not fire under it, and dispose must
      wait for the page instead of failing a page somebody just scanned. */
   const mine = gen;
@@ -564,46 +564,6 @@ export async function recognize(image, log = null, opts = {}) {
             sparse = true;
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
-      }
-      /* A drawn sheet's words are its caption at the foot of the page. On the desk bed
-         the caption is 46-px type under the lamp's falloff, and the reader loses a name
-         in it (`Rockport` read `Reckpert`, `Ann` read `Anm`: 77-81% of the caption's
-         words, where a person reads it). The foot of the sheet is read again on its own
-         at twice the size, and a caption the second read is surer of replaces the
-         first. It is only asked for a sheet the page has classified as drawn. */
-      if (opts.caption) {
-        try {
-          const strip = document.createElement('canvas');
-          strip.width = src.width;
-          strip.height = Math.max(1, Math.round(src.height * 0.42));
-          strip.getContext('2d').drawImage(
-            src, 0, src.height - strip.height, src.width, strip.height,
-            0, 0, strip.width, strip.height,
-          );
-          const big = document.createElement('canvas');
-          const f = 2;
-          big.width = strip.width * f;
-          big.height = strip.height * f;
-          const bg = big.getContext('2d', { willReadFrequently: true });
-          bg.imageSmoothingQuality = 'high';
-          bg.drawImage(strip, 0, 0, big.width, big.height);
-          const bimg = bg.getImageData(0, 0, big.width, big.height);
-          sharpenInPlace(bimg);
-          bg.putImageData(bimg, 0, 0);
-          const alt = await Promise.race([w.recognize(big), stopped]);
-          const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
-          const fresh = captionText(cleanText(alt.data.text || ''))
-            .split('\n').map((t) => t.trim()).filter(Boolean);
-          const had = captionText(text).split('\n').map((t) => t.trim()).filter(Boolean);
-          const lines = text.split('\n');
-          const at = lines.findIndex((l) => l.trim() === (had[0] || ''));
-          /* Only the caption's own lines are replaced — the heading and the credit
-             lines above it are the page's, not the strip's — and only when the strip
-             is surer of itself or finds more of the caption than the whole page did. */
-          if (fresh.length && at >= 0 && altConf >= 60 && (altConf > confidence || fresh.length > had.length)) {
-            text = lines.slice(0, at).concat(fresh).join('\n');
-          }
-        } catch { /* a failed caption look leaves the page read as it was */ }
       }
       inkStats = await textInk(src, boxes).catch(() => inkStats);
     }
