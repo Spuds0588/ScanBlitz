@@ -284,7 +284,7 @@ async function preparePage(image) {
   try { bmp = await createImageBitmap(image); } catch { return null; }
   const w = bmp.width, h = bmp.height;
   if (w < 240 || h < 240) { if (bmp.close) bmp.close(); return null; }
-  const c = document.createElement('canvas');
+  let c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0);
@@ -302,6 +302,15 @@ async function preparePage(image) {
   const GX = Math.ceil(w / B), GY = Math.ceil(h / B);
   const bg = new Float32Array(GX * GY);
   const hist = new Uint32Array(256);
+  /* The page's own paper level: the 85th percentile of the whole frame. A block far
+     below it is the table the crop left at the edge, not a darker sheet — dividing by
+     it turns the table into a white bar with a hard edge, and the reader reads that
+     edge as `|` at the start of every line (measured on the desk bed). */
+  hist.fill(0);
+  for (let i = 0; i < n; i++) hist[lum[i]]++;
+  let seenAll = 0, globalPaper = 255;
+  for (let k = 0; k < 256; k++) { seenAll += hist[k]; if (seenAll >= n * 0.85) { globalPaper = k; break; } }
+  const floor = Math.max(20, globalPaper * 0.55);
   for (let by = 0; by < GY; by++) {
     for (let bx = 0; bx < GX; bx++) {
       const xa = bx * B, ya = by * B, xb = Math.min(w, xa + B), yb = Math.min(h, ya + B);
@@ -310,7 +319,7 @@ async function preparePage(image) {
       const count = (xb - xa) * (yb - ya);
       let seen = 0, v = 255;
       for (let k = 0; k < 256; k++) { seen += hist[k]; if (seen >= count * 0.85) { v = k; break; } }
-      bg[by * GX + bx] = Math.max(20, v);
+      bg[by * GX + bx] = Math.max(floor, v);
     }
   }
   /* Normalise by the paper, then stretch: the darker half of the histogram (the
@@ -332,16 +341,28 @@ async function preparePage(image) {
   }
   g.putImageData(img, 0, 0);
 
+  /* The crop keeps a sliver of the table at the edge; the reader reads its boundary
+     as a rule down every line. Two per cent is inside the table margin the crop
+     leaves, and outside the text of any page in the bed. */
+  const trimX = Math.round(w * 0.02), trimY = Math.round(h * 0.02);
+  const inner = document.createElement('canvas');
+  inner.width = Math.max(1, w - trimX * 2);
+  inner.height = Math.max(1, h - trimY * 2);
+  inner.getContext('2d').drawImage(c, -trimX, -trimY);
+  const kept = c;
+  c = inner;
+  if (kept !== inner) { /* the trimmed canvas is the page */ }
+
   /* A phone's 2400-px frame of a 6-8 inch page is barely 200 dpi, and the reader is
      sure of its glyphs at 300. The page is enlarged once (never twice), and a light
      unsharp mask restores the stroke a dim capture and a 1-px gaussian took out. */
   let base = c;
-  const long = Math.max(w, h);
+  const long = Math.max(c.width, c.height);
   if (long < 4200) {
     const f = Math.min(2.2, 4800 / long);
     const up = document.createElement('canvas');
-    up.width = Math.round(w * f);
-    up.height = Math.round(h * f);
+    up.width = Math.round(c.width * f);
+    up.height = Math.round(c.height * f);
     const ug = up.getContext('2d', { willReadFrequently: true });
     ug.imageSmoothingQuality = 'high';
     ug.drawImage(c, 0, 0, up.width, up.height);
@@ -349,7 +370,6 @@ async function preparePage(image) {
     /* Twice: a desk capture's 1-px gaussian and 3-px hand motion are ~2.5 px of blur
        at 4800 px, and one pass leaves small caption type soft (measured: `Rockport`
        read `Reckpert`). The second pass is the same gentle 5c-u-d-l-r kernel. */
-    sharpenInPlace(ui);
     sharpenInPlace(ui);
     ug.putImageData(ui, 0, 0);
     base = up;
