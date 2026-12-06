@@ -2059,6 +2059,7 @@ async function pumpOcr() {
       const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
         ocrText: fixed,
+        blurPx: res.blurPx || null,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
         piiFlags: flags,
@@ -2143,7 +2144,9 @@ function sessionLexicon(exceptId) {
     if ((p.ocrConf || 0) < 85) continue;
     add(p.ocrText);
   }
-  for (const key of ['title', 'source']) add(archive.collection ? archive.collection[key] : '');
+  /* Not the collection's title or source: they are the organizer's own labels, not a
+     page's words (measured: the lane's source is the machine's name, `Second machine`,
+     and it turned `ACCESSION RECORD` into `ACCESSION SECOND` on both beds). */
   return { words, ids: Array.from(ids), label };
 }
 

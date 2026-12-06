@@ -124,7 +124,7 @@ const dump = await eval_(`(async () => { try {
     features: { ink: p.inkCoverage, sheetInk: p.sheetInk, edges: p.edges,
       colour: p.colourfulness, spread: p.spread, rowGap: p.rowGap,
       textCover: p.textCover, textSpan: p.textSpan, photo: p.photoShare,
-      stroke: p.strokeShare, strokeW: p.strokeWidth },
+      stroke: p.strokeShare, strokeW: p.strokeWidth, blur: p.blurPx },
     station: p.stationId, volunteer: p.volunteerName, reviewCleared: p.reviewCleared,
     needsCitation: p.needsCitation, duplicates: (p.duplicates || []).length,
     collection: p.collection,
@@ -338,6 +338,7 @@ const endDoc = {
 console.log(JSON.stringify({
   ok: true, pending, exportsRun, overall, endDoc,
   documents: documentRows, rows, files: dump.list,
+  pageText: dump.pages.map((p) => ({ pageId: p.pageId, text: p.text || '' })),
   readerLog: (await eval_(`(window.__SB_LOGS || []).filter((l) => /ocr job|read|worker/i.test(l.text)).slice(-12).map((l) => l.text)`)),
 }, null, 1));
 ws.close();

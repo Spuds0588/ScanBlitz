@@ -285,6 +285,10 @@ async function columnSplit(image) {
  * while the flattened page reads it exactly. Nothing here changes what the page says —
  * it only undoes what the camera did to it.
  */
+/* The blur a page's own edges measured, for the page record: the decision to restore is
+   this number, and the lane prints it beside each page so both beds can be compared. */
+export let lastBlurPx = 0;
+
 async function preparePage(image) {
   let bmp;
   try { bmp = await createImageBitmap(image); } catch { return null; }
@@ -346,6 +350,10 @@ async function preparePage(image) {
     }
   }
   g.putImageData(img, 0, 0);
+  /* How wide the page's own ink edges are, measured from its strongest strokes: a page
+     rendered at the app's size is 1-1.5 px and a phone's photograph of a desk page is
+     2.5-3.5, because the camera, the crop and the JPEG spread every edge. */
+  lastBlurPx = Math.round(measureBlur(out, w, h) * 100) / 100;
 
   /* Nothing else: on a page that is already the frame (a render, a shared copy) the
      paper level is the page's own, so this is the same page back; on a phone capture it
@@ -572,6 +580,7 @@ export async function recognize(image, log = null) {
     const cleaned = cleanText(text);
     const lines2 = cleaned.split('\n').map((s) => s.trim()).filter(Boolean);
     return {
+      blurPx: lastBlurPx,
       text: cleaned, confidence, lines: lines2, layout: lineShape(lines2), split: !!split, sparse, ...inkStats,
       splitAngle: split ? +(split.angle * 180 / Math.PI).toFixed(1) : 0,
       splitGap: split ? +(split.gap || 0).toFixed(3) : 0,
