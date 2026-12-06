@@ -206,9 +206,20 @@ while (captures.length < sched.pages.length && Date.now() < deadline) {
     }
     await sleep(150);
   }
+  /* One page, one ack: a second capture before the host has answered is a duplicate of the
+     page already in flight, which the host rightly keeps aside and the next page never lands. */
+  let ackText = '';
+  if (got > before) {
+    const ackUntil = Date.now() + 10000;
+    while (Date.now() < ackUntil) {
+      ackText = await lastAck();
+      if (ackText) break;
+      await sleep(100);
+    }
+  }
   captures.push({
     sig, tSec: +(await camTime()).toFixed(2), pageId: want.pageId, docId: want.docId,
-    sent: got > before, ack: got > before ? await lastAck() : '',
+    sent: got > before, ack: ackText,
   });
 }
 

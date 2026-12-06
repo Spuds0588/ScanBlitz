@@ -470,16 +470,18 @@ changed: nothing it measured is a threshold.
       `accuracy.sh` prints per-document and overall numbers: 2026-12-06, 14/14 pages, OCR 100%
       characters and bag F1, PII 14/14, documents 6/6, saving 14/14 with the frame and its SHA,
       PDFs 6/6, viewer data 14/14. Reproduced identically twice.
-- [ ] **Material: a halftone plate is filed as a typed page (10/14).** The four plate pages are
-      `graphic` in the source and `text` in the archive; their measured ink, edges and mid-tone
-      share all sit inside the typed-page range (README has the numbers). Next: measure the
-      halftone screen's dot periodicity at full resolution, record it for a run, and only then
-      change `classifyPage`/`refineMaterial`. A caption-text heuristic would pass this corpus
-      and is exactly the overfit to avoid.
-- [ ] **`buildDublinCoreCsv` drops two real pages (12/14).** The text-only re-shot detection
-      flags the second copy of each two-page document a repeat and the CSV skips it. Next:
-      require image similarity (a perceptual hash) beside similar text, and check the JSONL
-      `repeatOf` flag before touching the filter.
+- [x] **Material: a plate is filed as a typed page (10/14 → 14/14).** The plates are drawings
+      and their ink, edges and mid-tone share sit inside the typed-page range; the largest
+      connected stroke that does not touch the sheet's edge is 0.51 of the page's height on
+      every plate and at most 0.135 on every typed page (measured on the source imagery at
+      800 px; README has the table). Applied in `classifyPage` and kept in `refineMaterial`
+      under 80 words. The stored page's 6% table margin framed every page at 0.92–0.97 until
+      the sheet was found inside the crop, and a capture taken before the ack could duplicate
+      a page — both are the lane's, not the app's.
+- [x] **The Dublin Core CSV dropped two real pages (12/14 → 14/14).** Not a re-shot at all:
+      `repeatOf` stays 0 and 3 candidates wait for a person. `runExport('csv')` handed the
+      whole file to `publicOnly` when any page was flagged, so the two membership forms left
+      it; the export now writes every page and says how many are flagged.
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its
@@ -492,6 +494,11 @@ changed: nothing it measured is a threshold.
       be split; that has never been run with two lending browsers from two networks.
 - [ ] **A real phone is still the one thing no box replaces** — iOS Safari and Android Chrome on
       real Wi-Fi, the oldest open item in this file.
+- [ ] **The CSV can still come up one row short (13/14 in runs 26, 29, 35, 36).** The archive
+      holds 14 pages and 14 JSONL lines when the export runs, and `repeatOf` is 0. The export
+      is a snapshot of the archive at the press; the dump reads it a moment later. Next: make
+      the CSV's source (`buildDublinCoreCsv`) read the same snapshot the exports count, or
+      export after the last *commit* rather than the last *ack*, and prove it in the lane.
 
 ## Host dashboard  (2026-12-02)
 - [x] Join code and QR sized for a table, QR 340 px beside the code, no Copy-link button

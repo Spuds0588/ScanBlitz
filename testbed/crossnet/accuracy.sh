@@ -169,7 +169,7 @@ for r in acc['rows']:
         print(f"{r['pageId']:<28} MISSING")
         continue
     print(f"{r['pageId']:<28} {str(r['conf']):>4}  {r['chars']*100:6.2f}  {r['bag']*100:6.2f}  "
-          f"{str(r['material']):<8} {'ok' if r['fileOk'] else 'no':<4} {'ok' if r['shaOk'] else 'no':<3} "
+          f"{str(r['material']):<8} {'ok' if r['pageOk'] else 'no':<4} {'ok' if r['origOk'] else 'no':<3} "
           f"{'ok' if r['jsonlOk'] else 'no':<5} {r['text'][:40]!r}")
 PY
 

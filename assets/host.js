@@ -2036,6 +2036,8 @@ async function pumpOcr() {
         edges: rec.edges || 0,
         textCover: res.textCover === undefined ? null : res.textCover,
         textSpan: res.textSpan || 0,
+        strokeShare: rec.strokeShare || 0,
+        strokeWidth: rec.strokeWidth || 0,
         layout: res.layout,
       });
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
@@ -3205,9 +3207,15 @@ async function runExport(kind) {
       toast(`Wrote ${files} PDF${files === 1 ? '' : 's'}${skipped ? `, skipped ${skipped} page(s)` : ''}`);
     } else if (kind === 'csv') {
       btn.textContent = 'Writing CSV…';
-      const publishedOnly = flaggedCount() > 0;
-      await exportDublinCoreCsv(archive, log, { publicOnly: publishedOnly });
-      toast(publishedOnly ? 'CSV written (flagged pages excluded)' : 'Dublin Core CSV written');
+      /* A page carrying private text is still a page of the catalogue. This used to hand the
+         whole file to `publicOnly` the moment one page was flagged, so two membership forms
+         left the CSV without anyone deciding that (2026-12-06: 12 rows for 14 pages). The
+         flag is in the record; the row is not dropped, and the toast says so. */
+      await exportDublinCoreCsv(archive, log);
+      const flagged = flaggedCount();
+      toast(flagged
+        ? `Dublin Core CSV written — ${flagged} page(s) carry private text and are flagged`
+        : 'Dublin Core CSV written');
     } else {
       btn.textContent = 'Writing…';
       await exportJsonl(archive, log);

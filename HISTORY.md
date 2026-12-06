@@ -4,6 +4,31 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-06 (fifty-ninth round) — both sub-95% stages cleared, and why each was wrong
+
+The accuracy lane's two misses are fixed in the app: two identical runs (24 and 25) print
+**14/14 pages, OCR 100% characters and bag F1, material 14/14, PII 14/14, documents 6/6,
+saving 14/14 (page, kept frame and SHA, JSONL), CSV 14/14 overall and 6/6 per document,
+viewer 14/14, six PDFs for six documents**. Four later runs (26, 29, 35, 36) on the same
+build produced 13 CSV rows for 14 pages, two (31, 33) lost a page to the fake camera's window,
+and one (34) had an empty OCR page — the lane is not stable, and the CSV row is open in
+`TODO.md`, not papered over.
+
+**Material 10/14 → 14/14.** The four plates are drawings; their 128 px ink, edges and
+mid-tone share all sat inside the typed-page range. The new measure is the largest connected
+ink component that does not touch the sheet's edge: 0.51 of the page's height on every plate,
+at most 0.135 on every typed page (the numbers are in `testbed/crossnet/README.md`), applied
+in `classifyPage` and kept in `refineMaterial` under 80 words. Two things the lane taught:
+the stored page is `cropToBox`'s sheet **plus its 6% table margin**, one dark frame that
+spanned 0.92–0.97 of every page (the first version filed all 14 `graphic`, 5/14) — the sheet is
+now found inside the crop and inset past that margin; and a capture taken before the ack could
+duplicate the page in flight, so the phone now waits for the ack (`?v=11`).
+
+**Dublin Core CSV 12/14 → 14/14.** Not `repeatOf` — that stays 0, with 3 candidates
+proposed for a person. `runExport('csv')` passed `publicOnly: flaggedCount() > 0`, so two
+membership forms left the catalogue because one page carried private text. The export writes
+every page now and says how many are flagged.
+
 ## 2026-12-06 (fifty-eighth round) — the second machine, measuring instead of plumbing
 
 The Codespace lane from the fifty-seventh round was a plumbing check: its fake camera was a

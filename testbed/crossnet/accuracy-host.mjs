@@ -102,16 +102,18 @@ if (opened) {
   await eval_(`(() => { const d = document.querySelector('#export-dialog'); if (d.open) d.close(); return true; })()`);
 }
 
-const dump = await eval_(`(async () => {
+const dump = await eval_(`(async () => { try {
   const a = window.__SB.archive;
   const pages = a.pages.map((p) => ({
     pageId: p.pageId, docId: p.docId, seq: p.seq, bytes: p.bytes, sha: p.sha,
     relativePath: p.relativePath, originalPath: p.originalPath, originalBytes: p.originalBytes,
     status: p.status, ocr: p.ocrStatus, conf: p.ocrConf, text: p.ocrText || '',
     material: p.material, pii: p.piiFlags || [], crop: !!p.crop,
+    repeatOf: p.repeatOf || null, repeatCandidateOf: p.repeatCandidateOf || null,
     features: { ink: p.inkCoverage, sheetInk: p.sheetInk, edges: p.edges,
       colour: p.colourfulness, spread: p.spread, rowGap: p.rowGap,
-      textCover: p.textCover, textSpan: p.textSpan, photo: p.photoShare },
+      textCover: p.textCover, textSpan: p.textSpan, photo: p.photoShare,
+      stroke: p.strokeShare, strokeW: p.strokeWidth },
     station: p.stationId, volunteer: p.volunteerName, reviewCleared: p.reviewCleared,
     needsCitation: p.needsCitation, duplicates: (p.duplicates || []).length,
     collection: p.collection,
@@ -153,12 +155,17 @@ const dump = await eval_(`(async () => {
   return {
     collection: a.collection, pages, list, sizes, shas, jsonl, csv, csvName,
     viewerBytes: viewer.length, dataBytes: data.length,
+    csvHas: pages.map((p) => ({
+      pageId: p.pageId,
+      row: !!(csv && csv.includes(p.pageId + ',')),
+    })),
     dataHasText: pages.map((p) => ({
       pageId: p.pageId, inData: data.includes(p.pageId),
       textInData: p.text ? data.includes(p.text.slice(0, 20)) : null,
     })),
     viewerHas: pages.map((p) => ({ pageId: p.pageId, inViewer: viewer.includes(p.pageId) })),
   };
+} catch (e) { return { dumpError: String((e && e.stack) || e) }; }
 })()`);
 
 /* ---- compare ------------------------------------------------------------------------- */
@@ -239,6 +246,8 @@ const rows = truth.map((t, i) => {
     pageOk, origOk,
     jsonlOk: !!line, roundTripChars: line ? +charAcc(line.ocrText || '', t.text).toFixed(4) : 0,
     dataInViewer: (dump.dataHasText.find((d) => d.pageId === got.pageId) || {}).inData,
+    csvRow: (dump.csvHas.find((d) => d.pageId === got.pageId) || {}).row,
+    repeatOf: got.repeatOf, repeatCandidateOf: got.repeatCandidateOf,
     textInData: (dump.dataHasText.find((d) => d.pageId === got.pageId) || {}).textInData,
     text: (got.text || '').slice(0, 46),
   };
@@ -284,6 +293,10 @@ const overall = {
   savingOrig: `${scored.filter((r) => r.origOk).length}/${scored.length}`,
   jsonl: `${scored.filter((r) => r.jsonlOk).length}/${scored.length}`,
   viewerData: `${scored.filter((r) => r.dataInViewer).length}/${scored.length}`,
+  csvOverall: `${scored.filter((r) => r.csvRow).length}/${scored.length}`,
+  csvByDoc: `${documentRows.filter((d) => d.right && d.pages > 0 && truth.filter((t) => t.docId === d.docId).every((t) => (scored.find((r) => r.truthPageId === t.pageId) || {}).csvRow)).length}/${documentRows.length}`,
+  repeatsMarked: scored.filter((r) => r.repeatOf).length,
+  repeatCandidates: scored.filter((r) => r.repeatCandidateOf).length,
   documents: `${documentRows.filter((d) => d.right).length}/${documentRows.length}`,
   below95: scored.filter((r) => r.chars < 0.95 || r.bag < 0.95).map((r) => r.pageId),
   unsavedCaptures: captures.filter((c) => !c.sent).map((c) => c.pageId),

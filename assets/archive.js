@@ -67,13 +67,14 @@ export async function makeThumb(blob, maxW = 220, quality = 0.62) {
  * page.
  * ------------------------------------------------------------------ */
 export async function classifyPage(blob) {
-  const bmp = await createImageBitmap(blob, { resizeWidth: 128, resizeHeight: 128, resizeQuality: 'low' });
+  /* Full resolution, drawn down for the cheap pass: the stroke pass below needs the sheet's
+     real pixels, and a 128 px sample cannot keep a 1–2 px drawing line connected. */
+  const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0, 128, 128);
-  if (bmp.close) bmp.close();
   const d = g.getImageData(0, 0, 128, 128).data;
   const n = 128 * 128;
   const CELL = 16;                       // 8×8 grid over the 128 px sample
@@ -190,7 +191,126 @@ export async function classifyPage(blob) {
   /* Pixel-only verdict, so a job with OCR switched off still files a map as an image. */
   else if (spread >= 0.8 && rowGap < 0.2) material = 'graphic';
 
-  return { material, inkCoverage, sheetInk: sheetInkCoverage, edges: edgeDensity, colourfulness, spread, rowGap, meanLum, photoShare };
+  /* A drawing's strokes run across the sheet; a line of type is bounded by its own size.
+   *
+   * Measured on the source imagery at the resolution the app receives (testbed/realistic/*.jpg,
+   * cropped to the sheet, inset 4%, sampled at an 800 px long edge): the largest connected ink
+   * component that does not touch the edge spans **51.0–51.4% of the page's height over 33% of
+   * its width on all four plates**, and **at most 13.5% of the height on every typed page**
+   * (title plate 5.0%, index card 3.3%, record card 3.4%, intake form 3.1%, annotated mount
+   * 13.5% — its photograph's edge). At 128 px the same strokes fall apart into fragments, so
+   * this is a second pass at 800 px, and only when the cheap verdict is `text`: a page already
+   * filed `graphic` pays nothing. */
+  let strokeShare = 0;
+  let strokeWidth = 0;
+  if (material === 'text') {
+    try {
+      const probe = await strokeSample(bmp, bx0, by0, bx1, by1);
+      if (probe) {
+        strokeShare = probe.height; strokeWidth = probe.width;
+      }
+    } catch { /* a failed probe leaves the pixel verdict alone */ }
+  }
+  /* The same rule where OCR is off: the stroke is pixels, so it needs no reader. */
+  if (material === 'text' && strokeShare >= 0.3 && strokeWidth >= 0.15) material = 'graphic';
+  if (bmp.close) bmp.close();
+
+  return { material, inkCoverage, sheetInk: sheetInkCoverage, edges: edgeDensity, colourfulness, spread, rowGap, meanLum, photoShare, strokeShare, strokeWidth };
+}
+
+/** The longest ink stroke on the sheet, as shares of the page's height and width. */
+async function strokeSample(bmp, bx0, by0, bx1, by1) {
+  const fx0 = bx0 / 128;
+  const fx1 = (bx1 + 1) / 128;
+  const fy0 = by0 / 128;
+  const fy1 = (by1 + 1) / 128;
+  /* `cropToBox` keeps a 6% table margin around the sheet, and that margin is one dark frame:
+     measured in the lane at 0.92–0.97 of the page's height on every page until it was cut. The
+     sheet is inset past that margin, so the frame is not a stroke. */
+  const ix = (fx1 - fx0) * 0.09;
+  const iy = (fy1 - fy0) * 0.09;
+  const sx = Math.max(0, (fx0 + ix) * bmp.width);
+  const sx1 = Math.min(bmp.width, (fx1 - ix) * bmp.width);
+  const sy = Math.max(0, (fy0 + iy) * bmp.height);
+  const sy1 = Math.min(bmp.height, (fy1 - iy) * bmp.height);
+  const cw = sx1 - sx;
+  const ch = sy1 - sy;
+  if (cw < 32 || ch < 32) return null;
+  const scale = Math.min(1, 800 / Math.max(cw, ch));
+  const pw = Math.max(1, Math.round(cw * scale));
+  const ph = Math.max(1, Math.round(ch * scale));
+  const c = document.createElement('canvas');
+  c.width = pw;
+  c.height = ph;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, sx, sy, cw, ch, 0, 0, pw, ph);
+  const d = g.getImageData(0, 0, pw, ph).data;
+  const n = pw * ph;
+  const lum = new Uint8Array(n);
+  for (let i = 0; i < n; i++) lum[i] = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) hist[lum[i]]++;
+  let acc = 0;
+  let paper = 255;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.9) { paper = v; break; } }
+  /* The stored page is the sheet *plus a 6% table margin* (`cropToBox`'s own margin), so the
+     frame is not the sheet: find the paper inside it, as the cheap pass does. Otherwise the
+     table around the page is one dark component framing the whole crop — measured 0.92–0.97 on
+     every page of the bed until this was added. */
+  let qx0 = pw, qy0 = ph, qx1 = -1, qy1 = -1;
+  for (let y = 0; y < ph; y++) {
+    for (let x = 0; x < pw; x++) {
+      if (lum[y * pw + x] >= paper - 55) {
+        if (x < qx0) qx0 = x;
+        if (x > qx1) qx1 = x;
+        if (y < qy0) qy0 = y;
+        if (y > qy1) qy1 = y;
+      }
+    }
+  }
+  if (qx1 < 0 || (qx1 - qx0 + 1) * (qy1 - qy0 + 1) < n * 0.35) { qx0 = 0; qy0 = 0; qx1 = pw - 1; qy1 = ph - 1; }
+  const ink = new Uint8Array(n);
+  let inkCount = 0;
+  const qw = qx1 - qx0 + 1;
+  const qh = qy1 - qy0 + 1;
+  for (let y = qy0; y <= qy1; y++) {
+    for (let x = qx0; x <= qx1; x++) if (lum[y * pw + x] < paper - 60) { ink[y * pw + x] = 1; inkCount++; }
+  }
+  if (!inkCount) return null;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(inkCount);
+  let best = 0, bestH = 0, bestW = 0;
+  for (let start = 0; start < n; start++) {
+    if (!ink[start] || seen[start]) continue;
+    let top = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    let count = 0, minx = pw, maxx = -1, miny = ph, maxy = -1, edge = false;
+    while (top) {
+      const i = stack[--top];
+      count++;
+      const y = (i / pw) | 0;
+      const x = i - y * pw;
+      if (x <= qx0 + 1 || y <= qy0 + 1 || x >= qx1 - 1 || y >= qy1 - 1) edge = true;
+      if (x < minx) minx = x;
+      if (x > maxx) maxx = x;
+      if (y < miny) miny = y;
+      if (y > maxy) maxy = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= ph) continue;
+        const row = yy * pw;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= pw) continue;
+          const j = row + xx;
+          if (ink[j] && !seen[j]) { seen[j] = 1; stack[top++] = j; }
+        }
+      }
+    }
+    if (!edge && count > best) { best = count; bestH = maxy - miny + 1; bestW = maxx - minx + 1; }
+  }
+  return { height: +(bestH / qh).toFixed(3), width: +(bestW / qw).toFixed(3) };
 }
 
 /**
@@ -208,7 +328,7 @@ export async function classifyPage(blob) {
  */
 export function refineMaterial(base, {
   words = 0, conf = 0, spread = 0, rowGap = 1, inkCoverage = 0, colourfulness = 0, layout = null,
-  edges = 0, textCover = null, textSpan = 0,
+  edges = 0, textCover = null, textSpan = 0, strokeShare = 0, strokeWidth = 0,
 } = {}) {
   const score = words * Math.max(0, Math.min(1, conf / 100));
   if (base === 'blank') {
@@ -221,6 +341,11 @@ export function refineMaterial(base, {
      which must not become "no edges": only a measured value decides. */
   if (words < 5 && edges > 0 && edges < 0.045) return 'blank';
   if (words < 5) return 'graphic';
+  /* A plate's caption is a few words under a drawing, and the words alone call it a page of
+     writing. The stroke does not: measured on the source imagery, a plate's largest stroke runs
+     51% of the page's height over 33% of its width, while a typed page's longest stroke is at
+     most 13.5% of the height. Under 80 words is a caption, not a letter. */
+  if (strokeShare >= 0.3 && strokeWidth >= 0.15 && words < 80) return 'graphic';
   /* A vivid sheet with a caption is a poster, not a letter — colour wins until the page
      carries enough words to be a document in its own right. */
   if (colourfulness >= 0.5 && words < 200) return 'graphic';
@@ -1009,6 +1134,9 @@ export class Archive {
       captionBy: '',
       inkCoverage: capture.inkCoverage || 0,
       photoShare: capture.photoShare || 0,
+      /* The longest ink stroke, measured at 800 px: a drawing against a line of type. */
+      strokeShare: capture.strokeShare || 0,
+      strokeWidth: capture.strokeWidth || 0,
       /* Ink measured inside the sheet, against the paper's own level. */
       sheetInk: capture.sheetInk || 0,
       /* Share of sharp pixel steps: a shadow is smooth, a mark is not. */
