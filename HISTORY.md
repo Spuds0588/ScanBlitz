@@ -4,6 +4,36 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-06 (sixty-first round) — a dim desk bed, and a page prepared for it
+
+The lane had only ever measured a clean render, so its 100%s said nothing about a page
+photographed on a desk. `testbed/realistic.py` now renders named capture profiles of the same
+14 ground-truth pages — `mild` (the daylight bed it always rendered) and `desk` (falloff 34%,
+keystone 5%, tilt 1.4–2.6°, a 26% curl over the near edge, 3 px hand motion, noise 8, JPEG 58,
+off-centre framing, a warm lamp) — and `testbed/realistic-desk.json` is the record. `bash
+testbed/crossnet/accuracy.sh` with no arguments runs both beds.
+
+Measured on the desk bed first: **86.6% characters, 80.6% bag F1**. The reader is now given
+the page with the camera taken out of it: the paper level of every 24-px block flattens the
+lamp's falloff, and a block far below the frame's own 85th percentile is the table at the edge,
+clamped to 55% of it (`|` at the start of every line came from that edge). OCR for a drawn
+sheet keeps its caption, not the strokes the reader returns as text, a token with no letter or
+digit is not a word, and a two-column split needs each half to carry a quarter of the page's
+ink. After: **98.23% characters, 91.37% bag F1**.
+
+The same preparation on the clean bed cost up to 30 points: a crisp index card read as
+`EE, STR I TE i RR Ne I`, a plate's `PLATE 1` heading cut by the 2% trim, and 2.2× reading
+96.7% against 1.6×'s 98.2%. Enlargement, unsharp and trim are gone; on a page that is already
+the frame the paper level is the page's own, so the page comes back unchanged. Clean bed:
+**100% at every stage, PII 14/14**. Desk bed: everything 100% except the OCR bag F1 (91.37%)
+and one membership form's PII (13/14) — the open gap, named in the README and `TODO.md`, not
+papered over. A drawn sheet's caption read on its own (at its size and at twice it) returned
+the same wrong word, so the caption is not recoverable from blurred pixels by re-reading them;
+measured three times, reverted.
+
+Two consecutive runs of the final build (b and f) agree: clean **100.00 / 100.00 / 14**, desk
+**98.23 / 91.37 / 13**.
+
 ## 2026-12-06 (sixtieth round) — the CSV race named, and three clean runs
 
 The 13-rows-for-14-pages disagreement was not the CSV writer skipping a page: **the export

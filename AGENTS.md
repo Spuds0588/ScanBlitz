@@ -256,8 +256,17 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    height against at most 0.135); a page carrying private text no longer takes the whole CSV's
    rows with it; and **page commits run behind one tail that every export awaits**, because
    the export used to build its snapshot while the last page was still committing (13 rows for
-   14 pages, measured). It still cannot do: no real phone or cellular, a clean render rather
-   than a dim photograph, and TURN/latency. Three traps it cost: the host is **one per browser**
+   14 pages, measured). **The lane now runs two beds, and a number only counts on both**
+   (2026-12-06): `testbed/realistic.json` is the clean render and `testbed/realistic-desk.json`
+   is the same 14 ground-truth pages photographed on a desk (34% lamp falloff, 5% keystone, a
+   1.4–2.6° tilt, a 26% curl over the near edge, 3 px hand motion, noise 8, JPEG 58,
+   off-centre, warm lamp); `bash testbed/crossnet/accuracy.sh` with no arguments runs both.
+   Clean bed: **100% at every stage, PII 14/14**. Desk bed: **98.23% characters, 91.37% bag F1,
+   PII 13/14**, everything else 100% — the reader on blurred small type is the open gap, and a
+   caption re-read at its own size and at 2× returned the same wrong word (measured, reverted).
+   The preparation is **the paper level only** (24-px block paper, the table clamped to 55% of
+   the frame's paper): an enlargement, an unsharp and a 2% trim each cost a clean page up to 30
+   points, measured. Three traps it cost: the host is **one per browser**
    (close other tabs or it refuses to boot), a **lender only gets work when the host is behind**
    (wait for its `text reader ready` before pages exist), and `ocrEnabled` is **fixed at session
    start** — a session started with reading off queues nothing at all.

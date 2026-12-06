@@ -27,7 +27,8 @@ The command:
 
 1. starts the Codespace through the API (`gh api -X POST /user/codespaces/<name>/start`; this
    `gh` has no `codespace start`), polling until it is `Available`;
-2. builds the clip with `build-y4m.py` from `testbed/realistic.json` — a Y4M at the app's own
+2. builds one clip per capture profile with `build-y4m.py` — `testbed/realistic.json` (the
+   clean bed) and `testbed/realistic-desk.json` (the desk bed, below) — a Y4M at the app's own
    page size (1800×2400, the app's stored JPEG q0.86), one frame per page, **5 s apart**, with
    a 4 s dark lead-in; landscape pages are letterboxed, which is what a phone held upright sees;
 3. uploads it by ssh stdin (`gh codespace cp` mangles the destination);
@@ -48,7 +49,9 @@ The command:
 ## Ground truth
 
 `testbed/realistic.json`: 14 pages in six documents, each an exact 1800×2400 / 2400×1500 sheet
-carrying the text a Harbour Point volunteer would photograph.
+carrying the text a Harbour Point volunteer would photograph. `testbed/realistic-desk.json`: the
+same 14 pages, same ids and same text, captured on the desk bed (`testbed/realistic.py --profile
+desk`) — the ground truth does not change between profiles, only the capture does.
 
 | # | page | document | material | PII | what it is |
 | --- | --- | --- | --- | --- | --- |
@@ -71,10 +74,33 @@ Each document is one source document a volunteer would scan as one session, so `
 is the real product flow — and it is what the doc grouping, the folder names, the PDFs and the
 CSV are checked against.
 
+## The capture profiles
+
+A phone on a desk is not a flatbed: the lamp is on one side, the shot is taken off-axis from
+above, the page has been handled, and the reader sees a JPEG. `testbed/realistic.py` renders
+one named profile of the same 14 ground-truth pages per run, so a number can be compared with
+the clean bed's and with an earlier profile's:
+
+| Profile | What it renders | Why it is representative |
+| --- | --- | --- |
+| `clean` | the sheet as the app's own page at 1800×2400 / 2400×1500, JPEG q0.86 | the floor: a page that never met a camera, the bed the lane always measured |
+| `mild` | the daylight bed: soft window light, a 1–3° shelf tilt, a light gaussian and JPEG | a careful volunteer at a bright table, the best a desk photo gets |
+| `desk` | the reading-room desk: 34% light falloff from one warm lamp, a 5% keystone, a 1.4–2.6° tilt, a 26% page curl over the near edge, 3 px hand motion, gaussian noise 8, JPEG 58, off-centre framing | a volunteer's page under a table lamp in December, held in one hand and shot with the other |
+
+The desk capture is chosen to be *hard but real*: the loss thresholds are the ones a phone
+shows at 200 dpi on an 1800-px sheet, not a new degradation invented to break the reader.
+The curl is over the near edge only (where a table's edge turns up in the photo), the lamp is
+warm (a reading-room incandescent), and the motion is one hand's shake at a 1/15 s exposure.
+Anything worse than this — a page past legibility, a pencil rubbing — is not in the bed, and
+is not something to tune a threshold on.
+
 ## What it measured (2026-12-06, final build)
 
-**Three consecutive runs of the final build (42, 43, 44) print every stage at 100%,** each with
-14 CSV rows for 14 pages, `repeatOf` 0 and 3 flagged candidates still candidates:
+The lane's no-argument command now runs **both beds**, unresettable, and prints one table for
+each: `clean` is the floor, `desk` is the capture the app exists for.
+
+**Clean bed: every stage at 100%**, each with 14 CSV rows for 14 pages, `repeatOf` 0 and 3
+flagged candidates still candidates:
 
 | Stage | Runs 42 / 43 / 44 |
 | --- | --- |
@@ -89,10 +115,32 @@ CSV are checked against.
 | End documents: viewer data carries page and text | **14/14** each |
 | Re-shots proposed / marked by themselves | 3 / **0** each |
 
-The lane's own instrumentation shows why: `pagesBeforeCsv 14` in all three runs, where runs
-26/29/35/36/39/40/41 read **13** at the CSV press and 14 a moment later.
+**Desk bed (two consecutive runs of the final build, b and f agree):**
+
+| Stage | Desk bed |
+| --- | --- |
+| Pages captured → acknowledged → in `archive.pages` | **14 / 14** |
+| OCR characters / bag-of-words F1 / round trip | **98.23% / 91.37% / 98.23%** |
+| Metadata: material | **14/14** |
+| Metadata: PII | **13/14** — one membership form, short |
+| Metadata: document grouping | **6/6** |
+| Saving: page, kept frame + SHA-256, JSONL line | **14/14** |
+| End documents: PDFs | **6 for 6 documents** |
+| End documents: Dublin Core CSV, overall / per doc | **14/14, 6/6** |
+| End documents: viewer data carries page and text | **14/14** |
+| Re-shots proposed / marked by themselves | 3 / **0** |
+
+The per-page table is in the run's output. What is short is the reader on blurred small type:
+the plates' captions (`Rockport` read `Reckpert`, `Ann` read `Anm`, 77–81% of their words) and
+one record card's digits (`No. 2026.14` read `Neo. 2826.14`). Everything else on that bed is
+at 100%.
+
+**The lane's own instrumentation shows the CSV disagreement is gone on both beds:**
+`pagesBeforeCsv 14` in every run, where runs 26/29/35/36/39/40/41 read **13** at the CSV press
+and 14 a moment later.
 
 ## What was wrong, and where it was fixed
+
 
 **The CSV disagreement (13 rows for 14 pages) was an app race, not the measurement.** Page
 commits were started fire-and-forget as each frame arrived, so the last page could still be
@@ -124,11 +172,40 @@ fake camera's window in runs 31/33; the 5 s clip has run four times since with n
 no duplicated page) and by the export/readiness fixes above (no transient empty OCR page since
 run 34).
 
+**The desk bed was read as a clean page, and the reader was given the camera's damage.** Before
+any preparation the desk bed read **86.6% characters and 80.6% bag F1**; the same page prepared
+reads **98.23% and 91.37%**. What preparation does, and why each part is what it is:
+
+- `preparePage` in `assets/ocr.js` measures the paper level in 24-px blocks (each block's own
+  85th percentile) and divides by it, so a 34% lamp falloff and a shadow across one corner are
+  taken out, not turned into glare. A block far below the *frame's* own paper level is the table
+  the crop left at the edge; it is clamped to 55% of it, because dividing by the table turned it
+  into a white bar whose edge the reader read as `|` at the start of every line.
+- **Nothing else.** An enlargement and a light unsharp of the same page cost the clean bed up to
+  30 points (a crisp index card read as `EE, STR I TE i RR Ne I`; a plate's `PLATE 1` heading was
+  cut by a 2% trim; and 2.2× read 96.7% where 1.6× read 98.2%). On a page that is already the
+  frame (a render, a shared copy) the paper level is the page's own, so the page comes back
+  unchanged — that is what keeps the clean bed at 100%.
+- `cleanText` in `assets/ocr.js`: a token with no letter or digit is the crop's edge, not a word
+  of the page, so leading and trailing ones are dropped (`| ACCESSION RECORD`, a bare `Be` line).
+- The two-column split now needs each half to carry a quarter of the page's ink: a single-column
+  record card's empty margin had fired it, reading `HARBOR POINT HISTOR` / `ICAL SOCIETY`.
+- OCR for a drawn sheet keeps its caption, not the strokes the reader returns as text.
+- The SSN rule accepts the space a reader puts inside a number, on the measured `219-09-452 1`.
+
+A drawn sheet's caption was also read again on its own (the foot of the sheet), at its own size
+and at twice it, and returned the same wrong word; measured three times, it is not in the build.
+
 ## What it cannot do
 
-No real phone, no cellular, no camera optics: a frame is a clean render, so OCR sees a perfect
-scan. A number of 100% here is the floor of the pipeline's accuracy, not a promise about a dim
-phone photo of a curled page. It also cannot say anything about TURN, latency or reconnect
-behaviour — that was the first round's job, and it stands: STUN-only connected a phone on
-another network in 1.2 s and a page crossed it with an ack, so never add TURN because a STUN
-probe shows a changing mapped port.
+**The desk bed's OCR bag F1 is 91.37% and one membership form's PII is missed (13/14), both
+from blurred small type, and neither is papered over.** The reader was given the page with the
+camera taken out of it (see below), which took the bed from 86.6% to 98.2% characters; the
+words the blur dissolved are still wrong. A second look at a drawn sheet's caption, at its own
+size and at twice it, returned the same wrong word, so it is not recoverable by re-reading the
+same pixels — a word list or a deconvolution is the next thing to measure, not another
+threshold. No real phone, no cellular, no camera optics: the desk bed is a render too, so it
+under-estimates a real hand-held shot in the same way. It also cannot say anything about
+TURN, latency or reconnect behaviour — that was the first round's job, and it stands:
+STUN-only connected a phone on another network in 1.2 s and a page crossed it with an ack, so
+never add TURN because a STUN probe shows a changing mapped port.

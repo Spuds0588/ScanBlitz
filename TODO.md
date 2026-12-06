@@ -243,7 +243,19 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [ ] **Take the dense-token rule off a hard 80 words.** A 77-word page passes on the frame and fails on the cut; total characters over lines (400+ for that page, nothing on this bed reaches it) is the stabler measure
 - [ ] **Show the original frame in the review dialog** when the page was cut: `originalPath` is on the record and the seals are one click away, but nothing surfaces it
 - [ ] **OCR is unstable on tilted phone photos.** The same page measured 1052 / 543 / 240 words from the frame, the cut and the cut plus a border — pages within ±20% of a word threshold flip run to run (see the OCR pre-processing item above)
-- [ ] **OCR pre-processing.** No greyscale, binarisation or deskew: a 35°-angled page returns noise at conf 24–29 while flat print reads at 82–84. Add it and re-measure accuracy and time on the same 194 pages (now 16.4 s median, 26.7 s on newsprint, 59 min total).
+- [x] **OCR pre-processing.** The page is greyscaled and its paper level flattened in 24-px
+      blocks (a desk capture's lamp falloff and the table at the edge), and its tilt is measured
+      from the sharpness of the horizontal projection, refined in tenths and turned square
+      (2026-12-06). Measured on the realistic capture bed, not the 194-page photograph bed yet.
+- [x] A realistic desk capture of the same 14 ground-truth pages (`testbed/realistic-desk.json`)
+      and a lane command that runs both beds with no arguments; desk bed **98.23% characters**,
+      clean bed **100%** — `testbed/crossnet/README.md`
+- [ ] **The desk bed's OCR bag F1 is 91.37% (characters 98.23%)** — blurred small type: the
+      plates' captions (`Rockport` read `Reckpert`, `Ann` `Anm`) and one record card's digits
+      (`No. 2026.14` `Neo. 2826.14`). A caption re-read at its own size and at 2x returned
+      the same words (measured, reverted). A word list or a deconvolution is the next thing to
+      measure — not another threshold.
+- [ ] **One membership form's PII on the desk bed (13/14)** — the same blurred small type.
 - [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).
 - [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.
