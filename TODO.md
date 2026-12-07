@@ -526,6 +526,16 @@ changed: nothing it measured is a threshold.
       32 photograph and 36 book pages against `results-2026-12-03k.json`: confidence
       **30.41 → 30.41** and **34.19 → 34.19**, **0 of 68** pages lost a word of three letters or
       more, so the "own bytes" preparation regressed nothing and is not gated.
+- [x] **"The legitimate re-shot still carries `repeatOf`" — no bed page carries a repeat label,
+      so nothing is missing.** Checked in `testbed/realistic.json` and `testbed/realistic-desk.json`:
+      14 pages each, 6 documents, 2 captures, page keys `capture, docId, family, file, kind,
+      material, pageId, pii, seq, text, words` and **no** repeat/reshot/duplicate field anywhere;
+      the only `repeat` matches in `testbed/*.py|*.json` are `fetch.py`'s `--source` help and
+      `targets.py`'s docstring. Five pairs share byte-identical text and each is `seq` 1/2 (or
+      1–4) **of one document**, not a second capture of one page. Runs 45/46 on the final build
+      therefore report `repeatCandidates` 3 and `repeatsMarked` 0 on both beds, with the record,
+      intake and annotated pairs as the three candidates. Recorded in `testbed/crossnet/README.md`;
+      no testbed page, threshold or ground-truth token was changed.
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its

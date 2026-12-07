@@ -188,6 +188,50 @@ classifier already said `graphic` in both runs, and their OCR is noise at confid
 (`ws pp a Vir Oo Bodie od B@ A Rg rT`), so the stroke rule now agrees with the pixels instead of
 overruling them under the 80-word bar.
 
+### Is there a re-shot in the bed that must carry `repeatOf`? No — this is the check
+
+The clause "the legitimate re-shot still carries `repeatOf`" asks whether either bed holds a page
+whose ground truth says a person should mark it as the same page as another. Neither bed does.
+The ground truth is `testbed/realistic.json` and `testbed/realistic-desk.json`, and this is the
+check, reproducible as written:
+
+```bash
+python3 - <<'EOF'
+import json
+for f in ('testbed/realistic.json', 'testbed/realistic-desk.json'):
+    d = json.load(open(f))
+    print(f, len(d['pages']), 'pages,', d['documents'], 'documents,', d['captures'], 'captures')
+    print('  keys:', sorted({k for p in d['pages'] for k in p}))
+    print('  repeat-ish keys:', sorted({k for p in d['pages'] for k in p if 'repeat' in k.lower()}))
+EOF
+# testbed/realistic.json       14 pages, 6 documents, 2 captures
+#   keys: ['capture','docId','family','file','kind','material','pageId','pageSize','pii','seq','text','words']
+#   repeat-ish keys: []
+# testbed/realistic-desk.json  14 pages, 6 documents, 2 captures — the same, with a capture profile
+grep -rni "repeat\|reshot\|duplicate" testbed/*.py testbed/*.json
+# only fetch.py's `--source` help ("repeat it for more than one") and targets.py's docstring
+```
+
+There is no repeat, re-shot or duplicate field on any page of either bed, and nothing in the
+generators (`testbed/pages.py`, `testbed/realistic.py`) emits one. `documents` and `captures` are
+counts, not lists.
+
+What the ground truth *does* have is five pairs of pages with byte-identical text, and every one
+of them is two pages of **one document**, not one page captured twice: `seq` 1 and 2 of
+`real-titleplate`, `real-record-card` and `real-annotated`, and `seq` 1/2 and 3/4 of
+`real-plate`. A form and its copy inside one document are exactly what the exports must keep, and
+they are why `repeatOf` is 0. (The intake-form pages are a pair too, with different text on each
+page, and the app proposes them for the same reason it proposes the others: the two pages come
+off one template.)
+
+So this clause is closed by evidence rather than by assumption: on the final build both beds
+report **`repeatCandidates` 3, `repeatsMarked` 0** (runs 45 and 46), the three candidates are the
+record, intake and annotated pairs — each `seq` 1 and 2 of one document, each still in the PDFs,
+the viewer and the CSV — and no bed page is expected to carry `repeatOf`. Adding such a label
+would mean editing ground truth to answer a question the ground truth does not ask. The flag
+itself is untouched: only the gallery's **Same page** click sets `repeatOf`, and only then does a
+page leave the exports (`AGENTS.md` §11.1).
+
 ## What was wrong, and where it was fixed
 
 
