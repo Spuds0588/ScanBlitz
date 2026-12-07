@@ -263,8 +263,8 @@ Three fixes, none of them a gate:
 
 Measured on the desk bed, same capture and same lane command, no threshold touched: overall
 **98.93% → 99.21% characters, 95.06% → 96.75% bag F1**, and per page `plate 1a 93.75 → 100.00`,
-`plate 1b 90.32 → 96.77`, `intake b 92.96 → 97.22`, both letters `93.33 → 96.67`. Six pages were
-already at or above 95% and stayed there.
+`plate 1b 90.32 → 96.77`, `intake b 92.96 → 97.22`, both letters `93.33 → 96.67`. The other
+five pages were already at or above 95% and stayed there (title plates, index card b, intake a).
 
 **Four pages stay under the bar on the bag measure, and the reason is evidence, not a gate.**
 `Ann` is a proper noun: the word list has no `ann`, and the collection never prints the name
