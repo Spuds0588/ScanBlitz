@@ -2053,7 +2053,7 @@ async function pumpOcr() {
          bed's reads are passed through unchanged. */
       const lex = sessionLexicon(rec.pageId);
       const fixed = soft
-        ? ocr.correctByWordList(ocr.correctByLexicon(ocr.fixFieldDigits(read), lex), WORDS)
+        ? ocr.correctByWordList(ocr.correctByLexicon(ocr.fixFieldWords(ocr.fixFieldDigits(read)), lex), WORDS)
         : read;
       const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
       const words = (fixed || '').split(/\s+/).filter(Boolean).length;

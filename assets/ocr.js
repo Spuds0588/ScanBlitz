@@ -499,6 +499,39 @@ export async function recognize(image, log = null) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
+      /* A short page that measured soft is read once more, enlarged: at 15 words the plate's
+         caption is read at confidence 70-73 on the desk bed, and the reader settles `Ann` as
+         `Anm` because a stroke it joined at that size stays joined. The same page drawn at 2.5
+         times its size and asked of the sparse reader reads every word of both copies at 84-89
+         (`Ann`, `Elizabeth`, `drawing` all back). Kept only by the acceptance rule the sparse
+         pass already uses — 8 points surer and most of the page's words kept — so a page that
+         already reads at 95 keeps its own read, and the enlarged copy is only made for a page
+         whose own lines the reader was unsure of. */
+      if (lastBlurPx >= 2.5 && !split && (data.lines || []).some((l) => l.text && (l.confidence || 0) < 80)) {
+        try {
+          const bmp = await createImageBitmap(src);
+          const big = document.createElement('canvas');
+          big.width = Math.max(1, Math.round(bmp.width * 2.5));
+          big.height = Math.max(1, Math.round(bmp.height * 2.5));
+          const bg = big.getContext('2d', { willReadFrequently: true });
+          bg.imageSmoothingQuality = 'high';
+          bg.drawImage(bmp, 0, 0, big.width, big.height);
+          if (bmp.close) bmp.close();
+          const sw = await initSparse(log);
+          const alt = await Promise.race([sw.recognize(big), stopped]);
+          const altText = (alt.data.text || '').replace(/\r/g, '').trim();
+          const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
+          const surer = altConf >= confidence + 8 && wordsIn(altText) >= Math.max(5, wordsIn(text) - 6);
+          if (altConf >= 60 && surer) {
+            data = alt.data;
+            boxes = boxesOf(data);
+            text = altText;
+            confidence = altConf;
+            sparse = true;
+            if (log) log.debug('enlarged read kept', Math.round(altConf));
+          }
+        } catch { /* a failed enlarged read leaves the page read as it was */ }
+      }
       /* A line the reader was not sure of is the line a second look can save, and the look
          has to change what reaches the reader: the line is cut from the page, enlarged to a
          comfortable type size, and read on its own, where the page's layout no longer pulls
@@ -1035,6 +1068,68 @@ function digitiseValue(value) {
   if (digits < 3 || digits / Math.max(1, solid.length) < 0.55 || !letters) return null;
   return value.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
 }
+/* The archive's own forms print a short, closed vocabulary after their labels, and the reader
+   loses exactly one stroke of it on a soft capture: the accession record's `Extent 4 boxes`
+   comes back `hoaxes` (a `b` joined to its neighbour's bowl, an `o` closed) and `Condition
+   good` comes back `goad`. The word list refuses both — `hoaxes` and `goad` are words, and
+   trading one real word for another is the trade that turned `FOLDER` into `harbor` — so the
+   evidence has to be the field's own, which is precise: this label admits these words and no
+   others. Bounded three ways: the label must be this form's own and at the start of its line,
+   the token must not already be a member, and exactly one member may be within two edits. A
+   token the field does not know is left for a person. */
+const FIELD_WORDS = [
+  ['Extent', ['boxes', 'box', 'folders', 'folder', 'volumes', 'volume', 'files', 'file',
+    'leaves', 'leaf', 'items', 'item', 'reels', 'reel', 'albums', 'album', 'cards', 'card',
+    'pages', 'page', 'sheets', 'sheet']],
+  ['Condition', ['excellent', 'good', 'fair', 'poor', 'fragile', 'stable', 'brittle']],
+];
+/** How many single-character edits separate two words, giving up above `max`. */
+function editsAtMost(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = new Uint16Array(b.length + 1);
+  let cur = new Uint16Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    let rowMin = cur[0];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cur[j] < rowMin) rowMin = cur[j];
+    }
+    if (rowMin > max) return max + 1;
+    const swap = prev; prev = cur; cur = swap;
+  }
+  return prev[b.length];
+}
+export function fixFieldWords(text) {
+  if (!text) return text;
+  return String(text).split('\n').map((line) => {
+    const t = line.trim();
+    if (!t || t.length < 6) return line;
+    for (const [label, words] of FIELD_WORDS) {
+      const m = new RegExp('^(?:' + label + ')(?!\\w)\\s*:?\\s+(\\S.*)$', 'i').exec(t);
+      if (!m) continue;
+      const value = m[1];
+      let changed = false;
+      const out = value.split(/(\s+)/).map((tok) => {
+        const core = tok.replace(/[^A-Za-z]/g, '');
+        if (core.length < 4) return tok;
+        const lower = core.toLowerCase();
+        if (words.indexOf(lower) >= 0) return tok;
+        const near = words.filter((w) => w.length >= 4 && editsAtMost(lower, w, 2) <= 2);
+        if (near.length !== 1) return tok;
+        changed = true;
+        const fix = /^[A-Z]/.test(core) ? near[0][0].toUpperCase() + near[0].slice(1) : near[0];
+        return tok.replace(core, fix);
+      });
+      if (!changed) continue;
+      const lead = line.slice(0, line.length - line.trimStart().length);
+      return lead + t.slice(0, t.length - value.length) + out.join('');
+    }
+    return line;
+  }).join('\n');
+}
+
 export function fixFieldDigits(text) {
   return String(text || '').split('\n').map((line) => {
     const t = line.trim();
