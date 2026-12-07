@@ -2072,10 +2072,21 @@ async function pumpOcr() {
         strokeWidth: rec.strokeWidth || 0,
         layout: res.layout,
       });
+      /* The repeat comparison key: the reader's own text with only the *session-independent*
+         correction on it (the vetted word list, a function of the text alone). Both sides of
+         the comparison are put through it, because the session lexicon cannot be part of the
+         key — it grows as the party is read, so a page stored early was corrected against
+         fewer words than the same text corrected now, and the two copies of one page were
+         being compared in two different normalisations. Measured: that is what dropped a
+         blurred pair under the word gate and took the desk bed from three candidates to two.
+         Persisting it keeps the comparison O(1) rather than re-correcting every stored page
+         on every arrival. */
+      const cmp = ocr.correctByWordList(res.text, WORDS);
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
       const material = materialAfterOcr(rec, refined);
       await archive.updatePage(rec.pageId, {
         ocrText: fixed,
+        ocrCompare: cmp,
         blurPx: res.blurPx === undefined ? null : res.blurPx,
         ocrStatus: 'done',
         ocrConf: Math.round(res.confidence || 0),
@@ -2107,12 +2118,10 @@ async function pumpOcr() {
          as one already in the archive? It only ever raises a question — a person decides —
          because boilerplate contracts differ by three fields and would otherwise be
          hidden from the exports without anyone noticing. */
-      /* `fixed`, not `res.text`: the page on file has been through the corrections, so
-         comparing the raw read against it asks whether `ihe` looks like `the`. Measured: the
-         word list pushed the three similar pages under the word gate and the bed reported no
-         candidates at all, with the comparison corrected on both sides they are candidates
-         again. */
-      const cand = findRepeatCandidate(archive.pages, fixed, { exceptId: rec.pageId, conf: res.confidence });
+      const cand = findRepeatCandidate(archive.pages, cmp, {
+        exceptId: rec.pageId, conf: res.confidence,
+        same: (p) => p.ocrCompare || ocr.correctByWordList(p.ocrText, WORDS),
+      });
       if (cand) {
         await archive.updatePage(rec.pageId, {
           repeatCandidateOf: cand.page.pageId,

@@ -712,7 +712,7 @@ export const STRONG_WORDS = 0.92;
  *
  * Returns `{ page, score, strong }` or null.
  */
-export function findRepeatCandidate(pages, text, { max = 800, exceptId = null, conf = 100 } = {}) {
+export function findRepeatCandidate(pages, text, { max = 800, exceptId = null, conf = 100, same = null } = {}) {
   /* Neither side of the comparison may be noise. A junk read can match another junk read on
      its digits alone, and the cost of that is a person being asked to adjudicate a page they
      never needed to see. */
@@ -725,13 +725,19 @@ export function findRepeatCandidate(pages, text, { max = 800, exceptId = null, c
     const p = pages[i];
     if (!p.ocrText || p.pageId === exceptId || p.repeatOf) continue;
     if ((p.ocrConf || 0) < READ_CONF) continue;
+    /* Both sides are measured in the same space. `text` has already been through the
+       corrections, so a page stored before those corrections existed would be compared as
+       `ihe` against `the` and fall under the word gate on exactly the tokens that make it the
+       same page. `same` puts the stored text through the same pipeline; it is a function of
+       the text alone, so the answer cannot drift as a session grows. */
+    const other = same ? same(p) : p.ocrText;
     /* Whole-text similarity is only a cheap filter now: it skips pages with nothing in
        common before the expensive token work, but it does not get to veto. A short page
        re-shot under different light loses whole shingles and would otherwise be missed. */
-    const score = textSimilarity(text, p.ocrText);
+    const score = textSimilarity(text, other);
     if (score < PREFILTER) continue;
     /* The decision belongs here: boilerplate fails on the tokens that carry identity. */
-    const s = strongSimilarity(text, p.ocrText);
+    const s = strongSimilarity(text, other);
     if (s.numbers < STRONG_NUMBERS || s.words < STRONG_WORDS) continue;
     if (score <= bestScore) continue;
     best = p;
