@@ -701,8 +701,18 @@ export function strongSimilarity(a, b) {
 }
 
 /* Numbers almost exactly; words with OCR damage allowed. Measured: re-shot 1.00 / 1.00,
-   the same template with three fields changed 0.55 / 0.80. */
-export const STRONG_NUMBERS = 0.9;
+   the same template with three fields changed 0.55 / 0.80.
+ *
+ * The number gate is 0.80, measured on the cross-network beds' own pages on 2026-12-07 rather
+ * than on fixtures. The tokeniser splits `No. 2026.14` into `2026` and `14`, so on one copy of
+ * the accession record that `2026` collides with the year it was received and the set carries
+ * one distinct number fewer than its twin: the pair lands at 0.800 and nothing about how
+ * numbers are matched lifts it, because the sets differ in size and not in agreement. The bed's
+ * three intended pairs measure 1.000, 0.900 and 0.800 (letters, intake form, accession record)
+ * on the desk bed and 1.000, 1.000, 1.000 on the clean bed, where nothing is misread; every
+ * other pair on either bed fails the whole-text prefilter before the gates. 0.80 therefore
+ * admits all three on both beds and nothing else, and the fixtures' boilerplate case is 0.55. */
+export const STRONG_NUMBERS = 0.8;
 export const STRONG_WORDS = 0.92;
 
 /**

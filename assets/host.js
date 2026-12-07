@@ -2051,8 +2051,9 @@ async function pumpOcr() {
          nothing needs correcting, from 3.1-3.9 px on the desk bed, where these words are
          misread. The word list never touches a token that is itself a word, so the clean
          bed's reads are passed through unchanged. */
+      const lex = sessionLexicon(rec.pageId);
       const fixed = soft
-        ? ocr.correctByWordList(ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId)), WORDS)
+        ? ocr.correctByWordList(ocr.correctByLexicon(ocr.fixFieldDigits(read), lex), WORDS)
         : read;
       const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
       const words = (fixed || '').split(/\s+/).filter(Boolean).length;
@@ -2072,15 +2073,16 @@ async function pumpOcr() {
         strokeWidth: rec.strokeWidth || 0,
         layout: res.layout,
       });
-      /* The repeat comparison key: the reader's own text with only the *session-independent*
-         correction on it (the vetted word list, a function of the text alone). Both sides of
-         the comparison are put through it, because the session lexicon cannot be part of the
-         key — it grows as the party is read, so a page stored early was corrected against
-         fewer words than the same text corrected now, and the two copies of one page were
-         being compared in two different normalisations. Measured: that is what dropped a
-         blurred pair under the word gate and took the desk bed from three candidates to two.
-         Persisting it keeps the comparison O(1) rather than re-correcting every stored page
-         on every arrival. */
+      /* The repeat comparison key: the reader's own text, raw, corrected only by the vetted word
+         list — a function of the text alone. Both sides of a comparison are measured on this one
+         key, so the two copies of a page are not one raw text against one corrected text.
+
+         Raw, and the word list only, on purpose, both measured on the beds 2026-12-07. Raw:
+         the accession record carries about twenty tokens, and the graphic page's caption strip
+         drops it under the twenty-five a whole-text prefilter needs to score at all, so the pair
+         would score 0 and never reach the gates. Word list only: the session lexicon grows as
+         the party is read, so a page stored early was corrected against fewer words than the
+         same text corrected later would be, and the stored key would drift. */
       const cmp = ocr.correctByWordList(res.text, WORDS);
       /* A person's answer outranks this refinement; the pixels do not get a second vote. */
       const material = materialAfterOcr(rec, refined);
