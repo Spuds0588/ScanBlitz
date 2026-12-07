@@ -156,6 +156,14 @@ archive held **13** pages and 1.5 s later **14** (runs 39–41: `pagesBeforeCsv 
   === 0`, which is true while the last page is not yet in the archive at all. It now waits
   until every page of the schedule is in the archive *and* read.
 
+**Re-shots silently stopped being flagged, and the correction caused it.** The duplicate check
+compares the incoming page with the page already on file; the incoming one was raw and the one
+on file had been corrected, so a word the word list had just repaired (`ihe`→`the`) could never
+match its twin and the bed reported **0** candidates where it had 3. Both sides now go through
+the same corrections: 3 candidates on the clean bed, 2 on the desk bed, `repeatOf` 0 on both and
+no threshold touched. The third pair is under the word gate on the blurred bed and is left
+there rather than relaxing a measured threshold.
+
 **Material (a plate filed as a typed page) stays fixed by the measured stroke:** the largest
 connected ink component that does not touch the sheet's edge, found inside `cropToBox`'s sheet
 (past its 6% table margin) and sent through a 9% inset so the crop's dark frame cannot win.

@@ -25,6 +25,12 @@ Identifiers got their own bar: the desk bed's record card read `No 2026.14` corr
 confidence 83 and its twin read `No. 2826.14`, so the words' 85 gate was discarding the only
 correct copy in the session. IDs are collected at 80; words stay at 85.
 
+**It also silently un-flagged re-shots.** Repeat detection compared the incoming page as the
+reader gave it against the page on file *after* corrections, so `ihe` could never match `the`;
+the bed reported 0 candidates where it had 3. Both sides now go through the same corrections
+and the candidates are back (3 on the clean bed, 2 on the blurred one, where the third pair
+falls under the unchanged word gate).
+
 Desk bed **98.93% characters, 95.06% bag F1, PII 14/14** (was 98.80 / 93.67 / 14); clean bed
 **100.00 / 100.00 / 14**. The margin is 0.06 and the residue is named in
 `testbed/crossnet/README.md`: real-word pairs, one capitalised name, two dropped digits.
