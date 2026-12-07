@@ -31,6 +31,14 @@ with the clean bed's text (desk 61.14/59.84, pages permuted). Nothing in the app
 lane's own upload step was. A rerun on a warm box uploaded correctly and scored as above —
 **check the log for `deadline exceeded` before believing a lane number.**
 
+Both final runs of the no-argument lane closed with **shell exit status 1 while every printed
+line was green**: `pages 14`, OCR 100.00/100.00 on the clean bed and 99.65/98.78 on the desk bed
+with no page under 95, material 14/14, PII 14/14, saving 14/14 with the frame kept, JSONL 14/14,
+viewer 14/14, CSV 14/14 and 6/6, documents 6/6, 6 PDFs, 14 rows, 4 plates `graphic`, 3 candidates,
+`repeatOf` 0 — and both the phone leg and the scoring leg recorded `exit: 0` in the log. The two
+runs were page-for-page identical, so this is a wrapper-status question, not a scoring one; it is
+open and worth chasing before anyone gates a build on `$?`.
+
 ## 2026-12-07 (sixty-sixth round) — the record cards, and the plates measured shut
 
 Two of the four remaining desk pages are fixed, and the other two now have a measurement that

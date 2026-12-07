@@ -258,7 +258,10 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    read it replaces — 2a/2b go 93.75 → 100.00 bag F1 and the two `PLATE 1` pages, whose own read
    is surer, keep theirs. Also: a lane number you cannot explain after a cold Codespace start is
    suspect — the clip upload can fail (`error getting ssh server details … context deadline
-   exceeded`) and the worker then reads a stale clip, permuting whole pages (desk 61.14 that day).
+   exceeded`) and the worker then reads a stale clip, permuting whole pages (desk 61.14 that day). And since 2026-12-07 the no-argument lane has been
+   closing with **exit 1 on two fully green runs** (phone and scoring legs both logged `exit: 0`,
+   every acceptance line met, runs byte-identical) — treat `$?` on that script as unproven and
+   read the table until the wrapper is fixed.
    Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
    bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
    98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file
