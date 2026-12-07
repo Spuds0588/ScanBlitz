@@ -257,14 +257,22 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
       **98.80 untouched**). The build now measures the page's blur and gives the reader the
       page's own bytes. Desk bed **98.80% characters, 93.67% bag F1, PII 14/14**; clean bed
       **100.00 / 100.00 / 14**.
-- [ ] **The desk bed's OCR bag F1 is 93.67%, 1.33 points under the bar** — sixteen one-character
-      substitutions on words the session never reads correctly (`photograpi`, `im`/`in`,
-      `ihe`/`the`, `beard`/`board`, `hoxes`/`boxes`, `goad`/`good`, `Anm`/`Ann`, `birt`). Session
-      evidence cannot answer them: the next thing to measure is an **English word list** the
-      correction is constrained to, with a wider confusable set than a session lexicon can carry
-      (`FOLDER`→`harbor` was the clean-bed regression that set the current limit). Measured and
-      reverted, do not repeat: a per-line merge of a second restored read (91.54 / 87.58), a
-      median, two gammas, PSM 6 and 4, two restoration strengths and two kernel widths.
+- [x] **The desk bed's OCR bag F1 over the bar (93.67 → 95.06, 2026-12-07).** The sixteen
+      one-character substitutions the session could not answer were given a source that can:
+      SCOWL's common-English list (`assets/words.js`, 52,491 words), used only where the read is
+      **not** a word, is plain lower case, and has exactly one neighbour one confusable pair
+      away — with the page's own usage deciding when two fit. Gated on **lexical density**, a
+      statistic measured on both beds (cross-network 0.750–0.929 against books/photos median
+      0.27): without that gate the same code rewrote 99.9% of the 230 photographs' tokens, with
+      it 53 tokens in 168,538 (0.03%). Accession identifiers also took their own confidence bar
+      (80, not the words' 85). Desk bed **98.93% characters, 95.06% bag F1, PII 14/14**; clean
+      bed **100.00 / 100.00 / 14**. Measured and reverted, do not repeat: a per-line merge of a
+      second restored read (91.54 / 87.58), a median, two gammas, PSM 6 and 4, two restoration
+      strengths and two kernel widths.
+- [ ] **The desk bed's margin is 0.06 points.** What is left is nine pages, 21 tokens, none of it
+      reachable while the corrector refuses to trade one real word for another (`beard`/`board`,
+      `goad`/`good`) or to touch a capital (`Anm`/`Ann` needs a proper-name source). The honest
+      next lever is a name list plus page context, not a wider confusable set.
 - [x] **One membership form's PII on the desk bed (13/14 → 14/14)** — a damaged label
       (`Date of birt`) and a hyphenate the blur merged (`21909-4521`); both fixed by pattern,
       the label and the field's own 3-2-4 grouping.

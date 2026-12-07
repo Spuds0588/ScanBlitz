@@ -227,6 +227,13 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    typed documents, `targets.json`, driven by `testbed/harness.html`, scored by `score.py`). It
    is a measurement of the reader and of the metadata rules, not of capture: use it to score OCR
    accuracy, never to justify a colour or ink threshold — those still come from the photographs.
+   **A word list is not a threshold — gate it on lexical density before you trust it.** The
+   reader's post-corrections (`correctByWordList`, `assets/words.js`) fire only on pages whose
+   2–10 letter tokens are mostly words: measured 2026-12-07 at 0.750–0.929 on the cross-network
+   beds against a median of 0.27 on these photograph and book beds. Ungated, the same code
+   rewrote 99.9% of the 230 photographs (`ee`→`ere`); at the 0.65 gate it changes 53 tokens in
+   168,538. If you widen the pair set or the word list, re-run this bed's `text` through
+   `correctByWordList` and count rewritten tokens before anything else.
    Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
    bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
    98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file

@@ -4,6 +4,33 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-07 (sixty-third round) — a dictionary, taught to be quiet
+
+The desk bed's last bag errors were words both copies of a page misread the same way
+(`photograpi`, `ihe`, `im`, `hoxes`), so the session lexicon had nothing to correct towards.
+`assets/words.js` — SCOWL's size-50 list, 52,491 words, 2–10 letters, notice in
+`assets/words-LICENSE.txt` — supplies the missing right answers, but only under rules strict
+enough to beat the `FOLDER`→`harbor` regression: the read must not itself be a word, must be
+plain lower case, must have exactly one neighbour one confusable pair away, and when two fit
+the page's own use decides (`in` over the dictionary's `rm`).
+
+**The first version was a disaster and the measurement caught it.** Ungated, it rewrote
+**99.9%** of the 230 photograph and book photographs' tokens (`ee`→`ere`, `oo`→`oho`). The gate
+that fixes it is **lexical density** — the share of a page's 2–10 letter tokens that are words
+at all: 0.750–0.929 on the cross-network beds, median 0.27 on the photograph and book beds.
+Below 0.65 a page is not written in this language and is returned untouched; the stage now
+changes 53 tokens in 168,538 (0.03%, 4 pages of 230, all genuinely English).
+
+Identifiers got their own bar: the desk bed's record card read `No 2026.14` correctly at
+confidence 83 and its twin read `No. 2826.14`, so the words' 85 gate was discarding the only
+correct copy in the session. IDs are collected at 80; words stay at 85.
+
+Desk bed **98.93% characters, 95.06% bag F1, PII 14/14** (was 98.80 / 93.67 / 14); clean bed
+**100.00 / 100.00 / 14**. The margin is 0.06 and the residue is named in
+`testbed/crossnet/README.md`: real-word pairs, one capitalised name, two dropped digits.
+**If you add to this: measure the density gate first.** An ungated dictionary is not a small
+change, it is a different reader.
+
 ## 2026-12-07 (sixty-second round) — the desk bed's reader, measured rather than assumed
 
 The whole of `preparePage` had never run. It used a `base` it never assigned, so **every page
