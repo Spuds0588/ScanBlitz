@@ -266,11 +266,40 @@ of the page than the read it replaces. The gate is the page's shape, not its pic
 form is classified as a picture, and when that flag was the gate the form was re-read and reordered
 (measured last pass: intake b 97.22 → 78.48 bag, SSN line lost).
 
-Pages the gate matches, dumped across both beds: **four — the four plate pages** (`real-plate-1a`,
-`1b`, `2a`, `2b`), and nothing else. Of those, the read is accepted on exactly the two `PLATE 2`
-pages, which is where it is surer (84 and 89 against 73 and 70). The two `PLATE 1` pages keep their
-own read — the enlarged one is 79 and 80 against 85 and 83 — and their stored text is byte-identical
-to the previous build.
+Pages the gate matches, dumped per page across both beds (the gate's own function run over each
+page's stored text; the branch also needs the page's blur statistic ≥ 2.5 px, so it cannot fire on
+the clean bed at 1.4–1.8, and matching is all it does — the confidence guard decides whether the
+read is replaced):
+
+| page | gate (both beds) | clean text | desk text | desk read |
+| --- | --- | --- | --- | --- |
+| `real-plate-1a` | fires | `c0c89bfd` | `c0c89bfd` | 100.00 / 100.00 (kept) |
+| `real-plate-1b` | fires | `c0c89bfd` | `7a69d9ad` | 97.70 / 96.77 (kept) |
+| `real-plate-2a` | fires | `cf4c2f80` | `cf4c2f80` | 100.00 / 100.00 (**replaced**) |
+| `real-plate-2b` | fires | `cf4c2f80` | `cf4c2f80` | 100.00 / 100.00 (**replaced**) |
+| the other ten | **no** | — | — | 95.65–100.00, as before |
+
+So the gate is offered to four pages and *changes* two. The ten non-plate pages never take the
+variant read at all, and the only code that can assign `text` or `confidence` from it sits inside
+the accept guard (after `altConf > confidence`), so their stored text is the read the page always
+got — confirmed by the lane: title plate, both index cards, both record cards, both intake forms and
+both letter pages carry the same scores as the build before this change, and the desk plate 1a's
+stored text is byte-identical to the clean bed's ground-truth read (and to the previous build's),
+while desk plate 1b keeps its own read — `From & photograph` where the truth has `From a
+photograph` — at 97.70 / 96.77, the same two numbers it had. Narrowing the gate to the two `PLATE 2` pages is therefore not needed to keep the
+other twelve still; the guard already does it, and the read path is left exactly as it shipped.
+
+**The exit status is the verdict.** The lane used to print every number and return 0 whatever it
+said: `below95`, the per-page `ok/no` columns, `material 14/14`, the PII count and the unsaved
+captures were all printed and none of them reached `$?` — proven by the 2026-12-07 run that came
+back 61.14 / 59.84 with `below 95%:` naming eight pages and still exited 0. It now collects those
+same printed facts into one `fail` flag (no new threshold: a line that would print red is the only
+thing that sets it), prints `verdict: all checks passed` or `verdict: FAILED — <reasons>`, and
+exits with that status. Two consecutive no-argument runs on the shipped build close at 0 with both
+beds green and are byte-identical page for page. The `exit 1` reported in the round before was a
+measurement error in the reporting shell, not the script: the lane itself printed `exit 0`, and the
+trailing `grep -c "deadline exceeded"` in the wrapper (zero matches → status 1) was what the shell
+returned.
 
 Measured per page on the no-argument lane, both beds: **plate 2a 93.75 → 100.00**, **plate 2b
 93.75 → 100.00** bag F1 (characters 98.84 → 100.00), with plate 1a 100.00, plate 1b 96.77, the

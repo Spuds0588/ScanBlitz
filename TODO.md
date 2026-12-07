@@ -514,6 +514,20 @@ changed: nothing it measured is a threshold.
       `repeatOf` stays 0 and 3 candidates wait for a person. `runExport('csv')` handed the
       whole file to `publicOnly` when any page was flagged, so the two membership forms left
       it; the export now writes every page and says how many are flagged.
+- [x] **The lane's exit status was not its verdict (0 on a red run → 0 when green, non-zero
+      when not).** Every check the lane printed — `below95`, the per-page `ok/no` columns,
+      `material`, PII, unsaved captures — was disconnected from `$?`: a run that came back
+      61.14 / 59.84 with `below 95%:` naming eight pages still exited 0, and the "exit 1" reported
+      on 2026-12-07 was a reporting-shell `grep -c` with zero matches, not the script (both runs'
+      logs say `exit 0`). One `fail` flag now collects those same printed facts, the block prints
+      `verdict: all checks passed` or `verdict: FAILED — <reasons>`, and the script exits with it;
+      both branches unit-checked on fixture JSON, then two no-argument runs at exit 0, both beds
+      byte-identical page for page. No threshold, guard, read or printed number changed.
+- [x] **The plates' caption re-read fires on four pages and changes two, proven per page.** The
+      gate matches exactly the four plate pages on both beds and none of the other ten; the
+      confidence guard replaces only the two `PLATE 2` reads (`cf4c2f80`, 100.00 bag F1), keeps
+      desk `PLATE 1A` byte-identical to the clean bed's text (`c0c89bfd`) and `PLATE 1B` at its own
+      97.70 / 96.77. No narrowing was needed and the read path is unchanged from `4c9fa7a`.
 - [x] **The desk bed's third re-shot came back (2 → 3 candidates, 0 marked, both beds).**
       Every stored page keeps its own comparison key (raw read through the vetted word list), so
       both copies are measured in one normalisation and the key cannot drift as the party is

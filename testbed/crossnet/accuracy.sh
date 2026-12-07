@@ -35,6 +35,9 @@ LCDP=9224
 PROFILE=/tmp/sb-crossnet-host-$$
 OUT="$(dirname "$SCHED")"
 HOSTCODE=""
+# The status this script returns must be the verdict it prints. Every stage below that can
+# fail records it here; nothing else about the run depends on this variable.
+fail=0
 
 banner() { printf '\n=== %s ===\n' "$*"; }
 
@@ -155,13 +158,14 @@ gh codespace ssh -c "$CS" -- "cd ~/sb && node /tmp/harness/accuracy-phone.mjs '$
   < /dev/null > "$OUT/phone.json" 2>"$OUT/phone.err"
 phone_status=$?
 echo "phone exit: $phone_status ; $(wc -c <"$OUT/phone.json") bytes"
-[ "$phone_status" -ne 0 ] && tail -20 "$OUT/phone.err"
+if [ "$phone_status" -ne 0 ]; then fail=1; tail -20 "$OUT/phone.err"; fi
 
 banner "scoring on the laptop"
 SB_PHONE="$OUT/phone.json" node --experimental-websocket testbed/crossnet/accuracy-host.mjs "$LCDP" "$SCHED" \
   > "$OUT/host-accuracy.json" 2>"$OUT/host-accuracy.err"
 score_status=$?
 echo "score exit: $score_status"
+[ "$score_status" -eq 0 ] || fail=1
 
 banner "result"
 python3 - "$OUT" <<'PY'
@@ -174,6 +178,25 @@ except Exception as e:
     print(open(os.path.join(out, 'host-accuracy.err')).read()[-2000:])
     raise SystemExit(1)
 ov = acc['overall']
+# The same facts this block prints are the verdict. Nothing here is a new threshold: every
+# reason below is a line that would otherwise be printed red.
+bad = []
+for k in ('savingPages', 'savingOrig', 'jsonl', 'viewerData', 'pii', 'material',
+          'documents', 'csvOverall', 'csvByDoc'):
+    v = str(ov.get(k, '0/0'))
+    a, _, b = v.partition('/')
+    if a != b:
+        bad.append(f'{k} {v}')
+if ov.get('below95'):
+    bad.append('below 95%: ' + ', '.join(ov['below95']))
+if ov.get('unsavedCaptures'):
+    bad.append(f"unsaved captures {len(ov['unsavedCaptures'])}")
+for r in acc['rows']:
+    if r.get('missing'):
+        bad.append(f"{r['pageId']} missing")
+    elif not (r['pageOk'] and r['origOk'] and r['jsonlOk']):
+        bad.append(f"{r['pageId']} file/sha/jsonl")
+verdict = 0 if not bad else 1
 print(f"pages {ov['pages']}")
 print(f"OCR characters {ov['ocrChars']*100:.2f}%   bag F1 {ov['ocrBag']*100:.2f}%   round-trip {ov['roundTripChars']*100:.2f}%")
 print(f"metadata material {ov['material']}   PII {ov['pii']}   documents {ov['documents']}")
@@ -189,6 +212,17 @@ for r in acc['rows']:
     print(f"{r['pageId']:<28} {str(r['conf']):>4}  {r['chars']*100:6.2f}  {r['bag']*100:6.2f}  "
           f"{str(r['material']):<8} {'ok' if r['pageOk'] else 'no':<4} {'ok' if r['origOk'] else 'no':<3} "
           f"{'ok' if r['jsonlOk'] else 'no':<5} {r['text'][:40]!r}")
+print()
+print('verdict: ' + ('all checks passed' if not bad else 'FAILED -- ' + '; '.join(bad)))
+raise SystemExit(verdict)
 PY
+verdict_status=$?
+[ "$verdict_status" -eq 0 ] || fail=1
 
 banner "done"
+if [ "$fail" -eq 0 ]; then
+  echo "exit status: 0, as the verdict says"
+else
+  echo "exit status: non-zero, as the verdict says"
+fi
+exit "$fail"

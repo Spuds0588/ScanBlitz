@@ -31,13 +31,50 @@ with the clean bed's text (desk 61.14/59.84, pages permuted). Nothing in the app
 lane's own upload step was. A rerun on a warm box uploaded correctly and scored as above —
 **check the log for `deadline exceeded` before believing a lane number.**
 
-Both final runs of the no-argument lane closed with **shell exit status 1 while every printed
-line was green**: `pages 14`, OCR 100.00/100.00 on the clean bed and 99.65/98.78 on the desk bed
-with no page under 95, material 14/14, PII 14/14, saving 14/14 with the frame kept, JSONL 14/14,
-viewer 14/14, CSV 14/14 and 6/6, documents 6/6, 6 PDFs, 14 rows, 4 plates `graphic`, 3 candidates,
-`repeatOf` 0 — and both the phone leg and the scoring leg recorded `exit: 0` in the log. The two
-runs were page-for-page identical, so this is a wrapper-status question, not a scoring one; it is
-open and worth chasing before anyone gates a build on `$?`.
+### The lane's exit status — and a wrong number in the last report
+
+The last round reported "exit 1 on two fully green runs". **That was my mistake, not the script's.**
+The lane printed `exit 0` both times (`exit 0` is in both runs' logs, above the tables); the 1 came
+from the compound shell I measured in, whose last command was `grep -c "deadline exceeded"` — zero
+matches, so `grep` returns 1 and that became the "lane status". The wrapper's `exit $RC` was right;
+the `$?` I read was `grep`'s.
+
+Underneath it was a real defect, and the corrupt run proves it: **the lane returned 0 on a run that
+printed `below 95%:` naming eight pages and `material 10/14`.** `phone_status`, `score_status`,
+`below95`, the per-page `ok/no` columns, the PII count and the unsaved captures were printed and
+never reached `$?`, so the script's status said nothing about the verdict it printed.
+
+Fixed by propagating, not by adding checks: one `fail` flag collects the phone leg, the scoring leg,
+and the verdict block's own reading of the facts it already prints — each `a/b` pair (`savingPages`,
+`savingOrig`, `jsonl`, `viewerData`, `pii`, `material`, `documents`, `csvOverall`, `csvByDoc`) equal,
+`below95` empty, no unsaved captures, no missing page and every row's file/sha/jsonl `ok`. The block
+prints `verdict: all checks passed` or `verdict: FAILED — <reasons>` and the script exits with it.
+Unit-checked both ways on fixture JSON before any lane run: green → 0, and a fixture with
+`material 10/14`, two pages under 95 and one bad row → 1 naming all three. No threshold, guard,
+read, acceptance rule or printed number changed.
+
+**Two no-argument runs on the shipped build: exit 0 each, both beds byte-identical page for page**
+(`pageText` compared page by page, plus every overall field), clean 100.00 / 100.00 / 14 and desk
+99.65 / 98.78 with plates 2a and 2b at 100.00 / 100.00.
+
+### The fired set, per page
+
+The gate's own function was run over every page's stored text in both beds: it matches **exactly
+the four plate pages** and none of the other ten, on either bed. That is the offer, not the result —
+the confidence guard decides replacement, and the stored-text hashes show which way it went:
+
+| page | desk text# | desk read | verdict |
+| --- | --- | --- | --- |
+| `real-plate-1a` | `c0c89bfd` (same as the clean bed's) | 100.00 / 100.00 | kept |
+| `real-plate-1b` | `7a69d9ad` | 97.70 / 96.77 | kept — the same numbers as before the change |
+| `real-plate-2a` | `cf4c2f80` | 100.00 / 100.00 | **replaced** |
+| `real-plate-2b` | `cf4c2f80` | 100.00 / 100.00 | **replaced** |
+| the other ten | unchanged | 95.65–100.00 | the variant read is never taken |
+
+The ten non-plate pages are untouched by construction (the only assignment of `text`/`confidence`
+from the enlarged read is inside the accept guard) and by measurement (their scores are the
+pre-change numbers). So no narrowing of the gate was needed, and the read path ships exactly as it
+was pushed in `4c9fa7a`.
 
 ## 2026-12-07 (sixty-sixth round) — the record cards, and the plates measured shut
 

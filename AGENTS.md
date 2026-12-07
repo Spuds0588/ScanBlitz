@@ -258,10 +258,21 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    read it replaces — 2a/2b go 93.75 → 100.00 bag F1 and the two `PLATE 1` pages, whose own read
    is surer, keep theirs. Also: a lane number you cannot explain after a cold Codespace start is
    suspect — the clip upload can fail (`error getting ssh server details … context deadline
-   exceeded`) and the worker then reads a stale clip, permuting whole pages (desk 61.14 that day). And since 2026-12-07 the no-argument lane has been
-   closing with **exit 1 on two fully green runs** (phone and scoring legs both logged `exit: 0`,
-   every acceptance line met, runs byte-identical) — treat `$?` on that script as unproven and
-   read the table until the wrapper is fixed.
+   exceeded`) and the worker then reads a stale clip, permuting whole pages (desk 61.14 that day). **A lane's status must be its verdict, and a `$?` you did not
+   measure in the lane itself is not the lane's.** The no-argument lane returned 0 on a run that
+   printed `below 95%:` for eight pages (`material 10/14` as well), because every check it printed
+   was never connected to `$?`; the "exit 1 on two green runs" reported on 2026-12-07 was that same
+   gap seen through a wrapper whose last command was a `grep -c` with zero matches. It now collects
+   the facts it already prints into one flag, prints `verdict: all checks passed` or
+   `verdict: FAILED — <reasons>`, and exits with it — so read the verdict line, and if you are
+   scripting a run, end the compound with `exit $RC` or you will report the status of whatever `grep`
+   you left behind.
+   **Gate a re-read on the page's shape and let a confidence guard decide replacement, never on the
+   picture flag** — proven per page on both beds 2026-12-07: the gate matches the four plates and
+   the guard replaces exactly the two `PLATE 2` reads (`cf4c2f80` on both, 100.00 bag), while desk
+   `PLATE 1A` keeps a text byte-identical to the clean bed's (`c0c89bfd`) and `PLATE 1B` keeps its own
+   (`7a69d9ad`, 97.70 / 96.77, the same numbers as before the change); the ten non-plate pages never
+   take the variant read at all.
    Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
    bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
    98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file
