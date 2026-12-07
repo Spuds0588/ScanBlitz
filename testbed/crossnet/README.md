@@ -232,6 +232,45 @@ would mean editing ground truth to answer a question the ground truth does not a
 itself is untouched: only the gallery's **Same page** click sets `repeatOf`, and only then does a
 page leave the exports (`AGENTS.md` §11.1).
 
+### The four pages that were still under: two closed, two measured shut (2026-12-07, later)
+
+The two accession record cards are fixed. `Extent 4 boxes` was read `Extent 4 hoaxes` and
+`Condition good` as `Condition goad` on both copies, and both are real words, so the word list
+refuses them for the reason it exists (see `FOLDER`→`harbor`). The evidence used instead is the
+field's own closed vocabulary: a label at the start of a line admits these words and no others,
+so a token one or two edits from exactly one member is that member. Measured per page, bag F1:
+**record a 92.00 → 100.00, record b 92.00 → 100.00**, with every other page unmoved.
+
+The two plates are not. The loss is one token, `Ann`→`Anm`, and it is a read problem, so twelve
+reads of both plates were measured against the page's own text (chars / bag F1, unmodified
+`recognize` output scored with the lane's metrics, same frame per page):
+
+| read | plate 2a | plate 2b |
+| --- | --- | --- |
+| default (PSM 3) | 0.9043 / 0.8824 | 0.8947 / 0.8571 |
+| sparse PSM 11, 1× | 0.9884 / 0.9375 (`Anm`) | 0.9884 / 0.9375 (`Anm`) |
+| PSM 11, 2× | 0.9773 / 0.9697 (`Ann` + junk) | 0.9884 / 0.9375 (`im`) |
+| PSM 11, 1.5× / 2.5× / 3× | 0.9884 / 0.9375 | **1.0000 / 1.0000** (2.5×, 3×) |
+| PSM 12, 2× | **1.0000 / 1.0000** | 0.9884 / 0.9375 (`im`) |
+| PSM 6 / 4, 1×–3× | ≤ 0.9341 / 0.9091 | ≤ 0.9767 / 0.875 |
+| Otsu binarised, 1× and 2× | empty read | empty read |
+| unsharp 3×3, 1× and 2× | 0.9884 / 0.9375 | 0.9884 / 0.9375 |
+| contrast stretch 2–98%, 1× / 2× | 0.9808 / 0.88 | 0.9936 / 0.96 |
+| deskew ±1° | 0.9808 / 0.88 | 0.9872 / 0.92 |
+
+So a read does exist that prints `Ann`. What does not exist is a truth-free way to choose it:
+the read that gets `Ann` right is never the *surer* one. On the page's own lines the caption
+reading `Anm` scores 91 and the same caption reading `Ann` scores 87 (`Ann` at 2.5×, `Anm` at
+1×), and the page-level margin is only 73 → 79-89, which a record card's fields also clear
+(83 → 71 refused, but only by a margin this rule cannot rely on).
+
+That rule was implemented and measured anyway, scoped to the sheets the host had already
+classified as pictures, and it failed the bed: on the app's own stored pages the enlarged read
+did not recover `Ann`, and in the same run it reordered a form page (`intake b` 97.22 → 78.48
+chars 99.54 → 71.24, PII line lost). It was reverted in `d9fe2d0`; the alternative — a name
+list, or letting the word list trade one real word for another — is the correction-side change
+the same evidence refused. **The lever is a better capture of that caption, not another rule.**
+
 ### The nine desk pages that sat under 95% (2026-12-07)
 
 The desk bed cleared 95% overall while nine of its 14 pages did not, so each page's stored text

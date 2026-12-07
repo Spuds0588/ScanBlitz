@@ -4,6 +4,31 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-07 (sixty-sixth round) — the record cards, and the plates measured shut
+
+Two of the four remaining desk pages are fixed, and the other two now have a measurement that
+says why they are not.
+
+The accession record cards read `Extent 4 hoaxes` for `Extent 4 boxes` and `Condition goad` for
+`Condition good`. Both wrong tokens are words, so the word list is right to refuse them, and the
+fix is the evidence the field itself provides: these labels head a closed vocabulary (extent
+units, condition grades), and a token one or two edits from exactly one member of it is that
+member. Both copies went **92.00 → 100.00 bag F1**, no other page moved.
+
+The plates lose one token, `Ann` read `Anm`. Twelve reads were measured against each plate's own
+text at six preprocessing settings — default, 1×, 1.5×, 2×, 2.5× and 3×, PSM 3/4/6/11/12, Otsu
+binarisation, unsharp, percentile contrast stretch, deskew ±1°. Several print `Ann` (PSM 11 at
+2×/2.5×, PSM 12 at 2×, PSM 11 at 2.5× on the other copy). None of them can be *chosen* without
+knowing the answer: on the page's own lines the caption that reads `Anm` scores 91 and the one
+that reads `Ann` scores 87, so confidence prefers the wrong one.
+
+Implemented anyway, scoped to sheets the host had already classified as pictures, it failed the
+bed: on the app's own stored pages the enlarged read did not recover `Ann`, and it reordered a
+form page in the same run (`intake b` lost its SSN line). Reverted in `d9fe2d0`. The honest
+reading is that this is a capture problem — the caption is printed small enough that one stroke
+joins — and the next lever is a better photograph of that plate, or a name list, which is
+correction-side knowledge and would need the same strict measurement the word list got.
+
 ## 2026-12-07 (sixty-fifth round) — five of the nine pages, and the four that cannot move
 
 The desk bed cleared 95% overall with nine pages under it. Each page's stored text was diffed

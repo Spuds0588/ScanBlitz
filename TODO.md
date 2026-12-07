@@ -547,6 +547,15 @@ changed: nothing it measured is a threshold.
       plate 2a/2b (`Ann`, a proper noun absent from the list that the collection never reads
       correctly) and the record cards (`boxes`/`good`, protected by the never-trade-two-words
       guard; `boxes` is only printed after the records are read).
+- [x] **The accession records' two real-word losses (`hoaxes`, `goad`).** Closed with the
+      field's own vocabulary: `Extent`/`Condition` admit a closed set, and a token within two
+      edits of exactly one member is that member. Both record cards 92.00 → 100.00 bag F1.
+- [ ] **The plates' `Ann` read as `Anm`.** Open, with the measurement: twelve reads at six
+      preprocessing settings were scored against each plate, and the ones that print `Ann` are
+      never the surer ones (the `Anm` caption scores 91, the `Ann` one 87), so no truth-free
+      rule can pick them. An enlarged-read rule scoped to pictures was implemented and reverted
+      (`d9fe2d0`): it did not recover `Ann` on the stored pages and it reordered a form page.
+      The lever is a better capture of that caption, or a name list measured like the word list.
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its
