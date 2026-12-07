@@ -2156,10 +2156,19 @@ function sessionLexicon(exceptId) {
     const field = String(text || '').match(/\b([A-Za-z]{2,4})\.\s+\d{4}\.\d{1,3}\b/);
     if (field) label = field[1];
   };
+  /* Two different bars, measured on both beds. A *word* needs a page the reader was sure of
+     (85), because a party's own vocabulary is small and one uncertain page can outvote it.
+     An *accession number* is a 8-9 character string of a fixed shape, and the desk bed's
+     record page reads `No 2026.14` correctly at 83 while its twin reads `No. 2826.14`; holding
+     ids to 85 threw away the only correct copy in the session and left the twin wrong. At 80
+     the twin is corrected by the session's own evidence and the clean bed, which reads every
+     id correctly, is unaffected. */
   for (const p of archive.pages) {
     if (p.pageId === exceptId) continue;
-    if ((p.ocrConf || 0) < 85) continue;
-    add(p.ocrText);
+    const conf = p.ocrConf || 0;
+    if (conf < 80) continue;
+    if (conf >= 85) add(p.ocrText);
+    else add((String(p.ocrText || '').match(/\b\d{4}\.\d{1,3}\b/g) || []).join(' '));
   }
   /* Not the collection's title or source: they are the organizer's own labels, not a
      page's words (measured: the lane's source is the machine's name, `Second machine`,

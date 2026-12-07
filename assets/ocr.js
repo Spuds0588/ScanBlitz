@@ -889,6 +889,22 @@ export function correctByWordList(text, words) {
     if (t.length >= 2 && t.length <= 10) used.set(t, (used.get(t) || 0) + 1);
   }
   const count = (w) => used.get(w) || 0;
+  /* Is this page written in the language this list speaks? Measured 2026-12-07: the
+     cross-network beds' own pages run 0.750-0.833 (min 0.750, median 0.833 over 14 pages),
+     while the photograph and book beds that the earlier paper level was added for run at a
+     median of 0.27 (books 0.276, commons 0.266, docptbench 0.268, smartdocqa 0.269; p90
+     0.32-0.40). Historic and Latin text is *mostly* not in a modern word list, and there the
+     list has no standing to correct anything: shorn of this gate it rewrote 99.9% of those
+     beds' tokens (`ee`->`ere`, `oo`->`oho`), which is the `FOLDER`->`harbor` failure at scale.
+     Below 0.65 the page is not in this language and is handed back untouched. */
+  const all = [];
+  for (const raw of src.split(/\s+/)) {
+    const t = raw.toLowerCase().replace(/^[^a-z]+/, '').replace(/[^a-z]+$/, '');
+    if (t.length >= 2 && t.length <= 10) all.push(t);
+  }
+  if (all.length < 8) return text;
+  const density = all.filter((t) => words.has(t)).length / all.length;
+  if (density < 0.65) return text;
   /* One candidate is an answer; several are a question, and the page has to have answered it
      by using one of them and not the others. */
   const choose = (cands) => {
@@ -902,14 +918,22 @@ export function correctByWordList(text, words) {
     }
     return best && bestN > 0 && !tie ? best : null;
   };
-  return src.split('\n').map((line) => line.split(/(\s+)/).map((tok) => {
+  const out = src.split('\n').map((line) => line.split(/(\s+)/).map((tok) => {
     if (!/^[a-z]{2,10}$/.test(tok)) return tok;
     if (words.has(tok)) return tok;
     /* Every difference counts; the pair set only decides whether a difference is one this
        blur can make. (Counting only the *un*-pairable differences scored `ihe`/`the` at zero
        and quietly never corrected anything.) */
+    /* Only words that could be this token's neighbour: same length, and a first letter the
+       blur could have produced. Keeps the 52k list out of the inner loop. */
+    const firstOK = new Set([tok[0]]);
+    for (const pair of WORD_PAIRS) {
+      if (pair[0] === tok[0]) firstOK.add(pair[1]);
+      if (pair[1] === tok[0]) firstOK.add(pair[0]);
+    }
     const subs = [];
     for (const w of buckets.get(tok.length) || []) {
+      if (!firstOK.has(w[0])) continue;
       let d = 0, allowed = true;
       for (let i = 0; i < tok.length; i++) {
         if (tok[i] === w[i]) continue;
@@ -918,6 +942,8 @@ export function correctByWordList(text, words) {
       }
       if (d === 1 && allowed) subs.push(w);
     }
+    /* A page that needs a great many corrections is a page this list misunderstands, not a
+       page that was misread. The desk bed's worst page needs about 7%; 15% is the ceiling. */
     let found = choose(subs);
     if (!found) {
       /* One letter the blur ate: `birt` is `birth` with the `h` gone. Only the insertion is
@@ -933,6 +959,15 @@ export function correctByWordList(text, words) {
     }
     return found || tok;
   }).join('')).join('\n');
+  if (out !== src) {
+    const bt = src.split(/\s+/).filter(Boolean);
+    let changed = 0;
+    const at = out.split(/\s+/).filter(Boolean);
+    if (at.length !== bt.length) return text;
+    for (let i = 0; i < bt.length; i++) if (bt[i] !== at[i]) changed += 1;
+    if (changed > 0.15 * bt.length) return text;
+  }
+  return out;
 }
 
 /* A catalogue field's value has a shape its label promises, and a letter standing where
