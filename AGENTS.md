@@ -235,9 +235,16 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    reader's post-corrections (`correctByWordList`, `assets/words.js`) fire only on pages whose
    2–10 letter tokens are mostly words: measured 2026-12-07 at 0.750–0.929 on the cross-network
    beds against a median of 0.27 on these photograph and book beds. Ungated, the same code
-   rewrote 99.9% of the 230 photographs (`ee`→`ere`); at the 0.65 gate it changes 53 tokens in
-   168,538. If you widen the pair set or the word list, re-run this bed's `text` through
-   `correctByWordList` and count rewritten tokens before anything else.
+   rewrote 99.9% of the 230 photographs (`ee`→`ere`); at the 0.65 gate it changes 62 tokens in
+   168,538 (4 pages of 230). If you widen the pair set or the word list, re-run this bed's `text`
+   through `correctByWordList` and count rewritten tokens before anything else.
+   Three shape rules the desk bed's own pages proved (2026-12-07): a label that ends in a period
+   needs `(?!\w)` and not `\b` in the field wrapper (`Social Security No.` never matched, so its
+   3-2-4 repair never ran); a 2-letter word-list entry with no vowel is an abbreviation (`rm`,
+   `dd`) and must not be a correction candidate (`rm` blocked `im`→`in`); and a Title-case token
+   may be corrected only toward a word the page itself prints in lower case (`Ihe`→`The` yes,
+   `Ltd`→`Lid` no). What still cannot be fixed is named in the cross-network README too: a proper
+   noun the collection never reads correctly, and two real words one misread apart.
    Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
    bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
    98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file

@@ -536,6 +536,17 @@ changed: nothing it measured is a threshold.
       therefore report `repeatCandidates` 3 and `repeatsMarked` 0 on both beds, with the record,
       intake and annotated pairs as the three candidates. Recorded in `testbed/crossnet/README.md`;
       no testbed page, threshold or ground-truth token was changed.
+- [x] **The nine desk pages under 95%, measured page by page (5 fixed, 4 explained).** A token
+      diff of each page's stored text against `testbed/realistic-desk.json` gave 1–4 lost tokens
+      per page. Fixes: the field-label wrapper's `\b` never matched a label ending in `.`
+      (`Social Security No.` skipped its own 3-2-4 repair — now `(?!\w)`); vowel-less 2-letter
+      word-list entries (`rm`, `dd`) are no longer candidates, which unblocked `im`→`in`; and
+      Title-case tokens get the word-list rules when the page itself prints the candidate in
+      lower case (`Ihe`→`The`, but not `Ltd`→`Lid`). Desk bed **95.06 → 96.75 bag F1, 98.93 →
+      99.21 chars**; plates 1 at 100.00/96.77, intake b 97.22, letters 96.67. Still under on bag:
+      plate 2a/2b (`Ann`, a proper noun absent from the list that the collection never reads
+      correctly) and the record cards (`boxes`/`good`, protected by the never-trade-two-words
+      guard; `boxes` is only printed after the records are read).
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its

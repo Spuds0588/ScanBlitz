@@ -232,6 +232,54 @@ would mean editing ground truth to answer a question the ground truth does not a
 itself is untouched: only the gallery's **Same page** click sets `repeatOf`, and only then does a
 page leave the exports (`AGENTS.md` §11.1).
 
+### The nine desk pages that sat under 95% (2026-12-07)
+
+The desk bed cleared 95% overall while nine of its 14 pages did not, so each page's stored text
+was compared token by token with the manifest's truth (`testbed/realistic-desk.json`) from the
+run's own JSON. Every loss was 1–4 tokens, and every one was a single-character misread or a
+field-shape loss — never a missing line:
+
+| Page | What it lost | Cause |
+| --- | --- | --- |
+| plate 1a | `in` → `im` | a 2-letter token with two dictionary candidates (`rm` is one pair from `im`) |
+| plate 1b | `in` → `im`, `a` → `&` | the same, plus a caption glyph |
+| plate 2a / 2b | `Ann` → `Anm` | a ship's name; `ann` is not in the word list |
+| record a / b | `boxes` → `hoaxes`, `good` → `goad` | both real words, and both copies read the same wrong word |
+| intake b | `219-09-4521` → `21909-4521`, `04/12/1931` → `04 2/1931` | the SSN's hyphens; one lost digit |
+| letter a / b | `The` → `Ihe`, `in` → `im`, `on` → `ohm`, `to` → `tio`, `board` → `beard` | Title-case and 2-letter tokens, plus one real-word swap |
+
+Three fixes, none of them a gate:
+
+1. **A label ending in a period never matched its own rule.** The field-shape stage wrapped each
+   label pattern in `\b`, and `.` is a non-word character, so `\b` can never sit between `No.`
+   and the space after it — `Social Security No. 21909-4521`'s 3-2-4 repair had never once run.
+   It is `(?!\w)` now, and the SSN is written in the grouping the archive's own PII rule asserts.
+2. **Two-letter word-list entries with no vowel are abbreviations** (`rm`, `ii`, `dd`, `cc`,
+   `kg`), never a word a reader meant, and `rm` is what stopped `im` from becoming `in`: with it
+   in the bucket `im` had two candidates and the "exactly one" rule refused.
+3. **A Title-case token gets the word-list rules asked of its lower-case form**, and the answer
+   keeps its capital — but only toward a word the page itself prints in lower case, which is why
+   `Ihe`→`The` is allowed and `Ltd`→`Lid`, `Ur`→`Urn`, `Sr`→`Sir` are not.
+
+Measured on the desk bed, same capture and same lane command, no threshold touched: overall
+**98.93% → 99.21% characters, 95.06% → 96.75% bag F1**, and per page `plate 1a 93.75 → 100.00`,
+`plate 1b 90.32 → 96.77`, `intake b 92.96 → 97.22`, both letters `93.33 → 96.67`. Six pages were
+already at or above 95% and stayed there.
+
+**Four pages stay under the bar on the bag measure, and the reason is evidence, not a gate.**
+`Ann` is a proper noun: the word list has no `ann`, and the collection never prints the name
+correctly (both plate copies read `Anm`), so there is nothing to correct toward. `hoaxes`→`boxes`
+and `goad`→`good` are the case the word list deliberately refuses — two real words are never
+traded for one another, the guard that beat `FOLDER`→`harbor` — and `hb` is a pair the session
+lexicon may not use while `ao` is not a pair at all; `boxes` is printed correctly only in the
+letters, which are read *after* the record cards, and `good` is printed correctly nowhere in the
+bed. Their character accuracies are **98.09%** and **98.84%**: the pages are read; they lose two
+words each.
+
+Also measured and unchanged: 62 tokens rewritten by the word list across the 230 photograph and
+book pages (53 before this round, 4 pages of 230, the new ones `Se`→`So`, `Fo`→`For`, `Tis`→`This`
+on one newsprint page), so the widened rules stay inside the density gate's own budget.
+
 ## What was wrong, and where it was fixed
 
 

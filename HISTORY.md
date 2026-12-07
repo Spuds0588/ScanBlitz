@@ -4,6 +4,33 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-07 (sixty-fifth round) — five of the nine pages, and the four that cannot move
+
+The desk bed cleared 95% overall with nine pages under it. Each page's stored text was diffed
+token by token against the manifest's truth: every page lost 1–4 tokens, all of them a single
+misread character or a field shape.
+
+**The biggest find was a rule that had never run.** `fixFieldDigits` wraps each label pattern in
+`\b`, and every label in the table that ends in a period (`No.`, `Social Security No.`, `Acc.`)
+has a non-word last character, so `\b` could never match between it and the following space. The
+SSN's 3-2-4 repair — written for exactly this bed — had never fired once: `Social Security No.
+21909-4521` stayed as read. `(?!\w)` fixes it, and the intake form's SSN is now the shape the
+archive's PII rule asserts.
+
+Two smaller ones: the word list carries 2-letter abbreviations (`rm`, `dd`, `ii`), and `rm` is
+one pair from `im`, which gave `im` two candidates and made the "exactly one" rule refuse `in`;
+and a Title-case token was never eligible for the list at all, so `Ihe` stayed while the same
+page printed `the` correctly one line above. Both are now covered, the second only toward a word
+the page itself prints in lower case, which is what keeps `Ltd`→`Lid` out.
+
+**95.06 → 96.75 bag F1, 98.93 → 99.21 characters**, five pages lifted past 95%, and the word
+list's rewrite count on the 230 photograph and book pages went 53 → 62 tokens (4 pages), inside
+the density gate's budget. Four pages stay under on bag, and I am not touching the guards for
+them: `Ann` is a name the list does not carry and the collection never reads right, and
+`boxes`/`good` are two real words one misread apart, which is the trade the word list exists to
+refuse. **If you chase this further, the lever is a better read of those two cards, not a
+correction rule.**
+
 ## 2026-12-07 (sixty-fourth round) — the third re-shot, decided on the bed's own numbers
 
 The re-shot proposals were symmetric but still two on the desk bed. Every stored page now keeps

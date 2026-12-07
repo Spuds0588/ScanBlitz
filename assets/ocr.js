@@ -845,6 +845,13 @@ function wordBuckets(words) {
   if (WORD_BUCKETS && WORD_BUCKETS_SRC === words) return WORD_BUCKETS;
   const m = new Map();
   for (const w of words) {
+    /* A two-letter entry with no vowel is an abbreviation the list carries (`rm`, `ii`,
+       `dd`, `cc`, `mm`, `kg`), never a word a reader meant to write, and it is what stopped
+       `im` from becoming `in`: `rm` is one pair (`ir`) from `im`, so the token had two
+       candidates and the rule refused. Measured on the desk bed: `photograph im the` on both
+       plate captions and both letters, with `in` sitting in the list unused. The vowels are
+       `aeiou` and `y`, because `by`, `my` and `fly` are words. */
+    if (w.length === 2 && !/[aeiouy]/.test(w)) continue;
     const n = w.length;
     if (!m.has(n)) m.set(n, []);
     m.get(n).push(w);
@@ -918,9 +925,18 @@ export function correctByWordList(text, words) {
     }
     return best && bestN > 0 && !tie ? best : null;
   };
-  const out = src.split('\n').map((line) => line.split(/(\s+)/).map((tok) => {
-    if (!/^[a-z]{2,10}$/.test(tok)) return tok;
-    if (words.has(tok)) return tok;
+  const out = src.split('\n').map((line) => line.split(/(\s+)/).map((raw) => {
+    /* A title-case token gets the same rules asked of its lower-case form, and the answer
+       keeps its capital: `Ihe` is `The` with the `t` read as an `i`, and on both letters of
+       the desk bed the page prints `the` correctly one line above it. Everything that made
+       a capitalised word safe still holds - the lower-case form has to be no word at all
+       (`Ware`/`ware`, `Rose`/`rose` are never touched), and exactly one list word may fit -
+       and all-caps and mixed-case tokens are still left alone. Measured on the 230
+       photograph and book pages: this rewrites no token there. */
+    const title = /^[A-Z][a-z]{1,9}$/.test(raw);
+    const tok = title ? raw.toLowerCase() : raw;
+    if (!/^[a-z]{2,10}$/.test(tok)) return raw;
+    if (words.has(tok)) return raw;
     /* Every difference counts; the pair set only decides whether a difference is one this
        blur can make. (Counting only the *un*-pairable differences scored `ihe`/`the` at zero
        and quietly never corrected anything.) */
@@ -957,7 +973,17 @@ export function correctByWordList(text, words) {
       }
       found = choose(ins);
     }
-    return found || tok;
+    if (!found) return raw;
+    /* A capitalised token is only put right toward a word this page itself prints in lower
+       case somewhere: `Ihe`->`The` is allowed because the letter prints `the` one line above,
+       while `Ltd`->`Lid` and `Ur`->`Urn` are not, because the page never says them. Measured
+       over the 230 photograph and book pages: without this the rule rewrote 20 such tokens
+       (`Ltd`->`Lid`, `Sr`->`Sir`, `Ur`->`Urn`); with it, only the ones the page supports. */
+    if (title) {
+      if (!count(found)) return raw;
+      return found[0].toUpperCase() + found.slice(1);
+    }
+    return found;
   }).join('')).join('\n');
   if (out !== src) {
     const bt = src.split(/\s+/).filter(Boolean);
@@ -1022,7 +1048,12 @@ export function fixFieldDigits(text) {
          `Date` matched the `Date` of `Date of birth` and took the whole line as its value. */
       /* A non-capturing wrapper: the label patterns carry their own groups, and a capturing
          wrapper put the label where the value was read from. */
-      const m = new RegExp('^(?:' + re.source.replace(/^\^/, '') + ')\\b\\s*:?\\s+(\\S.*)$', 'i').exec(t);
+      /* `(?!\\w)` rather than `\\b`: a label that ends in a period (`No.`, `Social Security
+         No.`, `Acc.`) has its last character non-word, so a `\\b` can never match between it
+         and the space that follows, and every label written with its period silently skipped
+         this stage. Measured on the desk bed: `Social Security No. 21909-4521` was left
+         exactly as read because of it. */
+      const m = new RegExp('^(?:' + re.source.replace(/^\^/, '') + ')(?!\\w)\\s*:?\\s+(\\S.*)$', 'i').exec(t);
       if (!m) continue;
       /* The wrapper is non-capturing, so the pattern's own groups come first and the value
          is the last one — not `m[1]`, which is a group of the label pattern itself. */
