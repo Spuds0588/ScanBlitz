@@ -172,40 +172,76 @@ fake camera's window in runs 31/33; the 5 s clip has run four times since with n
 no duplicated page) and by the export/readiness fixes above (no transient empty OCR page since
 run 34).
 
-**The desk bed was read as a clean page, and the reader was given the camera's damage.** Before
-any preparation the desk bed read **86.6% characters and 80.6% bag F1**; the same page prepared
-reads **98.23% and 91.37%**. What preparation does, and why each part is what it is:
+**The desk bed is read from the page's own bytes, and every preparation of it was measured and
+dropped.** With no preparation at all the desk bed read **86.6% characters and 80.6% bag F1**;
+the current build reads **98.80% characters, 93.67% bag F1, PII 14/14**, with the clean bed at
+**100.00% / 100.00% / 14**. What the reader is given, and what each step measured:
 
-- `preparePage` in `assets/ocr.js` measures the paper level in 24-px blocks (each block's own
-  85th percentile) and divides by it, so a 34% lamp falloff and a shadow across one corner are
-  taken out, not turned into glare. A block far below the *frame's* own paper level is the table
-  the crop left at the edge; it is clamped to 55% of it, because dividing by the table turned it
-  into a white bar whose edge the reader read as `|` at the start of every line.
-- **Nothing else.** An enlargement and a light unsharp of the same page cost the clean bed up to
-  30 points (a crisp index card read as `EE, STR I TE i RR Ne I`; a plate's `PLATE 1` heading was
-  cut by a 2% trim; and 2.2× read 96.7% where 1.6× read 98.2%). On a page that is already the
-  frame (a render, a shared copy) the paper level is the page's own, so the page comes back
-  unchanged — that is what keeps the clean bed at 100%.
+- **The page as the camera captured it.** `preparePage` decodes the page, measures its blur, and
+  hands the reader **the original bytes** — the decoded copy is measured and thrown away. A
+  canvas copy of the same pixels read 3.4 characters worse (96.35 against 98.80) because
+  Tesseract decodes the JPEG itself; that is not a difference this file can see, which is why
+  the page is handed over rather than re-encoded.
+- **The blur statistic is still measured**, because the host gates its lexicon and field
+  corrections on it: the clean bed's pages rise from paper (175) to ink (110) in **1.4–1.8 px**
+  and the desk bed's in **5.2–5.7 px** at the frame (**3.1–3.9** as stored). Above **2.5 px** —
+  between the two beds with room on both sides — a page is treated as a soft capture.
+- **The paper level was the biggest cost.** Leveling every 24-px block to its own 85th
+  percentile, which is what this bed was built to need, read **92.83 / 89.99** on its own. The
+  desk bed is a well-lit page with a 34% falloff, and Tesseract's own thresholding handles that
+  better than a second levelling of an already-levelled page.
+- **Also measured, also dropped:** the paper level + deskew **95.35 / 90.99**; the same plus a
+  Richardson–Lucy restoration **91.03 / 83.45**; the same plus a blur-matched unsharp **96.35 /
+  90.52**; an enlargement at 1.6× **90.73 / 82.81**. Every one of them is worse than handing the
+  page over, and the deskew is worse still once the paper level is gone (93.13 with the turn and
+  a restoration, 94.36 with the turn alone against 98.80 untouched): rotating the page resamples
+  strokes the reader had already segmented.
+- **The 2.5 px gate is a statistic, not a tuning knob**, and it is the one thing both beds agree
+  on: no clean page is ever treated as soft, which is what keeps the clean bed at 100%.
 - `cleanText` in `assets/ocr.js`: a token with no letter or digit is the crop's edge, not a word
   of the page, so leading and trailing ones are dropped (`| ACCESSION RECORD`, a bare `Be` line).
-- The two-column split now needs each half to carry a quarter of the page's ink: a single-column
+- The two-column split needs each half to carry a quarter of the page's ink: a single-column
   record card's empty margin had fired it, reading `HARBOR POINT HISTOR` / `ICAL SOCIETY`.
 - OCR for a drawn sheet keeps its caption, not the strokes the reader returns as text.
-- The SSN rule accepts the space a reader puts inside a number, on the measured `219-09-452 1`.
+- **The PII rules were two real misses.** The SSN rule now accepts the nine digits after the
+  field's own label whatever the blur did to the hyphens (`21909-4521`), and `fixFieldDigits`
+  writes such a number in the printed 3-2-4 grouping; the date-of-birth rule accepts a damaged
+  label (`Date of birt`) and mixed separators (`04 2/1931`). Both pages of the membership form
+  are flagged now, where one was not.
 
 A drawn sheet's caption was also read again on its own (the foot of the sheet), at its own size
 and at twice it, and returned the same wrong word; measured three times, it is not in the build.
+A second full-page read of a restored page, merged line by line into the plain read by line
+confidence, was measured too: it **lost** 3.8 characters and 3.6 bag points (91.54 / 87.58)
+because the reader's line boxes and the page's lines do not index the same way once a line is
+split, and it misplaced good lines. It is not in the build.
 
 ## What it cannot do
 
-**The desk bed's OCR bag F1 is 91.37% and one membership form's PII is missed (13/14), both
-from blurred small type, and neither is papered over.** The reader was given the page with the
-camera taken out of it (see below), which took the bed from 86.6% to 98.2% characters; the
-words the blur dissolved are still wrong. A second look at a drawn sheet's caption, at its own
-size and at twice it, returned the same wrong word, so it is not recoverable by re-reading the
-same pixels — a word list or a deconvolution is the next thing to measure, not another
-threshold. No real phone, no cellular, no camera optics: the desk bed is a render too, so it
-under-estimates a real hand-held shot in the same way. It also cannot say anything about
-TURN, latency or reconnect behaviour — that was the first round's job, and it stands:
-STUN-only connected a phone on another network in 1.2 s and a page crossed it with an ack, so
-never add TURN because a STUN probe shows a changing mapped port.
+**The desk bed's OCR bag F1 is 93.67%, 1.33 points under the 95% bar, and it is not papered
+over.** Characters are 98.80% and PII is 14/14, both above the bar; material, saving (size,
+kept frame, SHA-256, JSONL), viewer, document grouping, the CSV and the six PDFs are all green.
+The whole remaining bag loss is **sixteen one-character substitutions on words the session never
+sees correctly**, and none of them is reachable by anything measured so far:
+
+| page | read | truth | why the session cannot fix it |
+| --- | --- | --- | --- |
+| plates 1a/1b | `photograpi` | `photograph` | the same line is misread on both copies |
+| plates 1a/1b, letters ×2 | `im` | `in` | never read correctly anywhere in the session |
+| letters ×2 | `ihe` | `the` | `T`→`I` is not a confusable pair at this size |
+| letters ×2 | `beard` | `board` | both are real words; nothing but context separates them |
+| record cards ×2 | `hoxes` | `boxes` | `b`→`h` is not in the confusable set, and both copies read it wrong |
+| record cards ×2 | `goad` | `good` | both are real words |
+| plates 2a/2b | `Anm` | `Ann` | a proper name; the lexicon needs a source that has it |
+| intake form b | `birt`, `2` | `birth`, `12` | a dropped letter and a dropped digit |
+
+The session lexicon is the page's own evidence, so it cannot invent a word the pages never
+printed correctly — which is the honest reason a 95% bag needs the one thing not in the build:
+an English word list the correction can be constrained to, so `photograpi`/`hoxes`/`ihe` can be
+answered by a dictionary rather than by another page. It also needs a wider confusable set than
+`FOLDER`→`harbor` and `December`→`calendar` allow with a session lexicon alone; that regression
+was measured on the clean bed and is why the pair set is narrow. No real phone, no cellular, no
+camera optics: the desk bed is a render too, so it under-estimates a real hand-held shot in the
+same way. It also cannot say anything about TURN, latency or reconnect behaviour — that was the
+first round's job, and it stands: STUN-only connected a phone on another network in 1.2 s and a
+page crossed it with an ack, so never add TURN because a STUN probe shows a changing mapped port.

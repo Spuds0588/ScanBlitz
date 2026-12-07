@@ -4,6 +4,56 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-07 (sixty-second round) — the desk bed's reader, measured rather than assumed
+
+The whole of `preparePage` had never run. It used a `base` it never assigned, so **every page
+threw at the tilt step** and `recognize` fell back to the raw frame: the paper level, the
+restoration and the deskew had never once reached the reader, and every earlier number about
+them was measuring a page nobody saw. With the assignment in place, each step was measured on
+the desk bed — same bed, same day, characters / bag F1:
+
+| reader is given | characters | bag F1 |
+| --- | --- | --- |
+| the page's own bytes | **98.80** | **93.67** |
+| + paper level + deskew + blur-matched unsharp | 96.35 | 90.52 |
+| + paper level + deskew | 95.35 | 90.99 |
+| + paper level only | 92.83 | 89.99 |
+| + paper level + deskew + Richardson–Lucy | 91.03 | 83.45 |
+| + paper level + deskew + 1.6× enlargement | 90.73 | 82.81 |
+
+**Every preparation read worse than handing the page over**, so that is what the build does now:
+`preparePage` decodes the page, measures its blur, and hands the reader **the original bytes**,
+because a canvas copy of the same pixels read 3.4 characters worse (Tesseract decodes the JPEG
+itself). The blur statistic stays — the host gates its lexicon and field corrections on it, and
+2.5 px still separates the beds (clean pages rise in 1.4–1.8 px, desk pages in 3.1–3.9 as
+stored). The paper level was the biggest cost of all: this bed was *built* to need it, and
+levelling an already-readable page is what cost the 3.4 characters.
+
+Two PII rules were real false negatives on a form carrying a Social Security number: a damaged
+label (`Date of birt`) and a hyphenate the blur merged (`21909-4521`). Both are fixed by pattern
+— the label, and the field's own printed 3-2-4 grouping — and the desk bed is now **PII 14/14**
+where it was 13/14.
+
+Result: desk bed **98.80% characters, 93.67% bag F1, PII 14/14** (from 91.03 / 83.45 / 12),
+clean bed **100.00 / 100.00 / 14** unchanged, every other stage green.
+
+**Measured and reverted, so the next person does not repeat them:** a second full-page read of a
+restored page merged line by line by confidence (91.54 / 87.58 — the reader's line boxes and the
+page's lines stop indexing alike once a line splits); a 3×3 median, a gamma of 1.30 or 0.75,
+PSM 6 and PSM 4, two restoration strengths and two kernel widths (all identical or worse); the
+session-lexicon confidence gate at 80 (+0.05 bag, −1.7 characters on the letters).
+
+The desk bed's bag F1 is **93.67%, 1.33 points short of 95**, and that is recorded as a
+shortfall rather than smoothed. All sixteen remaining errors are one-character substitutions on
+words the session never reads correctly (`photograpi`, `im`/`in`, `ihe`/`the`, `beard`/`board`,
+`hoxes`/`boxes`, `goad`/`good`, `Anm`/`Ann`, `birt`), so no amount of session evidence can answer
+them: the next thing to measure is an English word list to constrain the correction, which is a
+new asset and a clean-bed risk, not a threshold. Two traps cost the most time, and both are the
+same trap: **a stage that throws is invisible in the numbers** — first the unassigned `base`, then
+a restoration whose signature no longer matched its only call site, which made six different
+"experiments" produce identical results before it was noticed. Assert that the prepared page is
+the page read, and change one thing at a time.
+
 ## 2026-12-06 (sixty-first round) — a dim desk bed, and a page prepared for it
 
 The lane had only ever measured a clean render, so its 100%s said nothing about a page

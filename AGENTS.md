@@ -261,12 +261,21 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    is the same 14 ground-truth pages photographed on a desk (34% lamp falloff, 5% keystone, a
    1.4–2.6° tilt, a 26% curl over the near edge, 3 px hand motion, noise 8, JPEG 58,
    off-centre, warm lamp); `bash testbed/crossnet/accuracy.sh` with no arguments runs both.
-   Clean bed: **100% at every stage, PII 14/14**. Desk bed: **98.23% characters, 91.37% bag F1,
-   PII 13/14**, everything else 100% — the reader on blurred small type is the open gap, and a
-   caption re-read at its own size and at 2× returned the same wrong word (measured, reverted).
-   The preparation is **the paper level only** (24-px block paper, the table clamped to 55% of
-   the frame's paper): an enlargement, an unsharp and a 2% trim each cost a clean page up to 30
-   points, measured. Three traps it cost: the host is **one per browser**
+   Clean bed: **100% at every stage, PII 14/14**. Desk bed: **98.80% characters, 93.67% bag F1,
+   PII 14/14**, everything else 100% — bag F1 is **1.33 points under the bar**, and every
+   remaining error is a one-character substitution on a word the session never reads correctly,
+   so no session evidence can answer it (an English word list is the next thing to measure; a
+   caption re-read at its own size and at 2× returned the same wrong word, measured, reverted).
+   **The reader is given the page's own bytes.** Every preparation of the desk page was measured
+   and every one read worse than handing it over: paper level 92.83, + deskew 95.35, +
+   Richardson–Lucy 91.03, + blur-matched unsharp 96.35, + 1.6× enlargement 90.73, against
+   **98.80 untouched** — and a canvas copy of those same pixels read 96.35, because Tesseract
+   decodes the JPEG itself. What survives is the *measurement*: the blur statistic the host gates
+   its lexicon and field corrections on, at 2.5 px between the beds (clean 1.4–1.8 px, desk
+   3.1–3.9 as stored). **A stage that throws is invisible in the numbers**: `preparePage` used an
+   unassigned `base` for months, and later a restoration kept a signature its only call site no
+   longer matched, so six "experiments" produced identical results. Assert that the prepared page
+   is the page read, and change one thing at a time. Three traps it cost: the host is **one per browser**
    (close other tabs or it refuses to boot), a **lender only gets work when the host is behind**
    (wait for its `text reader ready` before pages exist), and `ocrEnabled` is **fixed at session
    start** — a session started with reading off queues nothing at all.

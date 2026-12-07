@@ -250,12 +250,24 @@ Result: `testbed/report.md`; per-page rows: `testbed/results-2026-12-02.json`.
 - [x] A realistic desk capture of the same 14 ground-truth pages (`testbed/realistic-desk.json`)
       and a lane command that runs both beds with no arguments; desk bed **98.23% characters**,
       clean bed **100%** — `testbed/crossnet/README.md`
-- [ ] **The desk bed's OCR bag F1 is 91.37% (characters 98.23%)** — blurred small type: the
-      plates' captions (`Rockport` read `Reckpert`, `Ann` `Anm`) and one record card's digits
-      (`No. 2026.14` `Neo. 2826.14`). A caption re-read at its own size and at 2x returned
-      the same words (measured, reverted). A word list or a deconvolution is the next thing to
-      measure — not another threshold.
-- [ ] **One membership form's PII on the desk bed (13/14)** — the same blurred small type.
+- [x] **The desk bed's reader, measured part by part (2026-12-07).** `preparePage` threw on an
+      unassigned `base`, so the paper level, deskew and restoration had never reached the reader.
+      Every preparation was then measured on the desk bed and **every one read worse than handing
+      the page over** (paper level 92.83, +deskew 95.35, +RL 91.03, +unsharp 96.35, against
+      **98.80 untouched**). The build now measures the page's blur and gives the reader the
+      page's own bytes. Desk bed **98.80% characters, 93.67% bag F1, PII 14/14**; clean bed
+      **100.00 / 100.00 / 14**.
+- [ ] **The desk bed's OCR bag F1 is 93.67%, 1.33 points under the bar** — sixteen one-character
+      substitutions on words the session never reads correctly (`photograpi`, `im`/`in`,
+      `ihe`/`the`, `beard`/`board`, `hoxes`/`boxes`, `goad`/`good`, `Anm`/`Ann`, `birt`). Session
+      evidence cannot answer them: the next thing to measure is an **English word list** the
+      correction is constrained to, with a wider confusable set than a session lexicon can carry
+      (`FOLDER`→`harbor` was the clean-bed regression that set the current limit). Measured and
+      reverted, do not repeat: a per-line merge of a second restored read (91.54 / 87.58), a
+      median, two gammas, PSM 6 and 4, two restoration strengths and two kernel widths.
+- [x] **One membership form's PII on the desk bed (13/14 → 14/14)** — a damaged label
+      (`Date of birt`) and a hyphenate the blur merged (`21909-4521`); both fixed by pattern,
+      the label and the field's own 3-2-4 grouping.
 - [ ] **Word count is not a text test.** 1,153 noise "words" on an unreadable page suppress `needsCitation`, veto face detection in `photoLike()` and feed dedupe. Ignore text below ~55–60 conf for the word threshold, search and dedupe.
 - [x] **Caption gating** — pages refined to `text` leave the queue; the prompt wording was measured on the same pages and left as it was (captions still invent, so the audit flow is the guard).
 - [ ] **Faces are untested.** The bed has no portraits; add a portrait subset before claiming anything about the detector. 5 pages passed the gate, 0 faces.

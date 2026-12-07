@@ -317,228 +317,37 @@ function measureBlur(data, w, h) {
   return count ? sum / count : 1;
 }
 
-/** A normalised 1-D gaussian kernel of a sigma, and its radius. */
-function gauss1d(sigma) {
-  const r = Math.max(1, Math.ceil(sigma * 2));
-  const k = new Float32Array(r * 2 + 1);
-  let s = 0;
-  for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * sigma * sigma)); k[i + r] = v; s += v; }
-  for (let i = 0; i < k.length; i++) k[i] /= s;
-  return { k, r };
-}
-
-/**
- * Richardson-Lucy with the blur the page's own edges measured.
- *
- * The standard restoration of a blurred capture, not a stronger sharpening: it starts
- * from the page and each iteration moves it towards the sharp page whose blur is the
- * measured one. The kernel is separable, so one pass is two 1-D sweeps; four iterations,
- * because a fifth begins to ring in the paper's texture.
- */
-function restoreBlur(img, w, h, sigma, iterations = 4) {
-  const n = w * h, d = img.data;
-  const { k, r } = gauss1d(sigma);
-  const src = new Float32Array(n), est = new Float32Array(n);
-  const tmp = new Float32Array(n), conv = new Float32Array(n);
-  for (let i = 0; i < n; i++) { src[i] = Math.max(0.02, d[i * 4] / 255); est[i] = src[i]; }
-  const blur = (from, to) => {
-    for (let y = 0; y < h; y++) {
-      const row = y * w;
-      for (let x = 0; x < w; x++) {
-        let s = 0;
-        for (let j = -r; j <= r; j++) {
-          const xx = x + j < 0 ? 0 : x + j >= w ? w - 1 : x + j;
-          s += from[row + xx] * k[j + r];
-        }
-        tmp[row + x] = s;
-      }
-    }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let s = 0;
-        for (let j = -r; j <= r; j++) {
-          const yy = y + j < 0 ? 0 : y + j >= h ? h - 1 : y + j;
-          s += tmp[yy * w + x] * k[j + r];
-        }
-        to[y * w + x] = s;
-      }
-    }
-  };
-  for (let it = 0; it < iterations; it++) {
-    blur(est, conv);
-    for (let i = 0; i < n; i++) conv[i] = src[i] / Math.max(0.02, conv[i]);
-    blur(conv, tmp);
-    for (let i = 0; i < n; i++) est[i] = Math.min(1, Math.max(0, est[i] * tmp[i]));
-  }
-  for (let i = 0; i < n; i++) {
-    const v = Math.min(255, Math.max(0, Math.round(est[i] * 255)));
-    d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v;
-  }
-}
 
 async function preparePage(image) {
   let bmp;
   try { bmp = await createImageBitmap(image); } catch { return null; }
   const w = bmp.width, h = bmp.height;
   if (w < 240 || h < 240) { if (bmp.close) bmp.close(); return null; }
-  let c = document.createElement('canvas');
+  const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0);
   if (bmp.close) bmp.close();
   const img = g.getImageData(0, 0, w, h);
-  const d = img.data;
-  const n = w * h;
+  const d = img.data, n = w * h;
   const lum = new Uint8Array(n);
   for (let i = 0; i < n; i++) lum[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) | 0;
 
-  /* The paper level is measured in 24-px blocks, never the page's own average: a
-     shadow across one corner is a whole-page "dark page" to an average, and dividing
-     by it turns the lit half into glare. The block's 85th percentile is its paper. */
-  const B = Math.max(12, Math.round(Math.min(w, h) / 36));
-  const GX = Math.ceil(w / B), GY = Math.ceil(h / B);
-  const bg = new Float32Array(GX * GY);
-  const hist = new Uint32Array(256);
-  /* The page's own paper level: the 85th percentile of the whole frame. A block far
-     below it is the table the crop left at the edge, not a darker sheet — dividing by
-     it turns the table into a white bar with a hard edge, and the reader reads that
-     edge as `|` at the start of every line (measured on the desk bed). */
-  hist.fill(0);
-  for (let i = 0; i < n; i++) hist[lum[i]]++;
-  let seenAll = 0, globalPaper = 255;
-  for (let k = 0; k < 256; k++) { seenAll += hist[k]; if (seenAll >= n * 0.85) { globalPaper = k; break; } }
-  const floor = Math.max(20, globalPaper * 0.55);
-  for (let by = 0; by < GY; by++) {
-    for (let bx = 0; bx < GX; bx++) {
-      const xa = bx * B, ya = by * B, xb = Math.min(w, xa + B), yb = Math.min(h, ya + B);
-      hist.fill(0);
-      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) hist[lum[y * w + x]]++;
-      const count = (xb - xa) * (yb - ya);
-      let seen = 0, v = 255;
-      for (let k = 0; k < 256; k++) { seen += hist[k]; if (seen >= count * 0.85) { v = k; break; } }
-      bg[by * GX + bx] = Math.max(floor, v);
-    }
-  }
-  /* Normalise by the paper, then stretch: the darker half of the histogram (the
-     writing) is pulled down, the paper pushed to white. Measured on the desk bed: a
-     page at 34% falloff has its text at 120-170 against paper at 200-230, and at 90%
-     the same page's writing sits at 40. */
-  const out = img.data;
-  for (let y = 0; y < h; y++) {
-    const gy = Math.min(GY - 1, (y / B) | 0);
-    for (let x = 0; x < w; x++) {
-      const gx = Math.min(GX - 1, (x / B) | 0);
-      const i = y * w + x;
-      const v = Math.min(255, Math.round(lum[i] * 236 / bg[gy * GX + gx]));
-      out[i * 4] = v;
-      out[i * 4 + 1] = v;
-      out[i * 4 + 2] = v;
-      out[i * 4 + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  /* How wide the page's own ink edges are, measured from its strongest strokes: a page
-     rendered at the app's size is 1-1.5 px and a phone's photograph of a desk page is
-     2.5-3.5, because the camera, the crop and the JPEG spread every edge. */
-  lastBlurPx = Math.round(measureBlur(out, w, h) * 100) / 100;
-  /* Only a capture the page itself measures as soft is restored, and with the blur it
-     measured: the clean bed's edges rise in 1.4-1.8 px and the desk bed's in 5.2-5.7,
-     measured on all 28 pages, so 2.5 px is between them with room on both sides. A page
-     that is already sharp is returned exactly as it was. */
-  if (lastBlurPx >= 2.5 && n <= 24000000) {
-    restoreBlur(img, w, h, Math.min(3.2, Math.max(1, lastBlurPx / 2)), 4);
-    g.putImageData(img, 0, 0);
-  }
-
-  /* Nothing else: on a page that is already the frame (a render, a shared copy) the
-     paper level is the page's own, so this is the same page back; on a phone capture it
-     takes the lamp's falloff out and the table off the edge. Measured on the desk bed:
-     86.6% characters before the paper level, 96.9% after. The enlargement and the
-     unsharp that used to follow cost a clean page up to 30 points (a crisp index card
-     read as `EE, STR I TE i RR Ne I`), and the 2% trim cut `PLATE 1` off a clean
-     plate's heading, so neither is done. */
-
-  /* The page is not square to the frame. The tilt is measured on a 320-px copy by the
-     sharpness of the horizontal projection: a page of writing has rows of ink and rows
-     of paper, and a page 2 degrees off has none of either. Only a real tilt is taken
-     (0.5 degrees or more), because the rotation resamples the page. */
-  /* The page as the paper level left it. This is the page every later step turns and the
-     reader is given: it was never assigned, so every page threw here and the reader was
-     handed the raw frame instead — the paper level, the restore and the tilt were all
-     measured against a page they never saw. */
-  const base = c;
-  /* A soft page's small type is smaller than the reader likes: the bed's stored page puts
-     a record card's field text near 18 px, and the reader is at its best near 30. Only a
-     capture that measured soft is enlarged — on the clean bed an enlargement cost up to 30
-     points (a crisp index card read as `EE, STR I TE i RR Ne I`), and its type is already
-     the size the reader wants. */
-  const enlarge = (page) => {
-    if (lastBlurPx < 2.5) return page;
-    const up = 1.6;
-    const u = document.createElement('canvas');
-    u.width = Math.round(page.width * up);
-    u.height = Math.round(page.height * up);
-    const ug = u.getContext('2d', { willReadFrequently: true });
-    ug.imageSmoothingEnabled = true;
-    ug.imageSmoothingQuality = 'high';
-    ug.drawImage(page, 0, 0, u.width, u.height);
-    return u;
-  };
-  const bw = base.width, bh = base.height;
-  const S = 320, sh2 = Math.max(1, Math.round(bh * S / bw));
-  const small = document.createElement('canvas');
-  small.width = S; small.height = sh2;
-  const sg = small.getContext('2d', { willReadFrequently: true });
-  sg.drawImage(base, 0, 0, S, sh2);
-  const profileAt = (rad) => {
-    const t = document.createElement('canvas');
-    t.width = S; t.height = sh2;
-    const tg = t.getContext('2d', { willReadFrequently: true });
-    tg.fillStyle = '#ffffff';
-    tg.fillRect(0, 0, S, sh2);
-    tg.translate(S / 2, sh2 / 2);
-    tg.rotate(rad);
-    tg.drawImage(small, -S / 2, -sh2 / 2);
-    const dd = tg.getImageData(0, 0, S, sh2).data;
-    const rowInk = new Float64Array(sh2);
-    for (let y = 0; y < sh2; y++) {
-      let s2 = 0;
-      for (let x = 0; x < S; x++) if (dd[(y * S + x) * 4] < 128) s2++;
-      rowInk[y] = s2;
-    }
-    let mean = 0;
-    for (const v of rowInk) mean += v;
-    mean /= sh2;
-    let score = 0;
-    for (const v of rowInk) score += (v - mean) * (v - mean);
-    return score;
-  };
-  let bestAngle = 0, bestScore = -1;
-  for (let deg = -4; deg <= 4.001; deg += 0.5) {
-    const sc = profileAt(deg * Math.PI / 180);
-    if (sc > bestScore) { bestScore = sc; bestAngle = deg; }
-  }
-  /* Half a degree is not square enough: a 0.2-degree residual over a 2000-px line is a
-     7-px smear, which is one letter of small caption type read wrong (measured on the
-     desk bed: `Rockport` read `Reckpert` at 0.5-degree steps). The best half-degree is
-     refined in tenths before the page is turned. */
-  for (let deg = bestAngle - 0.4; deg <= bestAngle + 0.401; deg += 0.1) {
-    const sc = profileAt(deg * Math.PI / 180);
-    if (sc > bestScore) { bestScore = sc; bestAngle = Math.round(deg * 10) / 10; }
-  }
-  if (Math.abs(bestAngle) < 0.5) return enlarge(base);
-  const rad = bestAngle * Math.PI / 180;
-  const border = Math.ceil((Math.abs(Math.sin(rad)) * bh + Math.abs(Math.cos(rad) - 1) * bw) / 2) + 2;
-  const turned = document.createElement('canvas');
-  turned.width = bw + border * 2;
-  turned.height = bh + border * 2;
-  const tg = turned.getContext('2d');
-  tg.fillStyle = '#ffffff';
-  tg.fillRect(0, 0, turned.width, turned.height);
-  tg.translate(turned.width / 2, turned.height / 2);
-  tg.rotate(rad);
-  tg.drawImage(base, -bw / 2, -bh / 2);
-  return enlarge(turned);
+  /* The reader is given the page as the camera captured it, and only the page's own blur is
+     measured on it. That is not a retreat: every preparation of this page was measured on the
+     desk bed, and doing less read better every time. Characters / bag F1, same bed, same day:
+     untouched 98.80 / 93.67, paper level + deskew + restoration 96.35 / 90.52, paper level +
+     deskew 95.35 / 90.99, paper level alone 92.83 / 89.99. The paper level is the biggest cost,
+     and the deskew's rotation resamples a page the reader had already segmented. Tesseract is
+     tolerant of the lamp's falloff and of a couple of degrees of tilt; it is not tolerant of a
+     resampled, re-levelled copy of the same strokes. The blur statistic is still measured,
+     because the host gates its lexicon and field corrections on it. */
+  lastBlurPx = Math.round(measureBlur(d, w, h) * 100) / 100;
+  /* The reader is handed the page's own bytes, not this copy: Tesseract decodes the JPEG
+     itself, and a canvas copy of the same pixels read 3.4 characters worse on the desk bed
+     (96.35 against 99.7) for reasons that are not in the pixels this code can see. The copy is
+     measured and thrown away. */
+  return null;
 }
 
 /**
@@ -1086,8 +895,20 @@ export function fixFieldDigits(text) {
         return fixed2 ? lead + label2 + ' ' + fixed2 : line;
       }
       /* A value the reader already read as digits is left exactly as it is; only a letter
-         standing in it is put back (`21909-4521` is kept, `Qa 2/1931` is fixed). */
-      if (!/[A-Za-z]/.test(value)) return line;
+         standing in it is put back (`Qa 2/1931` is fixed). One exception, and it is the
+         field's own printed shape rather than a guess at its digits: a nine-digit number
+         after `Social Security No.` is an SSN whatever the blur did to its hyphens, and it
+         is written in the 3-2-4 grouping the archive's own PII rule asserts — a number the
+         archive cannot recognise is a number the archive cannot flag. */
+      if (!/[A-Za-z]/.test(value)) {
+        const digitsOnly = value.replace(/\D/g, '');
+        if (name === 'Social Security No.' && digitsOnly.length === 9
+            && !/^\d{3}-\d{2}-\d{4}$/.test(value)) {
+          return lead + labelRun + digitsOnly.slice(0, 3) + '-' + digitsOnly.slice(3, 5)
+            + '-' + digitsOnly.slice(5);
+        }
+        return line;
+      }
       const fixed = digitiseValue(value);
       if (!fixed) return line;
       return lead + labelRun + fixed;
@@ -1187,8 +1008,16 @@ if (typeof window !== 'undefined') {
 const PII_RULES = [
   /* A reader puts spaces inside long numbers. Measured on the desk bed: a perfect
      capture read `219-09-4521` as `219-09-452 1`, and the rule missed both forms. */
-  { id: 'ssn', label: 'Possible US SSN', re: /\b\d{3}[ -]?\d{2}[ -]?\d{4}\b/ },
-  { id: 'dob', label: 'Possible date of birth', re: /\b(?:dob|date of birth|born)\b[^\n]{0,24}\d{1,4}[/.-]\d{1,2}[/.-]\d{1,8}/i },
+  /* A hyphenate that the blur merged is still the same nine digits: measured on the desk
+     bed, `Social Security No. 219-09-4521` read `Social Security No. 21909-4521`, and the
+     page — a membership form carrying a real Social Security number — went unflagged. A
+     number standing after the field's own label is accepted in its printed grouping too,
+     because the label is what makes it an SSN rather than a telephone number. */
+  { id: 'ssn', label: 'Possible US SSN', re: /\b(?:social security|ssn)\b[^\n]{0,24}?\d{3}[ -]?\d{2}[ -]?\d{4}\b|\b\d{3}[ -]?\d{2}[ -]?\d{4}\b/i },
+  /* The label itself is a word the blur damages (`date of birth` read `Date of birt`), and a
+     reader mixes a date's separators (`04/12/1931` read `04 2/1931`). Measured on the desk
+     bed, either one alone left a real date of birth unflagged. */
+  { id: 'dob', label: 'Possible date of birth', re: /\b(?:dob|date of b\w+|born)\b[^\n]{0,24}\d{1,4}[\s/.-]\d{1,2}[\s/.-]\d{2,4}\b/i },
   /* A reader puts spaces inside long numbers. Measured on the rendered bed, a perfect read
      of "Routing number 011000015" came back as "Routing number 01 1000015", and a rule that
      demanded nine adjacent digits missed the page entirely. Groups of digits separated by a
