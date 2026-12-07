@@ -2107,7 +2107,12 @@ async function pumpOcr() {
          as one already in the archive? It only ever raises a question — a person decides —
          because boilerplate contracts differ by three fields and would otherwise be
          hidden from the exports without anyone noticing. */
-      const cand = findRepeatCandidate(archive.pages, res.text, { exceptId: rec.pageId, conf: res.confidence });
+      /* `fixed`, not `res.text`: the page on file has been through the corrections, so
+         comparing the raw read against it asks whether `ihe` looks like `the`. Measured: the
+         word list pushed the three similar pages under the word gate and the bed reported no
+         candidates at all, with the comparison corrected on both sides they are candidates
+         again. */
+      const cand = findRepeatCandidate(archive.pages, fixed, { exceptId: rec.pageId, conf: res.confidence });
       if (cand) {
         await archive.updatePage(rec.pageId, {
           repeatCandidateOf: cand.page.pageId,
