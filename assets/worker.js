@@ -210,7 +210,7 @@ async function runJob(meta, buffer) {
     if (W.engine !== 'ready') throw new Error('text engine unavailable');
 
     const blob = new Blob([buffer], { type: 'image/jpeg' });
-    const res = await ocr.recognize(blob, log);
+    const res = await ocr.recognize(blob, log, { graphic: meta.material === 'graphic' });
 
     const ms = Math.round(performance.now() - t0);
     W.jobs += 1;
