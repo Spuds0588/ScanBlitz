@@ -824,6 +824,117 @@ export function correctByLexicon(text, lexicon) {
   }).join('\n');
 }
 
+/* The pairs the word list may mix, and the session lexicon may not.
+ *
+ * The session-lexicon set above is deliberately narrow: with a vocabulary of one party's own
+ * pages, `FOLDER` became `harbor` and `December` became `calendar` when it was widened, and
+ * that regression is why it was narrowed again. A vetted dictionary is a different kind of
+ * evidence, so a few genuinely misread pairs are allowed here and only here: a blurred `h`
+ * and `i` (`photograpi`), `t` and `i` (`ihe`), `h` and `b` (`hoxes`). Every use still has to
+ * pass the rules in `correctByWordList`, the strongest of which is that the reader's own token
+ * must not be a word at all.
+ */
+const WORD_PAIRS = new Set([...CONFUSABLE, 'hi', 'ih', 'ti', 'it', 'bh', 'hb']);
+function sameLetterInWord(a, b) {
+  if (a === b) return true;
+  return WORD_PAIRS.has((a + b).toLowerCase());
+}
+
+let WORD_BUCKETS = null, WORD_BUCKETS_SRC = null;
+function wordBuckets(words) {
+  if (WORD_BUCKETS && WORD_BUCKETS_SRC === words) return WORD_BUCKETS;
+  const m = new Map();
+  for (const w of words) {
+    const n = w.length;
+    if (!m.has(n)) m.set(n, []);
+    m.get(n).push(w);
+  }
+  WORD_BUCKETS = m;
+  WORD_BUCKETS_SRC = words;
+  return m;
+}
+
+/**
+ * Correct a word the reader guessed, against a vetted word list rather than the session.
+ *
+ * The session lexicon cannot answer `im` for `in`, `hoxes` for `boxes` or `photograpi` for
+ * `photograph`, because both copies of a page are misread the same way and nothing in the
+ * party ever prints the right form. A dictionary can, but only if it is asked carefully:
+ *
+ *  - **Only a plain lower-case word of 2-10 letters.** A capitalised token is a name or an
+ *    acronym (`Ann`, `Rockport`, `Wainwright`) and is never touched, which is also what keeps
+ *    every proper noun on both beds safe.
+ *  - **The reader's token must not already be a word.** This is the rule that beats the
+ *    `FOLDER`->`harbor` failure: two real words are never traded for one another, so `beard`/
+ *    `board` and `goad`/`good` are left exactly as read.
+ *  - **Exactly one candidate, by substitution only, one confusable pair apart.** A second
+ *    candidate means the page did not say which, and it is left alone.
+ *  - **A single missing letter is repaired only when exactly one word fits** (`birt` ->
+ *    `birth`), and only when no substitution candidate exists.
+ *
+ * `words` is the Set from `assets/words.js` (SCOWL); the host passes it in, so this module
+ * stays free of a dependency the phone would have to download.
+ */
+export function correctByWordList(text, words) {
+  if (!words || typeof words.has !== 'function' || !words.size) return text;
+  const buckets = wordBuckets(words);
+  const src = String(text || '');
+  /* How the page itself uses a word. A letter prints `in` and `on` a dozen times and never
+     prints the dictionary's `rm` or `em`, so when the reader's token has more than one
+     one-letter neighbour the page's own usage is what decides between them. This is the same
+     evidence the session lexicon uses, asked one page at a time. */
+  const used = new Map();
+  for (const raw of src.split(/\s+/)) {
+    const t = raw.toLowerCase().replace(/^[^a-z]+/, '').replace(/[^a-z]+$/, '');
+    if (t.length >= 2 && t.length <= 10) used.set(t, (used.get(t) || 0) + 1);
+  }
+  const count = (w) => used.get(w) || 0;
+  /* One candidate is an answer; several are a question, and the page has to have answered it
+     by using one of them and not the others. */
+  const choose = (cands) => {
+    if (!cands.length) return null;
+    if (cands.length === 1) return cands[0];
+    let best = null, bestN = 0, tie = false;
+    for (const c of cands) {
+      const n = count(c);
+      if (n > bestN) { best = c; bestN = n; tie = false; }
+      else if (n === bestN && n > 0) tie = true;
+    }
+    return best && bestN > 0 && !tie ? best : null;
+  };
+  return src.split('\n').map((line) => line.split(/(\s+)/).map((tok) => {
+    if (!/^[a-z]{2,10}$/.test(tok)) return tok;
+    if (words.has(tok)) return tok;
+    /* Every difference counts; the pair set only decides whether a difference is one this
+       blur can make. (Counting only the *un*-pairable differences scored `ihe`/`the` at zero
+       and quietly never corrected anything.) */
+    const subs = [];
+    for (const w of buckets.get(tok.length) || []) {
+      let d = 0, allowed = true;
+      for (let i = 0; i < tok.length; i++) {
+        if (tok[i] === w[i]) continue;
+        d += 1;
+        if (d > 1 || !WORD_PAIRS.has(tok[i] + w[i])) { allowed = false; break; }
+      }
+      if (d === 1 && allowed) subs.push(w);
+    }
+    let found = choose(subs);
+    if (!found) {
+      /* One letter the blur ate: `birt` is `birth` with the `h` gone. Only the insertion is
+         considered, only for the same first letter, and only when nothing substitutes. */
+      const ins = [];
+      for (const w of buckets.get(tok.length + 1) || []) {
+        if (w[0] !== tok[0]) continue;
+        for (let i = 0; i < w.length; i++) {
+          if (w.slice(0, i) + w.slice(i + 1) === tok) { ins.push(w); break; }
+        }
+      }
+      found = choose(ins);
+    }
+    return found || tok;
+  }).join('')).join('\n');
+}
+
 /* A catalogue field's value has a shape its label promises, and a letter standing where
    that shape can only hold a digit is put back. Measured on the desk bed: `No. 2026.14`
    read `Neo. 2826.14`, `04/12/1931` read `Q4/12/1931`, `219-09-4521` read `21909-4521`.

@@ -26,6 +26,7 @@ import {
 } from './vlm.js';
 import { DestinationManager, defaultTargets } from './targets.js';
 import * as ocr from './ocr.js';
+import { WORDS } from './words.js';
 import { cueEnd } from './sound.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -2043,7 +2044,16 @@ async function pumpOcr() {
          page's own blur, measured on both beds (clean 1.4-1.8, desk 5.2-5.7 at the stored
          size), so a sharp page is returned exactly as the reader read it. */
       const soft = (res.blurPx || 0) >= 2.5;
-      const fixed = soft ? ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId)) : read;
+      /* Three layers, weakest evidence first: the field's own shape (`fixFieldDigits`), the
+         party's own vocabulary (`correctByLexicon`), then the vetted word list
+         (`correctByWordList`). All three are gated on the blur the page measured, because
+         that is the statistic that separates the beds: 1.4-1.8 px on the clean bed, where
+         nothing needs correcting, from 3.1-3.9 px on the desk bed, where these words are
+         misread. The word list never touches a token that is itself a word, so the clean
+         bed's reads are passed through unchanged. */
+      const fixed = soft
+        ? ocr.correctByWordList(ocr.correctByLexicon(ocr.fixFieldDigits(read), sessionLexicon(rec.pageId)), WORDS)
+        : read;
       const flags = archive.collection.piiEnabled ? ocr.findPII(fixed) : [];
       const words = (fixed || '').split(/\s+/).filter(Boolean).length;
       /* OCR gets the last word on what the sheet is: labels on a map must not turn it into a
