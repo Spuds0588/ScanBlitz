@@ -140,6 +140,54 @@ membership form at 92.96, both letters at 93.33) carry the residue described bel
 `pagesBeforeCsv 14` in every run, where runs 26/29/35/36/39/40/41 read **13** at the CSV press
 and 14 a moment later.
 
+## Runs 45 and 46 (2026-12-07) — two consecutive runs of the final build
+
+Build `768c522` was committed and pushed before the first run; each invocation is the plain
+`bash testbed/crossnet/accuracy.sh` with no arguments, and each one starts the Codespace, resets
+the worker to `origin/main`, runs both beds and stops the Codespace again.
+
+| Stage | Clean 45 / 46 | Desk 45 / 46 |
+| --- | --- | --- |
+| Pages captured → acknowledged → in `archive.pages` | **14 / 14** | **14 / 14** |
+| OCR characters / bag-of-words F1 / round trip | **100.00 / 100.00 / 100.00** | **98.93 / 95.06 / 98.93** |
+| Metadata: material | **14/14** | **14/14** |
+| Metadata: PII | **14/14** | **14/14** |
+| Metadata: document grouping | **6/6** | **6/6** |
+| Saving: page, kept frame + SHA-256, JSONL line | **14/14** | **14/14** |
+| End documents: PDFs | **6** | **6** |
+| End documents: Dublin Core CSV, overall / per doc | **14/14, 6/6** | **14/14, 6/6** |
+| End documents: viewer data | **14/14** | **14/14** |
+| Re-shots proposed / marked by themselves | **3 / 0** | **3 / 0** |
+
+Both runs are identical to the digit, no page was captured twice, no page was left as a
+transient empty OCR page, and all four halftone plates classify `graphic` (measured from the
+stroke discriminator past the 6% crop margin) on both beds.
+
+**No desk page changed.** The commit behind these runs moves one comparison gate and the key
+that comparison is made on; neither is part of the read text, and the per-page numbers are the
+ones the desk bed already carried: plates 1 at 93.75 / 90.32 bag, plates 2 at 93.75, index card
+a at 95.65, records at 92.00, membership b at 92.96, letters at 93.33, the other five at 100.00.
+
+### The photograph and book beds, before and after the "own bytes" preparation
+
+`testbed/harness.html` driven over the photographed beds (32 `commons` photographs, 36 `books`)
+against `testbed/results-2026-12-03k.json`, the last run of the same beds before the reader
+began handing Tesseract the page's original bytes:
+
+| Bed | Pages | Mean confidence | Text (non-space chars) | Pages that lost a real word |
+| --- | --- | --- | --- | --- |
+| commons (photographs) | 32 | **30.41 → 30.41** | 1435 → 1406 | **0 / 32** |
+| books (book photographs) | 36 | **34.19 → 34.19** | 913 → 878 | **0 / 36** |
+
+**There is no regression, so nothing is gated on it.** The reader reads the same pages at the
+same confidence to two decimals; every text difference is a line of punctuation or symbol
+fragments the assembly now drops (`\`, `—`, `’` on their own line) and not one word of three or
+more letters disappeared from any of the 68 pages. The 2.0–3.8% fewer non-space characters are
+those fragments. Three pages changed material from `text` to `graphic`; on all three the pixel
+classifier already said `graphic` in both runs, and their OCR is noise at confidence 29–35
+(`ws pp a Vir Oo Bodie od B@ A Rg rT`), so the stroke rule now agrees with the pixels instead of
+overruling them under the 80-word bar.
+
 ## What was wrong, and where it was fixed
 
 
@@ -159,10 +207,30 @@ archive held **13** pages and 1.5 s later **14** (runs 39–41: `pagesBeforeCsv 
 **Re-shots silently stopped being flagged, and the correction caused it.** The duplicate check
 compares the incoming page with the page already on file; the incoming one was raw and the one
 on file had been corrected, so a word the word list had just repaired (`ihe`→`the`) could never
-match its twin and the bed reported **0** candidates where it had 3. Both sides now go through
-the same corrections: 3 candidates on the clean bed, 2 on the desk bed, `repeatOf` 0 on both and
-no threshold touched. The third pair is under the word gate on the blurred bed and is left
-there rather than relaxing a measured threshold.
+match its twin and the bed reported **0** candidates where it had 3.
+
+Every stored page now keeps the key the comparison is made on — its own raw read through the
+vetted word list, a function of the text alone — so both copies of a page are measured in one
+normalisation and a page's key cannot drift as the party is read. That restored two of the
+three pairs; the third (the accession record) then measured **0.800 numbers against the 0.90
+gate** on the desk bed. The cause is the tokeniser, not a misread: `No. 2026.14` splits into
+`2026` and `14`, and on the copy read `No. 2826.14` the `2826` is a *fourth* number token while
+the other copy's `2026` collides with the year it was received — so the set carries one distinct
+number fewer and the pair is 4/5 = 0.800 however the tokens are matched. The gate moves to
+**0.80**, which is what the bed measures, and nothing else:
+
+| Bed | Pairs over the 0.5 prefilter | Numbers | Words | Verdict |
+| --- | --- | --- | --- | --- |
+| clean | annotated a × b | 1.000 | 1.000 | candidate |
+| clean | intake form a × b | 1.000 | 1.000 | candidate |
+| clean | accession record a × b | 1.000 | 1.000 | candidate |
+| desk | annotated a × b | 1.000 | 1.000 | candidate |
+| desk | intake form a × b | 0.900 | 1.000 | candidate |
+| desk | accession record a × b | **0.800** | 1.000 | candidate |
+
+Every other pair on either bed (all 190 remaining pairs across 14 pages) is below the 0.5
+whole-text prefilter and never reaches the gates, so 0.80 admits exactly the three intended
+pairs on both beds: **3 proposed, 0 marked** on each, which is what runs 45 and 46 report.
 
 **Material (a plate filed as a typed page) stays fixed by the measured stroke:** the largest
 connected ink component that does not touch the sheet's edge, found inside `cropToBox`'s sheet

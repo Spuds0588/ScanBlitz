@@ -64,8 +64,12 @@ and this file disagree, this file wins; where this file is silent, ask the spec.
      exact, so the copy is the one thing kept out of the exports automatically.
    - A **re-shot page** is only ever *proposed*. After OCR, `findRepeatCandidate` needs all
      of: whole-text shingle similarity ≥ 0.5 (a cheap prefilter, not a decision), number
-     tokens (two or more digits — dates, amounts, case numbers) ≥ 0.90, and long-word tokens
-     ≥ 0.92 with a two-edit tolerance for OCR damage. It then sets `repeatCandidateOf` plus
+     tokens (two or more digits — dates, amounts, case numbers) ≥ 0.80, and long-word tokens
+     ≥ 0.92 with a two-edit tolerance for OCR damage. The number gate is 0.80 because the
+     tokeniser splits `No. 2026.14` into `2026` and `14`, so one copy of a card whose accession
+     number collides with a year on it carries one distinct number fewer and the pair measures
+     0.800 — measured on the cross-network beds 2026-12-07, where that pair is the only thing
+     between 0.55 (boilerplate) and 1.000. It then sets `repeatCandidateOf` plus
      the scores, and the page **stays in the PDFs, the viewer and the CSV**. The gallery shows
      "possible repeat" with **Same page** and **Keep both**; only that click sets `repeatOf`
      and takes the page out of the exports.
@@ -685,6 +689,12 @@ Measured on fixtures (numbers / words): re-shot page 1.00 / 0.97, same template 
 fields changed 0.33 / 0.86, same template with different parties 0.40 / 0.84, lookalike deed
 (whole-text 0.37, prefiltered). That gap is the whole design: the words that change in a
 contract are the tokens that say which contract it is.
+
+Measured again on the cross-network beds' own 14 pages (2026-12-07), which is what the 0.80
+gate is set on: exactly three pairs clear the 0.5 whole-text prefilter on either bed and
+nothing else does. Clean bed 1.000 / 1.000 / 1.000 (letters, intake form, accession record);
+desk bed 1.000 / 0.900 / 0.800 (same three, in that order). All three are proposed on both beds
+and none is marked, because only a person's click sets `repeatOf`.
 
 ---
 

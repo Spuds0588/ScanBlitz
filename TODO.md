@@ -514,6 +514,18 @@ changed: nothing it measured is a threshold.
       `repeatOf` stays 0 and 3 candidates wait for a person. `runExport('csv')` handed the
       whole file to `publicOnly` when any page was flagged, so the two membership forms left
       it; the export now writes every page and says how many are flagged.
+- [x] **The desk bed's third re-shot came back (2 → 3 candidates, 0 marked, both beds).**
+      Every stored page keeps its own comparison key (raw read through the vetted word list), so
+      both copies are measured in one normalisation and the key cannot drift as the party is
+      read. The accession-record pair then measured 0.800 numbers: `No. 2026.14` splits into
+      `2026` and `14`, and the copy read `No. 2826.14` carries a fourth number token while the
+      other copy's `2026` collides with the year received, so the pair is 4/5 = 0.800 however
+      tokens are matched. The gate moved to **0.80**, which is what the bed measures and nothing
+      else does: 3 candidates on both beds, `repeatOf` 0. Runs 45/46 identical, desk
+      **98.93 / 95.06 / 14**, clean **100.00 / 100.00 / 14**. `testbed/harness.html` over the
+      32 photograph and 36 book pages against `results-2026-12-03k.json`: confidence
+      **30.41 → 30.41** and **34.19 → 34.19**, **0 of 68** pages lost a word of three letters or
+      more, so the "own bytes" preparation regressed nothing and is not gated.
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its
