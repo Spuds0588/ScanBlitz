@@ -354,7 +354,7 @@ async function preparePage(image) {
  * Run OCR on an image (Blob/File/ImageBitmap/canvas data URL).
  * @returns {Promise<{text:string, confidence:number, lines:string[], split:boolean}>}
  */
-export async function recognize(image, log = null, hint = null) {
+export async function recognize(image, log = null) {
   /* A running page is not an idle process: the timer must not fire under it, and dispose must
      wait for the page instead of failing a page somebody just scanned. */
   const mine = gen;
@@ -475,10 +475,6 @@ export async function recognize(image, log = null, hint = null) {
          both. It is only asked when the page reads as almost no text, so a page of writing
          costs one pass; a drawing's five fragments and a plate's caption come back no
          longer, and the better read is kept. */
-      /* The confidence the page's own first read reached. The sparse and enlarged passes below
-         can raise it, and each is compared against this first read rather than against a later
-         guess that may be surer of a stroke it joined. */
-      const firstConf = confidence;
       if (wordsIn(text) < 30) {
         try {
           const sw = await initSparse(log);
@@ -503,44 +499,6 @@ export async function recognize(image, log = null, hint = null) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
-      /* A picture is read once more, enlarged, whatever its caption came to: the plate's read
-         carries 48 tokens because the drawing's own strokes come back as text (`\`, `jf`,
-         `find)`), so a word count cannot be what decides this — the host has already
-         classified the sheet before it is read, and says so. The plate's caption is read at
-         confidence 70-73 at its stored size, where the reader settles `Ann` as `Anm` because a
-         stroke it joined at that size stays joined; drawn at 2.5 times that size and asked of
-         the sparse reader it reads every word of both copies at 84-89 (`Ann`, `Elizabeth`,
-         `drawing` all back). Kept only when it is surer than the page's first read and still
-         the page, so a page that already reads well keeps its own read. */
-      if (hint && hint.graphic && lastBlurPx >= 2.5 && !split) {
-        try {
-          const bmp = await createImageBitmap(src);
-          const big = document.createElement('canvas');
-          big.width = Math.max(1, Math.round(bmp.width * 2.5));
-          big.height = Math.max(1, Math.round(bmp.height * 2.5));
-          const bg = big.getContext('2d', { willReadFrequently: true });
-          bg.imageSmoothingQuality = 'high';
-          bg.drawImage(bmp, 0, 0, big.width, big.height);
-          if (bmp.close) bmp.close();
-          const sw = await initSparse(log);
-          const alt = await Promise.race([sw.recognize(big), stopped]);
-          const altText = (alt.data.text || '').replace(/\r/g, '').trim();
-          const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
-          /* "Still most of the page" is the wrong guard for a drawing: the plate's first read
-             carries 48 tokens because the strokes come back as text, and the enlarged read's 15
-             clean words are the page, not six sevenths of it lost. So the guard here is that
-             the enlarged read is surer than the page's first read and still finds words. */
-          const surer = altConf > firstConf && wordsIn(altText) >= 5;
-          if (altConf >= 60 && surer) {
-            data = alt.data;
-            boxes = boxesOf(data);
-            text = altText;
-            confidence = altConf;
-            sparse = true;
-            if (log) log.debug('enlarged caption kept', Math.round(altConf));
-          }
-        } catch { /* a failed enlarged read leaves the page read as it was */ }
-      }
       /* A short page that measured soft is read once more, enlarged: at 15 words the plate's
          caption is read at confidence 70-73 on the desk bed, and the reader settles `Ann` as
          `Anm` because a stroke it joined at that size stays joined. The same page drawn at 2.5
@@ -563,10 +521,7 @@ export async function recognize(image, log = null, hint = null) {
           const alt = await Promise.race([sw.recognize(big), stopped]);
           const altText = (alt.data.text || '').replace(/\r/g, '').trim();
           const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
-          /* Surer than the page's first read and still the page: measured on the desk bed's
-             plates, the first read is 70-73 and the enlarged one 84-89, while a record card's
-             fields are read at 83 and the enlarged copy comes back 71 — refused. */
-          const surer = altConf > firstConf && wordsIn(altText) >= Math.max(5, wordsIn(text) - 6);
+          const surer = altConf >= confidence + 8 && wordsIn(altText) >= Math.max(5, wordsIn(text) - 6);
           if (altConf >= 60 && surer) {
             data = alt.data;
             boxes = boxesOf(data);

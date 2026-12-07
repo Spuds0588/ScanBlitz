@@ -2201,9 +2201,7 @@ async function runLocally(rec) {
   await ensureReader();
   const blob = await pageBlob(archive, rec);
   if (!blob) throw new Error('page file not found on disk');
-  /* The sheet's kind is known before it is read — a picture's caption is read enlarged, so the
-     read gets what the classification already decided. */
-  return await ocr.recognize(blob, log, { graphic: rec.material === 'graphic' });
+  return await ocr.recognize(blob, log);
 }
 
 async function runOnWorker(workerStation, rec) {
@@ -2224,7 +2222,6 @@ async function runOnWorker(workerStation, rec) {
   const { sendBuffer } = await import('./core.js');
   await sendBuffer(workerStation.conn, buf, {
     id: jobId, kind: 'ocr', jobId, pageId: rec.pageId, docId: rec.docId, seq: rec.seq,
-    material: rec.material,
   });
   log.debug('ocr job dispatched', jobId, '->', workerStation.name);
   return job;
