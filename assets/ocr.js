@@ -499,6 +499,39 @@ export async function recognize(image, log = null) {
           }
         } catch { /* a sparse miss leaves the page read as it was */ }
       }
+      /* A plate's caption is set small enough that one stroke joins, and the reader settles
+         it at its stored size: 2a and 2b both read `The schooner Anm and Elizabeth, 1837` at
+         confidence 73 and 70. The same page drawn 2.5 times larger and asked of the sparse
+         reader reads every word of both at 84 and 89 — measured against each page's own text,
+         characters / bag F1: 0.9884 / 0.9375 → 1.0000 / 1.0000 on both copies. Only a
+         caption-shaped page is ever offered it (see `captionShaped`), and it is kept only when
+         it is surer of the page than the read it would replace: the plates of the other plate
+         in the same bed read `harbor` and `photograph` in their own read and come back 79 and
+         80 against 85 and 83, so they keep what they had. */
+      if (lastBlurPx >= 2.5 && !split && captionShaped(text)) {
+        try {
+          const bmp = await createImageBitmap(src);
+          const big = document.createElement('canvas');
+          big.width = Math.max(1, Math.round(bmp.width * 2.5));
+          big.height = Math.max(1, Math.round(bmp.height * 2.5));
+          const bg = big.getContext('2d', { willReadFrequently: true });
+          bg.imageSmoothingQuality = 'high';
+          bg.drawImage(bmp, 0, 0, big.width, big.height);
+          if (bmp.close) bmp.close();
+          const sw = await initSparse(log);
+          const alt = await Promise.race([sw.recognize(big), stopped]);
+          const altText = (alt.data.text || '').replace(/\r/g, '').trim();
+          const altConf = typeof alt.data.confidence === 'number' ? alt.data.confidence : 0;
+          if (altConf > confidence && wordsIn(altText) >= 5) {
+            data = alt.data;
+            boxes = boxesOf(data);
+            text = altText;
+            confidence = altConf;
+            sparse = true;
+            if (log) log.debug('caption read enlarged', Math.round(altConf));
+          }
+        } catch { /* a failed enlarged caption leaves the page read as it was */ }
+      }
       /* A short page that measured soft is read once more, enlarged: at 15 words the plate's
          caption is read at confidence 70-73 on the desk bed, and the reader settles `Ann` as
          `Anm` because a stroke it joined at that size stays joined. The same page drawn at 2.5
@@ -1068,6 +1101,27 @@ function digitiseValue(value) {
   if (digits < 3 || digits / Math.max(1, solid.length) < 0.55 || !letters) return null;
   return value.replace(/[A-Za-z]/g, (ch) => DIGIT_OF[ch] || ch);
 }
+/* A plate's caption is the one page shape whose read is worth a second, larger look: a plate
+   number line, a caption of a dozen words or fewer, and at most a credit line under it. The
+   test is the shape of what was read, not what the sheet was classified as — a picture flag
+   is also true of a ruled form, and a form read this way came back reordered (measured
+   2026-12-07: intake b 97.22 bag F1 → 78.48, its SSN line lost), while a six-line title page
+   and a seven-line card never match at all. */
+export function captionShaped(text) {
+  const lines = String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  /* The drawing above a caption comes back as strokes — the desk plate yields fourteen junk
+     lines (`\`, `| \`, `jf \ \`) before its caption, so the plate line is looked for
+     anywhere and what must be short is everything from it down: this is the last page shape
+     that ends in a plate number, a caption and at most a credit line. A form, a card and a
+     title page carry no such line at all. */
+  const at = lines.findIndex((l) => /^(plate|frontispiece|figure|fig\.|map|portrait|chart)\b\s*[0-9ivxlc]+\b/i.test(l));
+  if (at < 0) return false;
+  const block = lines.slice(at);
+  if (block.length > 3) return false;
+  const words = block.join(' ').split(/\s+/).filter(Boolean).length;
+  return words >= 4 && words <= 18;
+}
+
 /* The archive's own forms print a short, closed vocabulary after their labels, and the reader
    loses exactly one stroke of it on a soft capture: the accession record's `Extent 4 boxes`
    comes back `hoaxes` (a `b` joined to its neighbour's bowl, an `o` closed) and `Condition
