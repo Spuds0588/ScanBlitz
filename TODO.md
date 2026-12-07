@@ -550,12 +550,13 @@ changed: nothing it measured is a threshold.
 - [x] **The accession records' two real-word losses (`hoaxes`, `goad`).** Closed with the
       field's own vocabulary: `Extent`/`Condition` admit a closed set, and a token within two
       edits of exactly one member is that member. Both record cards 92.00 → 100.00 bag F1.
-- [ ] **The plates' `Ann` read as `Anm`.** Open, with the measurement: twelve reads at six
-      preprocessing settings were scored against each plate, and the ones that print `Ann` are
-      never the surer ones (the `Anm` caption scores 91, the `Ann` one 87), so no truth-free
-      rule can pick them. An enlarged-read rule scoped to pictures was implemented and reverted
-      (`d9fe2d0`): it did not recover `Ann` on the stored pages and it reordered a form page.
-      The lever is a better capture of that caption, or a name list measured like the word list.
+- [x] **The plates' `Ann` read as `Anm`.** Closed on the read: 2.5× with the sparse reader
+      reads both copies at 1.0000 bag F1, gated on the caption's shape (a plate number line with
+      at most a caption and credit line under it) and kept only when surer of the page than the
+      read it replaces. The gate matches the four plate pages and accepts on the two `PLATE 2`
+      pages; the `PLATE 1` pair keeps its own read and its text is unchanged. Desk bed 98.78 /
+      99.65 with no page under 95.
+
 - [ ] **`unhandled message pong`, once per station every 5 s.** The host never handles a pong and
       logs every one at debug; it is the last line in the drawer whenever anyone looks.
 - [ ] **A lender that joins a party where the host keeps up reads nothing**, and nothing on its

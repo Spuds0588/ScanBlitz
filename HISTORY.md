@@ -4,6 +4,33 @@ Append-only engineering log. Newest entry at the top. Record what changed, what 
 and the one thing you'd tell the next person. Keep entries short and honest.
 
 
+## 2026-12-07 (sixty-seventh round) — the plates, read enlarged, and the desk bed fully clear
+
+The last two desk pages are fixed, and nothing else moved.
+
+`Ann` was read `Anm` on both plates. Widening the variant search settled it: **2.5× with the
+sparse reader reads every word of both copies** (1.0000 characters and bag F1, against 0.9375
+bag), while PSM 12 at 2× wins only on 2a and 4×, band crops, adaptive thresholding and
+unsharp-plus-contrast all lose (`testbed/crossnet/README.md` carries the table). The gate is the
+page's shape, not its picture flag: a plate number line with at most a caption and a credit line
+under it. That flag was last round's failure — a ruled form is classified as a picture, and
+re-reading it reordered it (97.22 → 78.48 bag, SSN line lost).
+
+The gate matches four pages across both beds — the four plates — and the read is accepted on the
+two `PLATE 2` pages only, because there it is surer of the page (84/89 against 73/70); the two
+`PLATE 1` pages keep their own read (79/80 against 85/83) and their text is unchanged.
+
+**Desk bed 98.78 bag F1, 99.65 characters, and no page under 95 for the first time** (plate 2a and
+2b 93.75 → 100.00, plate 1a 100.00, 1b 96.77, index a 95.65, intake b 97.22, letters 96.67).
+Clean bed untouched at 100.00 / 100.00 / 14, records 100.00, every acceptance line held.
+
+One lane run in this round was invalid and is worth remembering: the second machine's clip failed
+to upload (four `error getting ssh server details … context deadline exceeded` after a cold
+Codespace start), so the worker read a stale *clean* clip and the first eight desk pages came back
+with the clean bed's text (desk 61.14/59.84, pages permuted). Nothing in the app was wrong; the
+lane's own upload step was. A rerun on a warm box uploaded correctly and scored as above —
+**check the log for `deadline exceeded` before believing a lane number.**
+
 ## 2026-12-07 (sixty-sixth round) — the record cards, and the plates measured shut
 
 Two of the four remaining desk pages are fixed, and the other two now have a measurement that

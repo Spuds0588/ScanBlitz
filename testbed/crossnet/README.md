@@ -241,35 +241,41 @@ field's own closed vocabulary: a label at the start of a line admits these words
 so a token one or two edits from exactly one member is that member. Measured per page, bag F1:
 **record a 92.00 → 100.00, record b 92.00 → 100.00**, with every other page unmoved.
 
-The two plates are not. The loss is one token, `Ann`→`Anm`, and it is a read problem, so twelve
-reads of both plates were measured against the page's own text (chars / bag F1, unmodified
-`recognize` output scored with the lane's metrics, same frame per page):
+The two plates were the same story until the read changed. The loss is one token, `Ann` read
+`Anm`, and it is a read problem, so every read of both plates was measured against the page's own
+text (characters / bag F1, the lane's metrics, same frame per page):
 
 | read | plate 2a | plate 2b |
 | --- | --- | --- |
-| default (PSM 3) | 0.9043 / 0.8824 | 0.8947 / 0.8571 |
-| sparse PSM 11, 1× | 0.9884 / 0.9375 (`Anm`) | 0.9884 / 0.9375 (`Anm`) |
-| PSM 11, 2× | 0.9773 / 0.9697 (`Ann` + junk) | 0.9884 / 0.9375 (`im`) |
-| PSM 11, 1.5× / 2.5× / 3× | 0.9884 / 0.9375 | **1.0000 / 1.0000** (2.5×, 3×) |
-| PSM 12, 2× | **1.0000 / 1.0000** | 0.9884 / 0.9375 (`im`) |
-| PSM 6 / 4, 1×–3× | ≤ 0.9341 / 0.9091 | ≤ 0.9767 / 0.875 |
-| Otsu binarised, 1× and 2× | empty read | empty read |
-| unsharp 3×3, 1× and 2× | 0.9884 / 0.9375 | 0.9884 / 0.9375 |
-| contrast stretch 2–98%, 1× / 2× | 0.9808 / 0.88 | 0.9936 / 0.96 |
-| deskew ±1° | 0.9808 / 0.88 | 0.9872 / 0.92 |
+| the app's own read | 0.9884 / 0.9375 | 0.9884 / 0.9375 |
+| PSM 11 at 1× | 0.9884 / 0.9375 | 0.9884 / 0.9375 |
+| PSM 11 at 2× | 0.9773 / 0.9697 | 0.9884 / 0.9375 |
+| **PSM 11 at 2.5×** | **1.0000 / 1.0000** | **1.0000 / 1.0000** |
+| PSM 12 at 2× | 1.0000 / 1.0000 | 0.9884 / 0.9375 |
+| PSM 11 / PSM 12 at 4× | 0.9655 / 0.8485 | 0.9773–1.0000 / 0.9697–1.0000 |
+| caption band at 3×, PSM 7 / PSM 13 | 0.50 / 0.50 | 0.47 / 0.48 |
+| adaptive threshold 2× (PSM 11), 3× (PSM 13), 4× (PSM 11) | ≤ 0.9043 / 0.8824 | ≤ 0.8947 / 0.8571 |
+| unsharp + contrast 2×, PSM 11 / 12 | 0.9884 / 0.9375 | 0.9884 / 0.9375 |
+| PSM 6 / PSM 4 at 1×–3× | ≤ 0.9341 / 0.9091 | ≤ 0.9767 / 0.875 |
+| Otsu binarisation, 1× and 2× | empty read | empty read |
 
-So a read does exist that prints `Ann`. What does not exist is a truth-free way to choose it:
-the read that gets `Ann` right is never the *surer* one. On the page's own lines the caption
-reading `Anm` scores 91 and the same caption reading `Ann` scores 87 (`Ann` at 2.5×, `Anm` at
-1×), and the page-level margin is only 73 → 79-89, which a record card's fields also clear
-(83 → 71 refused, but only by a margin this rule cannot rely on).
+**One read wins on both copies: 2.5× with the sparse reader.** `ocr.js` now offers it only to a
+page whose *read* is caption-shaped — a plate/frontispiece/figure number line anywhere in the text,
+with at most a caption and a credit line (≤ 18 words) under it — and keeps it only when it is surer
+of the page than the read it replaces. The gate is the page's shape, not its picture flag: a ruled
+form is classified as a picture, and when that flag was the gate the form was re-read and reordered
+(measured last pass: intake b 97.22 → 78.48 bag, SSN line lost).
 
-That rule was implemented and measured anyway, scoped to the sheets the host had already
-classified as pictures, and it failed the bed: on the app's own stored pages the enlarged read
-did not recover `Ann`, and in the same run it reordered a form page (`intake b` 97.22 → 78.48
-chars 99.54 → 71.24, PII line lost). It was reverted in `d9fe2d0`; the alternative — a name
-list, or letting the word list trade one real word for another — is the correction-side change
-the same evidence refused. **The lever is a better capture of that caption, not another rule.**
+Pages the gate matches, dumped across both beds: **four — the four plate pages** (`real-plate-1a`,
+`1b`, `2a`, `2b`), and nothing else. Of those, the read is accepted on exactly the two `PLATE 2`
+pages, which is where it is surer (84 and 89 against 73 and 70). The two `PLATE 1` pages keep their
+own read — the enlarged one is 79 and 80 against 85 and 83 — and their stored text is byte-identical
+to the previous build.
+
+Measured per page on the no-argument lane, both beds: **plate 2a 93.75 → 100.00**, **plate 2b
+93.75 → 100.00** bag F1 (characters 98.84 → 100.00), with plate 1a 100.00, plate 1b 96.77, the
+record cards 100.00, and every other page unmoved. Desk bed overall **97.89 → 98.78 bag F1,
+99.48 → 99.65 characters**; clean bed still **100.00 / 100.00 / 14**.
 
 ### The nine desk pages that sat under 95% (2026-12-07)
 

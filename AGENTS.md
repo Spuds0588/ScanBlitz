@@ -251,8 +251,14 @@ Every log line is `[SCANBLITZ][MODULE] message` where MODULE is one of
    closed without letting the word list trade one real word for another. And a read that gets a
    small caption right is not always the surer read: the plate's `Anm` scores 91 and its `Ann`
    87, so before widening a re-read rule, measure the confidence margins on the page's own lines
-   — an enlarged-read rule scoped to pictures was tried and reverted because on the app's stored
-   pages it did not recover the token and it reordered a form (`d9fe2d0`).
+   — so gate a re-read on the page's *shape*, never on the picture flag: a ruled form is
+   classified as a picture, and the flag-scoped version reordered one (intake b 97.22 → 78.48).
+   A plate's caption is re-read at 2.5× with the sparse reader, gated on a plate number line with
+   at most a caption and credit line under it, and kept only when it is surer of the page than the
+   read it replaces — 2a/2b go 93.75 → 100.00 bag F1 and the two `PLATE 1` pages, whose own read
+   is surer, keep theirs. Also: a lane number you cannot explain after a cold Codespace start is
+   suspect — the clip upload can fail (`error getting ssh server details … context deadline
+   exceeded`) and the worker then reads a stale clip, permuting whole pages (desk 61.14 that day).
    Current run (**2026-12-03**, fourth pass, both beds): typed **99.55% characters, 99.43%
    bag F1**; realistic captures **100% / 100%**; whole bed **99.73% / 99.65%**, whole-line
    98.3%, reading order exact on 36/36, material 40/40, PII 1.0/1.0, and folder naming, file
